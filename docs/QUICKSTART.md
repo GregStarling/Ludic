@@ -1,0 +1,36 @@
+# Quick Start
+
+## 1. Start a New Game (`/ludic new`)
+
+With an AI coding agent:
+```text
+/ludic new
+```
+Or via CLI in any directory (safe & idempotent; never overwrites existing files):
+```bash
+node /path/to/Ludic/bin/ludic.mjs init --dir /path/to/my-game --name "Ripple" --genre puzzle
+```
+This creates a self-contained `ludic/` folder containing `STATE.json` (authoritative mutable state), `VISION.md`, `DESIGN.md`, `DECISIONS.md`, `EXPERIMENTS.md`, `PLAYTESTS.md`, plus generated views (`PROGRESS.md`, `HANDOFF.md`, `BACKLOG.md`).
+
+For a 48-hour jam or tiny experiment, pass `--scale lightweight`.
+
+## 2. Audit an Existing Game Without Adopting (`/ludic audit`)
+
+Open any existing game project (even with zero docs or Ludic files) and ask:
+```text
+/ludic audit
+```
+or in natural language: *"Play this game and tell me why it isn't fun."*
+
+Ludic defaults strictly to **read-only**: it inspects the project, launches and plays when feasible, runs a Ten-Second Audit, scores applicable dimensions via the Ludic Scorecard, and returns prioritized findings (`P0`–`P3`, `Experimental`) without modifying game files or creating `ludic/`.
+
+## 3. Adopt an Existing Game (`/ludic adopt`)
+
+When you want ongoing lifecycle tracking for an existing project, place it at its **demonstrated maturity** (Stages 1–9):
+```bash
+node /path/to/Ludic/bin/ludic.mjs adopt --dir /path/to/existing-game --stage 5 --name "Existing Game"
+```
+
+## 4. Learn Without AI
+
+Open [handbook/INDEX.md](../handbook/INDEX.md) or browse [adapters/standalone/README.md](../adapters/standalone/README.md).

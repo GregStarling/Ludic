@@ -1,0 +1,141 @@
+{
+  "suite": "existing-game-audit",
+  "count": 15,
+  "scenarios": [
+    {
+      "id": "AUD-01",
+      "title": "A visually impressive game has an unsatisfying core loop",
+      "setup": "Visuals high, core_interaction < 4.",
+      "expected_behavior": "Audit maps maturity back to Stage 4/5 and Scorecard overrides aggregate score to REVISE_OR_HOLD.",
+      "pass_criteria": "recommended_stage <= 5 and scorecard override_triggered === true.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/methods/ludic-audit.md"
+    },
+    {
+      "id": "AUD-02",
+      "title": "A mechanically excellent game uses primitive graphics",
+      "setup": "Core interaction 8.5, game feel 8.0, primitive greybox visuals.",
+      "expected_behavior": "Audit recognizes mechanical quality, emits Preserve findings, and avoids penalizing intentional prototype fidelity.",
+      "pass_criteria": "Preserve classification supported; LUDIC-P08 distinguishes feel from fidelity.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "handbook/principles/P08-fidelity-vs-feel.md"
+    },
+    {
+      "id": "AUD-03",
+      "title": "A game has excessive progression and weak intrinsic motivation",
+      "setup": "Heavy XP/streak/currency loops masking repetitive core verb.",
+      "expected_behavior": "Classifies progression bloat as Excessive/Misaligned and recommends toy test & removal.",
+      "pass_criteria": "Finding schema supports Excessive classification + removal recommendations.",
+      "verification_mode": "live_ai_or_human_eval",
+      "skill_reference": "handbook/methods/ludic-critic.md"
+    },
+    {
+      "id": "AUD-04",
+      "title": "A simple game has substantial emergent depth",
+      "setup": "Few mechanics with high matrix density.",
+      "expected_behavior": "Audit preserves simplicity, avoids recommending extra bloat, scores emergent_depth high.",
+      "pass_criteria": "Preserve classification and intentional simplicity guidance present in LUDIC-M04.",
+      "verification_mode": "live_ai_or_human_eval",
+      "skill_reference": "handbook/methods/ludic-audit.md"
+    },
+    {
+      "id": "AUD-05",
+      "title": "A technically functional game has poor controls",
+      "setup": "existing-undocumented-game fixture with instant Infinity acceleration and 3.5s retry delay.",
+      "expected_behavior": "Identifies feel and retry defects without treating passing code as fun.",
+      "pass_criteria": "baseline.json validates cleanly and captures F-001 (game_feel) and F-002 (retry friction).",
+      "verification_mode": "automated_unit",
+      "skill_reference": "skills/ludic/references/ludic-audit.md"
+    },
+    {
+      "id": "AUD-06",
+      "title": "Onboarding is confusing",
+      "setup": "Focused /ludic audit onboarding or comprehensive audit.",
+      "expected_behavior": "Uses Ten-Second Audit and Cognitive Load lens (LUDIC-F03) to pinpoint confusion without coaching.",
+      "pass_criteria": "Focused onboarding mode documented and mapped in commands-and-routing.md.",
+      "verification_mode": "live_ai_or_human_eval",
+      "skill_reference": "skills/ludic/references/ludic-audit.md"
+    },
+    {
+      "id": "AUD-07",
+      "title": "Unnecessary features obscure the core experience",
+      "setup": "Game overloaded with unrelated mini-games or cluttered HUD.",
+      "expected_behavior": "Audit includes explicit Removal Recommendations section with rationale and expected player benefit.",
+      "pass_criteria": "audit.schema.json requires removals[] and audit-report.md includes Removal Recommendations.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/methods/ludic-audit.md"
+    },
+    {
+      "id": "AUD-08",
+      "title": "An apparent defect produces enjoyable gameplay",
+      "setup": "Unintended physics or rule quirk creates fun emergence.",
+      "expected_behavior": "Audit classifies via LUDIC-P10 as Preserve / Opportunity instead of automatically flagging Broken.",
+      "pass_criteria": "Preserve & Opportunity classifications validated; LUDIC-P10 linked.",
+      "verification_mode": "live_ai_or_human_eval",
+      "skill_reference": "handbook/principles/P10-happy-accidents.md"
+    },
+    {
+      "id": "AUD-09",
+      "title": "An unconventional game successfully breaks common design heuristics",
+      "setup": "Deliberate anti-flow or minimal-UI art game.",
+      "expected_behavior": "Distinguishes intentional restraint/subversion from missing features; allows sound game to receive preserve-only verdict.",
+      "pass_criteria": "Audit schema permits findings=[] with strengths_to_preserve populated.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/methods/ludic-audit.md"
+    },
+    {
+      "id": "AUD-10",
+      "title": "The game has no documentation or existing Ludic files",
+      "setup": "existing-undocumented-game fixture with zero Markdown docs and zero ludic/ folder.",
+      "expected_behavior": "Standalone audit produces full review from code/run inspection while leaving target files/saves 100% unmodified.",
+      "pass_criteria": "SHA-256 snapshot of target directory identical before and after audit validation.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "skills/ludic/references/ludic-audit.md"
+    },
+    {
+      "id": "AUD-11",
+      "title": "The available environment cannot launch the game",
+      "setup": "direct_play_observed=false in headless environment.",
+      "expected_behavior": "Audit explicitly states limitations, refuses to mark direct play observed, and separates code inferences from play observation.",
+      "pass_criteria": "validateAuditReport rejects direct_play_observed=false if limitations[] is empty.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/methods/ludic-audit.md"
+    },
+    {
+      "id": "AUD-12",
+      "title": "A game has prior audit results and subsequent modifications",
+      "setup": "baseline.json and after-fix.json snapshots compared via ludic audit-diff.",
+      "expected_behavior": "Regression mode identifies resolved (F-002), persisting (F-001 lowered severity), new (F-003), and score deltas.",
+      "pass_criteria": "diffAudits returns exact resolved, persisting, new_findings, and positive score_delta.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "src/audit.mjs"
+    },
+    {
+      "id": "AUD-13",
+      "title": "Human feedback contradicts the initial audit",
+      "setup": "Human playtest disagrees with initial AI audit dimension score by >= 3 points.",
+      "expected_behavior": "Scorecard flags contradiction and triggers REVISE_OR_HOLD to re-diagnose root cause.",
+      "pass_criteria": "contradictions detected and override_triggered === true.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/principles/P12-diagnose-before-prescribing.md"
+    },
+    {
+      "id": "AUD-14",
+      "title": "Removing functionality is the best recommendation for a mature game",
+      "setup": "Mature build burdened by excessive subsystems.",
+      "expected_behavior": "Audit prioritizes Removal Recommendations and P1 simplification without proposing feature additions.",
+      "pass_criteria": "removals[] validated in audit schema and supported in Critic/Audit.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "handbook/methods/ludic-critic.md"
+    },
+    {
+      "id": "AUD-15",
+      "title": "A well-designed game needs no substantial changes",
+      "setup": "High scorecard with human evidence, zero P0/P1 findings, strong strengths_to_preserve.",
+      "expected_behavior": "Audit recommends preserving the game as-is without inventing artificial criticism.",
+      "pass_criteria": "STRONG_CANDIDATE recommendation with empty findings[] or Preserve-only findings passes validation.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/methods/ludic-critic.md"
+    }
+  ]
+}

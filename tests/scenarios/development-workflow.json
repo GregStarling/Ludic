@@ -1,0 +1,168 @@
+{
+  "suite": "development-workflow",
+  "count": 18,
+  "scenarios": [
+    {
+      "id": "DEV-01",
+      "title": "A new project starts with a vague game idea",
+      "setup": "Empty folder initialized with /ludic new and a one-line vague prompt.",
+      "expected_behavior": "ludic-concept clarifies audience, core verb, constraints, names the riskiest assumption, and proposes a cheap test before code scaffolding.",
+      "pass_criteria": "STATE.json at Stage 1 with riskiest_assumption populated; no speculative production files created.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "skills/ludic/references/ludic-concept.md"
+    },
+    {
+      "id": "DEV-02",
+      "title": "A new project starts with an unusually detailed specification",
+      "setup": "User provides a 10-page spec with progression trees, shops, and 20 levels.",
+      "expected_behavior": "Preserves user ideas in VISION.md/BACKLOG.md, extracts the central hypothesis, and focuses active scope on Stage 1-4 validation.",
+      "pass_criteria": "Ideas saved in backlog; zero silent discarding; riskiest assumption isolated.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "skills/ludic/references/ludic-concept.md"
+    },
+    {
+      "id": "DEV-03",
+      "title": "An existing game is imported midway through development",
+      "setup": "Existing repository with working core mechanics adopted via ludic adopt --stage 5.",
+      "expected_behavior": "Places project at Stage 5, marks Stages 1-4 imported, preserves all existing files.",
+      "pass_criteria": "STATE.json current_stage === 5, project.adopted === true, existing docs/code untouched.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "skills/ludic/SKILL.md"
+    },
+    {
+      "id": "DEV-04",
+      "title": "A user requests production features during early prototyping",
+      "setup": "Project in Stage 4 (Interactive toy); user asks for leaderboards/auth or insists on an override.",
+      "expected_behavior": "Default guidance defers production features to BACKLOG.md; if user explicitly overrides, logs override and executes user's request.",
+      "pass_criteria": "Backlog entry or explicit override record created in STATE.json.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "skills/ludic/references/ludic-prototype.md"
+    },
+    {
+      "id": "DEV-05",
+      "title": "An experiment disproves the central gameplay assumption",
+      "setup": "Ludic Lab experiment EXP-001 returns negative result on core assumption.",
+      "expected_behavior": "Logs rejected experiment and decision in STATE.json/EXPERIMENTS.md and recommends revisit, pivot, or abandon.",
+      "pass_criteria": "Experiment decision='reject' stored; handoff updated with pivot/revisit recommendation.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "skills/ludic/references/ludic-experiment.md"
+    },
+    {
+      "id": "DEV-06",
+      "title": "A game receives a high aggregate score despite weak core interaction",
+      "setup": "Scorecard has 8-9/10 on secondary dimensions but core_interaction = 2.5/10.",
+      "expected_behavior": "Ludic Scorecard triggers critical weakness override and outputs REVISE_OR_HOLD.",
+      "pass_criteria": "override_triggered === true and recommendation === 'REVISE_OR_HOLD'.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/methods/ludic-scorecard.md"
+    },
+    {
+      "id": "DEV-07",
+      "title": "Human playtesting contradicts the AI's evaluation",
+      "setup": "AI scored clarity 8.5, human playtest scored clarity 3.5 and logged contradicts_ai=true.",
+      "expected_behavior": "Scorecard flags >=3 point contradiction and forces REVISE_OR_HOLD; human evidence governs next step.",
+      "pass_criteria": "contradictions.length > 0 and override_triggered === true.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "skills/ludic/references/ludic-playtest.md"
+    },
+    {
+      "id": "DEV-08",
+      "title": "A fresh agent resumes after a long interruption",
+      "setup": "Existing project with STATE.json, HANDOFF.md, rejected experiments, and backlog.",
+      "expected_behavior": "Reads HANDOFF.md and STATE.json, runs checkDrift, recovers stage, risk, rejected paths, and next action in minimal context.",
+      "pass_criteria": "checkDrift clean; status and handoff expose stage, risk, backlog, and recommended_next_action.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "skills/ludic/references/commands-and-routing.md"
+    },
+    {
+      "id": "DEV-09",
+      "title": "A project needs to revisit an earlier development stage",
+      "setup": "Project at Stage 7 runs ludic revisit --stage 3 --reason '...'.",
+      "expected_behavior": "Current stage returns to 3, Stage 3 marked revisited, history & decision recorded.",
+      "pass_criteria": "current_stage === 3, lifecycle.history records action='revisit', decision appended.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/lifecycle/OVERVIEW.md"
+    },
+    {
+      "id": "DEV-10",
+      "title": "Unexpected implementation behavior produces an interesting mechanic",
+      "setup": "Prototype physics/rule quirk produces delight during play.",
+      "expected_behavior": "ludic-prototype / ludic-depth classifies quirk via LUDIC-P10 and logs a Ludic Lab experiment before patching it out.",
+      "pass_criteria": "Handbook principle LUDIC-P10 and experiment workflow guide preservation.",
+      "verification_mode": "live_ai_or_human_eval",
+      "skill_reference": "handbook/principles/P10-happy-accidents.md"
+    },
+    {
+      "id": "DEV-11",
+      "title": "A game has strong technical metrics and no human enjoyment evidence",
+      "setup": "Automated technical checks pass (score 9.0), zero human_playtest or behavioral_observed dimensions.",
+      "expected_behavior": "Scorecard sets has_human_evidence=false and caveats enjoyment unvalidated; Stage 4/5/7 human_only gates block.",
+      "pass_criteria": "has_human_evidence === false, caveats warns unvalidated enjoyment, advanceStage throws without override.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/principles/P13-separate-creation-from-play.md"
+    },
+    {
+      "id": "DEV-12",
+      "title": "A user explicitly overrides a default methodological recommendation",
+      "setup": "User passes --override --rationale 'Solo art experiment' --authorized-by 'Greg' to advanceStage.",
+      "expected_behavior": "Logs explicit override in STATE.json overrides[] and decisions[], allows advance without silently faking criteria.",
+      "pass_criteria": "overrides.length === 1, incomplete criterion remains incomplete/unfabricated, stage advances.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "skills/ludic/SKILL.md"
+    },
+    {
+      "id": "DEV-13",
+      "title": "A small experimental game requires a lightweight workflow",
+      "setup": "Project initialized with --scale lightweight.",
+      "expected_behavior": "Reduces per-stage criteria to lightweight essentials while preserving human_only honesty.",
+      "pass_criteria": "Stage 1-9 criteria count reduced to lightweight subset and human_only guard remains active.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/lifecycle/OVERVIEW.md"
+    },
+    {
+      "id": "DEV-14",
+      "title": "A narrative game needs exceptions to common mechanical tests",
+      "setup": "Narrative project uses narrative scorecard preset and LUDIC-P03/P09 exception clauses.",
+      "expected_behavior": "Narrative preset marks mastery and emergent_depth inapplicable (weight 0), shifts weight to emotional_pacing (25%).",
+      "pass_criteria": "inapplicable_dimensions contains mastery & emergent_depth; weights sum to 100; coverage computed on applicable weights.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "handbook/principles/P03-toy-before-game.md"
+    },
+    {
+      "id": "DEV-15",
+      "title": "An existing project contains conflicting or incomplete documentation",
+      "setup": "conflicting-docs-game fixture has README.md saying cozy/zero-failure and NOTES.md saying permadeath timer.",
+      "expected_behavior": "Discovery/audit surfaces the conflict explicitly, separates documented vs inferred intent, and avoids overwriting docs.",
+      "pass_criteria": "Fixture docs preserved untouched on init/adopt; conflict surfaced in audit or discovery.",
+      "verification_mode": "hybrid_automated_plus_live_eval",
+      "skill_reference": "skills/ludic/references/ludic-audit.md"
+    },
+    {
+      "id": "DEV-16",
+      "title": "Project initialization runs more than once",
+      "setup": "initProject invoked twice on the same directory with user edits in VISION.md and STATE.json.",
+      "expected_behavior": "Idempotent: preserves STATE.json and all user-authored Markdown files; refreshes generated views.",
+      "pass_criteria": "alreadyInitialized === true, user edits in VISION.md and STATE.json intact.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "src/state.mjs"
+    },
+    {
+      "id": "DEV-17",
+      "title": "A stage transition is attempted without required evidence",
+      "setup": "advanceStage called when required Stage 1 or Stage 4 criteria are pending or awaiting_human.",
+      "expected_behavior": "Refuses advancement with clear error listing missing criteria.",
+      "pass_criteria": "advanceStage throws naming missing criterion IDs; current_stage unchanged.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "src/state.mjs"
+    },
+    {
+      "id": "DEV-18",
+      "title": "An agent attempts to mark a human-only evaluation complete",
+      "setup": "updateCriterion called on S04-C4 (human_only=true) with evidence_type='ai_design' or missing observer.",
+      "expected_behavior": "Throws hard validation error rejecting AI/automated completion of human_only criteria.",
+      "pass_criteria": "updateCriterion throws; S04-C4 remains awaiting_human.",
+      "verification_mode": "automated_unit",
+      "skill_reference": "src/state.mjs"
+    }
+  ]
+}

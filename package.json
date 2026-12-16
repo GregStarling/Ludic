@@ -1,0 +1,31 @@
+{
+  "name": "ludic",
+  "version": "1.0.0",
+  "description": "Ludic (ludic.design) — Free, independently maintained game design and development methodology, handbook, starter templates, and deterministic workflow CLI.",
+  "type": "module",
+  "bin": {
+    "ludic": "./bin/ludic.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "verify-handbook": "node bin/ludic.mjs verify-handbook",
+    "measure-context": "node bin/ludic.mjs measure-context"
+  },
+  "keywords": [
+    "game-design",
+    "methodology",
+    "playtesting",
+    "game-feel",
+    "ai-agent",
+    "skills"
+  ],
+  "license": "MIT AND CC-BY-4.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GregStarling/Ludic.git"
+  },
+  "homepage": "https://ludic.design"
+}

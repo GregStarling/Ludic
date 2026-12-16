@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/state.schema.json",
+  "title": "Ludic Project State",
+  "description": "Single authoritative mutable workflow state for a Ludic-managed game project.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "ludic_version",
+    "project",
+    "lifecycle",
+    "stages",
+    "experiments",
+    "playtests",
+    "decisions",
+    "backlog",
+    "scorecards",
+    "audit_baselines",
+    "overrides",
+    "handoff"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "ludic_version": { "type": "string" },
+    "project": {
+      "type": "object",
+      "required": ["name", "slug", "genre", "workflow_scale", "created_at", "updated_at", "status"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "slug": { "type": "string", "minLength": 1 },
+        "genre": { "type": "string" },
+        "platform": { "type": "string" },
+        "engine": { "type": "string" },
+        "workflow_scale": { "type": "string", "enum": ["lightweight", "standard", "full"] },
+        "adopted": { "type": "boolean" },
+        "adopted_at_stage": { "type": ["integer", "null"], "minimum": 1, "maximum": 9 },
+        "status": { "type": "string", "enum": ["active", "paused", "completed", "abandoned"] },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "required": ["current_stage", "history"],
+      "properties": {
+        "current_stage": { "type": "integer", "minimum": 1, "maximum": 9 },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["action", "from_stage", "to_stage", "date", "reason"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["init", "adopt", "advance", "revisit", "pivot", "pause", "resume", "abandon", "complete"]
+              },
+              "from_stage": { "type": ["integer", "null"] },
+              "to_stage": { "type": ["integer", "null"] },
+              "date": { "type": "string" },
+              "reason": { "type": "string" },
+              "override": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "description": "Keys '1' through '9' holding stage status and criteria.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["stage", "name", "status", "criteria", "exclusions"],
+        "properties": {
+          "stage": { "type": "integer", "minimum": 1, "maximum": 9 },
+          "name": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "in_progress", "completed", "imported", "skipped", "revisited"]
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["criterion_id", "reason", "approved_by", "date"],
+              "properties": {
+                "criterion_id": { "type": "string" },
+                "reason": { "type": "string" },
+                "approved_by": { "type": "string" },
+                "date": { "type": "string" }
+              }
+            }
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "status", "required", "human_only"],
+              "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "status": {
+                  "type": "string",
+                  "enum": ["pending", "in_progress", "awaiting_human", "complete", "waived", "inapplicable"]
+                },
+                "required": { "type": "boolean" },
+                "human_only": { "type": "boolean" },
+                "evidence_type": {
+                  "type": ["string", "null"],
+                  "enum": ["ai_design", "automated_technical", "human_playtest", "behavioral_observed", "document", "user_waiver", null]
+                },
+                "observer": { "type": ["string", "null"] },
+                "date": { "type": ["string", "null"] },
+                "summary": { "type": ["string", "null"] },
+                "ref": { "type": ["string", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "experiments": { "type": "array" },
+    "playtests": { "type": "array" },
+    "decisions": { "type": "array" },
+    "backlog": { "type": "array" },
+    "scorecards": { "type": "array" },
+    "audit_baselines": { "type": "array" },
+    "overrides": { "type": "array" },
+    "handoff": {
+      "type": "object",
+      "required": ["objective", "riskiest_assumption", "recommended_next_action", "open_questions", "updated_at"],
+      "properties": {
+        "objective": { "type": "string" },
+        "riskiest_assumption": { "type": "string" },
+        "current_hypothesis": { "type": "string" },
+        "recommended_next_action": { "type": "string" },
+        "available_actions": { "type": "array", "items": { "type": "string" } },
+        "open_questions": { "type": "array", "items": { "type": "string" } },
+        "updated_at": { "type": "string" }
+      }
+    }
+  }
+}

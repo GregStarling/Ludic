@@ -1,0 +1,16 @@
+---
+description: Ludic game design, prototyping, playtesting, and read-only game audit methodology ("Find the Fun"). Apply when working on game design, game feel, playtests, or "/ludic" / "Run Ludic" prompts.
+globs:
+  - "ludic/**"
+  - "**/*"
+alwaysApply: false
+---
+
+# Ludic Adapter for Cursor
+
+When the user asks for Ludic (`"Run Ludic: ..."`, `/ludic`, `"audit my game"`, `"why isn't my game fun"`):
+
+1. Read `.agents/skills/ludic/SKILL.md` (or `<ludic-repo>/skills/ludic/SKILL.md`) and follow its progressive-disclosure routing.
+2. Read only the single matching playbook in `references/` and the relevant `handbook/` entries.
+3. Run deterministic state/scorecard checks via `node <ludic-repo>/bin/ludic.mjs` when available.
+4. Keep standalone audits strictly read-only with respect to game code and saves, and never fabricate human playtest evidence.

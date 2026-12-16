@@ -1,0 +1,17 @@
+### `[FINDING-ID]` Title
+- **Evaluation Category:** _1 of 14 diagnostic areas (`LUDIC-M04`)_
+- **Classification:** `Missing` | `Underdeveloped` | `Misaligned` | `Excessive` | `Broken` | `Inconsistent` | `Unvalidated` | `Opportunity` | `Preserve`
+- **Severity / Priority:** `critical`..`info` / `P0`..`P3` | `Experimental`
+- **Confidence:** `high` | `medium` | `low` *(Mark speculative suggestions as hypotheses)*
+- **Evidence & Source:** _Observed play vs. code inspection vs. playtest report_
+- **Observed Behavior:**
+- **Intended / Expected Behavior:**
+- **Player Impact:**
+- **Likely Root Cause:**
+- **Handbook Reference:** `LUDIC-`
+- **Affected Files / Systems:**
+- **Recommended Intervention:**
+- **Alternatives:**
+- **Estimated Effort:** `trivial` | `low` | `medium` | `high` | `unknown`
+- **Possible Unintended Consequences:**
+- **Validation Method & Acceptance Criteria:**

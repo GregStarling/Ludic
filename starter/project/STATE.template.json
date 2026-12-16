@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0.0",
+  "ludic_version": "1.0.0",
+  "project": {
+    "name": "Example Game",
+    "slug": "example-game",
+    "genre": "unspecified",
+    "platform": "unspecified",
+    "engine": "unspecified",
+    "workflow_scale": "standard",
+    "adopted": false,
+    "adopted_at_stage": null,
+    "status": "active",
+    "created_at": "2026-01-01T00:00:00.000Z",
+    "updated_at": "2026-01-01T00:00:00.000Z"
+  },
+  "lifecycle": {
+    "current_stage": 1,
+    "history": [
+      {
+        "action": "init",
+        "from_stage": null,
+        "to_stage": 1,
+        "date": "2026-01-01T00:00:00.000Z",
+        "reason": "Initialized new Ludic project.",
+        "override": false
+      }
+    ]
+  },
+  "stages": {},
+  "experiments": [],
+  "playtests": [],
+  "decisions": [],
+  "backlog": [],
+  "scorecards": [],
+  "audit_baselines": [],
+  "overrides": [],
+  "handoff": {
+    "objective": "Clarify concept, target audience, motivations, constraints, and test the riskiest assumption cheaply.",
+    "riskiest_assumption": "Unidentified — define before building.",
+    "current_hypothesis": "None active yet.",
+    "recommended_next_action": "Complete Stage 1 Discovery.",
+    "available_actions": ["review checklist", "log experiment", "record decision", "run critique", "update handoff"],
+    "open_questions": [],
+    "updated_at": "2026-01-01T00:00:00.000Z"
+  }
+}

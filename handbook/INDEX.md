@@ -1,0 +1,86 @@
+---
+id: LUDIC-H00
+title: Ludic Handbook Index
+category: overview
+license: CC-BY-4.0
+stages: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+summary: Navigable entry point and progressive-disclosure index for the Ludic Handbook.
+---
+
+# Ludic Handbook
+
+> **The craft of making games worth playing.**  
+> **Guiding philosophy:** *Find the Fun.*
+
+The Ludic Handbook is a free, standalone, version-controlled game design reference licensed under [CC BY 4.0](../LICENSE-CC-BY-4.0). It serves both **human designers** (reading directly or via [ludic.design](https://ludic.design)) and **AI coding agents** (retrieving only the focused guidance needed for the current decision).
+
+## Three Ways to Use This Handbook
+
+1. **Learn (standalone):** Read [Philosophy](PHILOSOPHY.md), [Foundational Frameworks](#foundational-frameworks), and the [Design Principles](#design-principles) in any order—no AI agent required.
+2. **Create (new game):** Follow the [9-Stage Lifecycle](lifecycle/OVERVIEW.md) using [Ludic Starter](../starter/project/VISION.md) or `/ludic new`.
+3. **Audit (existing game):** Apply [Ludic Audit](methods/ludic-audit.md) and the [Ludic Scorecard](methods/ludic-scorecard.md) directly—or via `/ludic audit`—without modifying game files or adopting Ludic.
+
+---
+
+## Core Guidance
+
+| ID | Document | Summary |
+| :--- | :--- | :--- |
+| `LUDIC-H01` | [PHILOSOPHY.md](PHILOSOPHY.md) | Riskiest-assumption testing, creation vs. play, anti-patterns |
+| `LUDIC-H02` | [SOURCES.md](SOURCES.md) | Verified primary citations, evidence tiers, contested claims |
+| `LUDIC-H03` | [SITE_ARCHITECTURE.md](SITE_ARCHITECTURE.md) | Content contract and information architecture for ludic.design |
+
+## Foundational Frameworks
+
+| ID | Document | Focus |
+| :--- | :--- | :--- |
+| `LUDIC-F01` | [MDA & Three Cs](frameworks/mda-and-three-cs.md) | Mechanics-Dynamics-Aesthetics, Character/Camera/Controls |
+| `LUDIC-F02` | [Fun, Lenses, Feel & Chemistry](frameworks/fun-lenses-feel-chemistry.md) | Koster, Schell, Swink, and Daniel Cook's skill atoms |
+| `LUDIC-F03` | [Player Psychology](frameworks/player-psychology.md) | Flow (and its limits), SDT, Cognitive Load, intrinsic vs. extrinsic motivation |
+| `LUDIC-F04` | [Taxonomies & Motivation Limits](frameworks/taxonomies-and-motivation.md) | Bartle's taxonomy and Octalysis evaluated critically |
+| `LUDIC-F05` | [Emergence & Level Design](frameworks/emergence-and-level-design.md) | Emergence, Orthogonal Unit Differentiation, meaningful choice, Kishotenketsu |
+| `LUDIC-F06` | [Playtesting & Empiricism](frameworks/playtesting-and-empiricism.md) | Valve empirical playtesting, GMTK design analysis, GDC craft |
+| `LUDIC-F07` | [Accessibility & Inclusive Design](frameworks/accessibility-inclusive.md) | Game Accessibility Guidelines, XAGs, AbleGamers APX |
+
+## Design Principles (`LUDIC-P01`–`LUDIC-P13`)
+
+| ID | Principle | Primary Stages |
+| :--- | :--- | :--- |
+| `LUDIC-P01` | [Design the peak experience first](principles/P01-peak-experience.md) | 1, 2, 7 |
+| `LUDIC-P02` | [Design the next ten seconds](principles/P02-next-ten-seconds.md) | 3, 4, 5, Audit |
+| `LUDIC-P03` | [Build a toy before building a game](principles/P03-toy-before-game.md) | 3, 4 |
+| `LUDIC-P04` | [Maximize interactions among a small set of mechanics](principles/P04-mechanic-interactions.md) | 3, 6, Audit |
+| `LUDIC-P05` | [Make failure instructive](principles/P05-instructive-failure.md) | 3, 5, 7, Audit |
+| `LUDIC-P06` | [Engineer emotional rhythm](principles/P06-emotional-rhythm.md) | 2, 5, 6, 8 |
+| `LUDIC-P07` | [Design for a feeling](principles/P07-design-for-a-feeling.md) | 2, 4, 8 |
+| `LUDIC-P08` | [Separate graphical fidelity from game feel](principles/P08-fidelity-vs-feel.md) | 4, 5, 8, Audit |
+| `LUDIC-P09` | [Design overlapping gameplay loops](principles/P09-overlapping-loops.md) | 3, 5, 6, 9 |
+| `LUDIC-P10` | [Preserve happy accidents](principles/P10-happy-accidents.md) | 4, 5, 6, Audit |
+| `LUDIC-P11` | [Observe players with minimal intervention](principles/P11-silent-playtesting.md) | 4, 5, 7, 9 |
+| `LUDIC-P12` | [Diagnose before prescribing](principles/P12-diagnose-before-prescribing.md) | 5, 6, 7, Audit |
+| `LUDIC-P13` | [Separate creation from play](principles/P13-separate-creation-from-play.md) | 4, 7, 9, Audit |
+
+## Nine-Stage Development Lifecycle (`LUDIC-S00`–`LUDIC-S09`)
+
+| ID | Stage | Primary Question |
+| :--- | :--- | :--- |
+| `LUDIC-S00` | [Lifecycle Overview](lifecycle/OVERVIEW.md) | Non-linear transitions, scaling down, scope, decision gates |
+| `LUDIC-S01` | [Stage 1: Discovery](lifecycle/S01-discovery.md) | Is this idea worth exploring? |
+| `LUDIC-S02` | [Stage 2: Experience design](lifecycle/S02-experience-design.md) | What should the player feel? |
+| `LUDIC-S03` | [Stage 3: Mechanics design](lifecycle/S03-mechanics-design.md) | What does the player actually do? |
+| `LUDIC-S04` | [Stage 4: Interactive toy](lifecycle/S04-interactive-toy.md) | Is the fundamental interaction enjoyable? |
+| `LUDIC-S05` | [Stage 5: Core gameplay loop](lifecycle/S05-core-gameplay-loop.md) | Does the interaction produce an enjoyable game? |
+| `LUDIC-S06` | [Stage 6: Depth and mastery](lifecycle/S06-depth-and-mastery.md) | Does the experience remain interesting? |
+| `LUDIC-S07` | [Stage 7: Independent validation](lifecycle/S07-independent-validation.md) | Do intended players actually enjoy it? |
+| `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
+| `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
+
+## Core Methods (`LUDIC-M01`–`LUDIC-M05`)
+
+| ID | Method | Purpose |
+| :--- | :--- | :--- |
+| `LUDIC-M01` | [Ludic Lab](methods/ludic-lab.md) | Hypothesis-driven experiments, variants, cheap invalidation |
+| `LUDIC-M02` | [Ludic Scorecard](methods/ludic-scorecard.md) | 10-dimension rubric, behavioral anchors, evidence tracks, overrides |
+| `LUDIC-M03` | [Ludic Critic](methods/ludic-critic.md) | Independent bias-checking review |
+| `LUDIC-M04` | [Ludic Audit](methods/ludic-audit.md) | Existing game review, 5 modes, 14 areas, prioritization |
+| `LUDIC-M05` | [Retrospective & Handbook Evolution](methods/retrospective.md) | Post-project learning without premature over-generalization |

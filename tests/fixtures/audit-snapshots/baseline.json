@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "audit_id": "AUD-BASE-001",
+  "date": "2026-12-01",
+  "mode": "comprehensive",
+  "focus_topic": null,
+  "baseline_audit_id": null,
+  "target": {
+    "name": "Existing Fixture",
+    "path": "tests/fixtures/existing-undocumented-game",
+    "engine": "Custom JS",
+    "genre": "action",
+    "has_ludic_state": false,
+    "commit_or_version": "0.1.0"
+  },
+  "direct_play_observed": false,
+  "limitations": [
+    "Fixture is non-interactive code only; behavioral claims marked as code-inferred hypotheses."
+  ],
+  "executive_summary": {
+    "overall_assessment": "Abrupt movement velocity and slow 3.5s retry delay undermine responsiveness.",
+    "demonstrated_maturity": "Stage 4 (Interactive toy)",
+    "strongest_characteristics": ["Clean minimal code footprint"],
+    "most_significant_weakness": "Instant velocity snap without deceleration curves",
+    "greatest_unrealized_opportunity": "Tune acceleration/deceleration curves and cut retry delay",
+    "immediate_next_action": "Prototype three acceleration curves in Ludic Lab"
+  },
+  "recommended_stage": 4,
+  "strengths_to_preserve": [
+    "Clean minimal code footprint"
+  ],
+  "removals": [
+    {
+      "target": "3500ms artificial retry delay",
+      "rationale": "Adds pure waiting friction with no instructional value.",
+      "expected_benefit": "Faster iteration and stronger voluntary replay."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "title": "Instant max velocity and zero deceleration",
+      "category": "game_feel",
+      "classification": "Underdeveloped",
+      "severity": "high",
+      "priority": "P1",
+      "confidence": "medium",
+      "evidence": "Source inspection of CONFIG in game.js (not played live).",
+      "observed": "acceleration and deceleration are Infinity; player snaps between 0 and 320.",
+      "expected": "Smooth, responsive ramp curves tuned for precision.",
+      "player_impact": "Abrupt direction changes reduce tactile control.",
+      "root_cause": "Missing motion envelope parameters.",
+      "handbook_ref": "LUDIC-P08",
+      "affected_systems": ["game.js#CONFIG"],
+      "intervention": "Prototype three acceleration/deceleration curves and expose tuning parameters.",
+      "alternatives": ["Keep binary snap if deliberate retro grid feel is intended."],
+      "effort": "low",
+      "unintended_consequences": "Overly sluggish ramp could feel floaty.",
+      "validation_method": "Side-by-side human feel test in Ludic Lab.",
+      "acceptance_criteria": "Testers report crisp directional control without overshoot.",
+      "is_hypothesis": true
+    },
+    {
+      "id": "F-002",
+      "title": "3.5 second retry delay creates unnecessary waiting",
+      "category": "difficulty_and_balance",
+      "classification": "Excessive",
+      "severity": "medium",
+      "priority": "P1",
+      "confidence": "high",
+      "evidence": "CONFIG.retryDelayMs = 3500 in game.js.",
+      "observed": "3500ms fixed delay before restart.",
+      "expected": "Sub-500ms restart with clear failure telegraph.",
+      "player_impact": "Slows retry cadence and causes frustration.",
+      "root_cause": "Hardcoded delay constant.",
+      "handbook_ref": "LUDIC-P05",
+      "affected_systems": ["game.js#CONFIG"],
+      "intervention": "Reduce retryDelayMs to <= 400ms and allow instant retry input.",
+      "alternatives": ["Provide skip-delay button."],
+      "effort": "trivial",
+      "unintended_consequences": "Instant restart without brief telegraph can hide what caused death.",
+      "validation_method": "Measure retry time and check failure comprehension.",
+      "acceptance_criteria": "Retry < 500ms while cause remains readable.",
+      "is_hypothesis": false
+    }
+  ],
+  "scorecard": {
+    "schema_version": "1.0.0",
+    "title": "Baseline Audit Scorecard",
+    "genre_preset": "action",
+    "dimensions": {
+      "core_interaction": { "status": "scored", "score": 5.0, "evidence_track": "ai_design", "evidence_quality": "low", "confidence": "medium" },
+      "meaningful_decisions": { "status": "untested" },
+      "mastery": { "status": "untested" },
+      "game_feel": { "status": "scored", "score": 3.5, "evidence_track": "ai_design", "evidence_quality": "low", "confidence": "medium" },
+      "clarity": { "status": "untested" },
+      "replayability": { "status": "untested" },
+      "emergent_depth": { "status": "untested" },
+      "emotional_pacing": { "status": "untested" },
+      "failure_quality": { "status": "scored", "score": 3.0, "evidence_track": "ai_design", "evidence_quality": "low", "confidence": "high" },
+      "distinctiveness": { "status": "untested" }
+    }
+  }
+}

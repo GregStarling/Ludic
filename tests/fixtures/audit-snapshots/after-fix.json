@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "audit_id": "AUD-AFTER-002",
+  "date": "2026-12-10",
+  "mode": "regression",
+  "focus_topic": null,
+  "baseline_audit_id": "AUD-BASE-001",
+  "target": {
+    "name": "Existing Fixture",
+    "path": "tests/fixtures/existing-undocumented-game",
+    "engine": "Custom JS",
+    "genre": "action",
+    "has_ludic_state": false,
+    "commit_or_version": "0.2.0"
+  },
+  "direct_play_observed": true,
+  "limitations": [],
+  "executive_summary": {
+    "overall_assessment": "Retry delay fixed; acceleration curves improved feel; new camera jitter noticed.",
+    "demonstrated_maturity": "Stage 5 (Core gameplay loop)",
+    "strongest_characteristics": ["Clean minimal code footprint", "Snappy <400ms retry"],
+    "most_significant_weakness": "Minor camera jitter on sharp turns",
+    "greatest_unrealized_opportunity": "Add gentle camera look-ahead",
+    "immediate_next_action": "Smooth camera follow damping"
+  },
+  "recommended_stage": 5,
+  "strengths_to_preserve": [
+    "Clean minimal code footprint"
+  ],
+  "removals": [],
+  "findings": [
+    {
+      "id": "F-001",
+      "title": "Acceleration curve still slightly overshoots on micro-taps",
+      "category": "game_feel",
+      "classification": "Underdeveloped",
+      "severity": "low",
+      "priority": "P2",
+      "confidence": "high",
+      "evidence": "Observed during live test run.",
+      "observed": "Brief 40ms slide on single-tap adjustments.",
+      "expected": "Crisp micro-step stopping.",
+      "player_impact": "Minor precision friction on narrow ledges.",
+      "root_cause": "Linear deceleration tail.",
+      "handbook_ref": "LUDIC-P08",
+      "affected_systems": ["game.js#stepPlayer"],
+      "intervention": "Apply steeper deceleration below 20% max velocity.",
+      "alternatives": ["Add short tap threshold."],
+      "effort": "trivial",
+      "unintended_consequences": "None expected.",
+      "validation_method": "Micro-ledge precision test.",
+      "acceptance_criteria": "Zero unintended overshoot on 50ms taps."
+    },
+    {
+      "id": "F-003",
+      "title": "Camera jitter during rapid left-right reversals",
+      "category": "character_camera_controls",
+      "classification": "Inconsistent",
+      "severity": "medium",
+      "priority": "P2",
+      "confidence": "high",
+      "evidence": "Observed during live test run.",
+      "observed": "Viewport oscillates 4px on rapid direction flips.",
+      "expected": "Stable deadzone camera.",
+      "player_impact": "Mild visual fatigue.",
+      "root_cause": "Unclamped look-ahead spring.",
+      "handbook_ref": "LUDIC-F01",
+      "affected_systems": ["camera"],
+      "intervention": "Add horizontal deadzone around center.",
+      "alternatives": ["Disable look-ahead on rapid reversals."],
+      "effort": "low",
+      "unintended_consequences": "Slightly slower re-centering.",
+      "validation_method": "Rapid reversal visual check.",
+      "acceptance_criteria": "No oscillation during rapid A/D alternating input."
+    }
+  ],
+  "scorecard": {
+    "schema_version": "1.0.0",
+    "title": "Post-Fix Regression Scorecard",
+    "genre_preset": "action",
+    "dimensions": {
+      "core_interaction": { "status": "scored", "score": 7.5, "evidence_track": "human_playtest", "evidence_quality": "medium", "confidence": "high" },
+      "meaningful_decisions": { "status": "untested" },
+      "mastery": { "status": "untested" },
+      "game_feel": { "status": "scored", "score": 7.0, "evidence_track": "human_playtest", "evidence_quality": "medium", "confidence": "high" },
+      "clarity": { "status": "untested" },
+      "replayability": { "status": "untested" },
+      "emergent_depth": { "status": "untested" },
+      "emotional_pacing": { "status": "untested" },
+      "failure_quality": { "status": "scored", "score": 8.0, "evidence_track": "human_playtest", "evidence_quality": "medium", "confidence": "high" },
+      "distinctiveness": { "status": "untested" }
+    }
+  }
+}

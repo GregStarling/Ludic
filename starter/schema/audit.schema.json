@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/audit.schema.json",
+  "title": "Ludic Audit Report",
+  "description": "Structured existing-game audit report supporting Quick, Comprehensive, Focused, Comparative, and Regression modes.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "audit_id",
+    "date",
+    "mode",
+    "target",
+    "direct_play_observed",
+    "limitations",
+    "executive_summary",
+    "recommended_stage",
+    "strengths_to_preserve",
+    "findings",
+    "removals",
+    "scorecard"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "audit_id": { "type": "string", "minLength": 1 },
+    "date": { "type": "string" },
+    "mode": { "type": "string", "enum": ["quick", "comprehensive", "focused", "comparative", "regression"] },
+    "focus_topic": { "type": ["string", "null"] },
+    "baseline_audit_id": { "type": ["string", "null"] },
+    "target": {
+      "type": "object",
+      "required": ["name", "path", "engine", "genre", "has_ludic_state"],
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "engine": { "type": "string" },
+        "genre": { "type": "string" },
+        "has_ludic_state": { "type": "boolean" },
+        "commit_or_version": { "type": ["string", "null"] }
+      }
+    },
+    "direct_play_observed": { "type": "boolean" },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "executive_summary": {
+      "type": "object",
+      "required": [
+        "overall_assessment",
+        "demonstrated_maturity",
+        "strongest_characteristics",
+        "most_significant_weakness",
+        "greatest_unrealized_opportunity",
+        "immediate_next_action"
+      ],
+      "properties": {
+        "overall_assessment": { "type": "string" },
+        "demonstrated_maturity": { "type": "string" },
+        "strongest_characteristics": { "type": "array", "items": { "type": "string" } },
+        "most_significant_weakness": { "type": "string" },
+        "greatest_unrealized_opportunity": { "type": "string" },
+        "immediate_next_action": { "type": "string" }
+      }
+    },
+    "recommended_stage": { "type": "integer", "minimum": 1, "maximum": 9 },
+    "strengths_to_preserve": { "type": "array", "items": { "type": "string" } },
+    "removals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target", "rationale", "expected_benefit"],
+        "properties": {
+          "target": { "type": "string" },
+          "rationale": { "type": "string" },
+          "expected_benefit": { "type": "string" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "classification",
+          "severity",
+          "priority",
+          "confidence",
+          "evidence",
+          "observed",
+          "expected",
+          "player_impact",
+          "root_cause",
+          "handbook_ref",
+          "affected_systems",
+          "intervention",
+          "alternatives",
+          "effort",
+          "unintended_consequences",
+          "validation_method",
+          "acceptance_criteria"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "category": {
+            "type": "string",
+            "enum": [
+              "concept_and_identity",
+              "core_gameplay",
+              "game_feel",
+              "character_camera_controls",
+              "depth_and_emergence",
+              "learning_and_mastery",
+              "difficulty_and_balance",
+              "emotional_experience",
+              "progression_and_replayability",
+              "visual_design_and_communication",
+              "audio_design",
+              "accessibility_and_usability",
+              "technical_experience",
+              "missing_opportunities"
+            ]
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "Missing",
+              "Underdeveloped",
+              "Misaligned",
+              "Excessive",
+              "Broken",
+              "Inconsistent",
+              "Unvalidated",
+              "Opportunity",
+              "Preserve"
+            ]
+          },
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+          "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3", "Experimental"] },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+          "evidence": { "type": "string" },
+          "observed": { "type": "string" },
+          "expected": { "type": "string" },
+          "player_impact": { "type": "string" },
+          "root_cause": { "type": "string" },
+          "handbook_ref": { "type": "string" },
+          "affected_systems": { "type": "array", "items": { "type": "string" } },
+          "intervention": { "type": "string" },
+          "alternatives": { "type": "array", "items": { "type": "string" } },
+          "effort": { "type": "string", "enum": ["trivial", "low", "medium", "high", "unknown"] },
+          "unintended_consequences": { "type": "string" },
+          "validation_method": { "type": "string" },
+          "acceptance_criteria": { "type": "string" },
+          "is_hypothesis": { "type": "boolean" }
+        }
+      }
+    },
+    "scorecard": { "type": "object" }
+  }
+}
