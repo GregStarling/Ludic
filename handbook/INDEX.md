@@ -84,3 +84,4 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M03` | [Ludic Critic](methods/ludic-critic.md) | Independent bias-checking review |
 | `LUDIC-M04` | [Ludic Audit](methods/ludic-audit.md) | Existing game review, 5 modes, 14 areas, prioritization |
 | `LUDIC-M05` | [Retrospective & Handbook Evolution](methods/retrospective.md) | Post-project learning without premature over-generalization |
+| `LUDIC-M06` | [Ludic Workbench](methods/ludic-workbench.md) | Live tuning, runtime bridges, bot simulation, probes, Studio & MCP |

@@ -138,6 +138,17 @@ function resolveInstallDestinations(target, scope, baseDir, homeDir) {
   }
 }
 
+export function getMcpConfigSnippet() {
+  return {
+    mcpServers: {
+      ludic: {
+        command: "node",
+        args: [path.join(REPO_ROOT, "bin", "ludic-mcp.mjs")],
+      },
+    },
+  };
+}
+
 export function installLudic({ target = "antigravity", scope = "project", projectDir = process.cwd(), homeDir = os.homedir() } = {}) {
   const targets = target === "all" ? INSTALL_TARGETS : [target];
   for (const t of targets) {
@@ -176,6 +187,7 @@ export function installLudic({ target = "antigravity", scope = "project", projec
       const status = upsertMarkedBlock(dest.instructionFile, getAgentsSnippet(dest.skillRef));
       entry.actions.push(`${status} marked block -> ${dest.instructionFile}`);
     }
+    entry.mcp_config = getMcpConfigSnippet();
     results.push(entry);
   }
   return results;

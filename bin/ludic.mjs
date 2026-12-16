@@ -28,6 +28,19 @@ import { validateAuditReport, diffAudits } from "../src/audit.mjs";
 import { verifyHandbookRepo } from "../src/handbook.mjs";
 import { installLudic, uninstallLudic } from "../src/install.mjs";
 import { measureContextCosts } from "../src/context-cost.mjs";
+import { checkScopeCreep, probeGameProject } from "../src/probe.mjs";
+import { scaffoldToy } from "../src/scaffold.mjs";
+import {
+  diffVariants,
+  initTuningConfig,
+  loadTuningConfig,
+  promoteVariant,
+  validateTuningConfig,
+} from "../src/tuning.mjs";
+import { compareSimBaseline, runSimulation } from "../src/sim.mjs";
+import { analyzePlaytestBundle, ingestPlaytestBundle } from "../src/telemetry.mjs";
+import { createStudioServer } from "../src/studio.mjs";
+import { startMcpStdioServer } from "../src/mcp.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -77,6 +90,20 @@ Evaluation & Audits:
   scorecard <scorecard.json> [--json]
   audit-validate <audit.json>
   audit-diff <baseline.json> <current.json> [--json]
+  probe [--dir .] [--json]
+  scope-check [--dir .] [--json]
+
+Workbench (Runtime, Lab, Sim, Telemetry & Studio):
+  scaffold [--template web-canvas|godot|unity] [--name "..."] [--dir .] [--force]
+  tuning-init [--genre action|general|puzzle|strategy] [--name "..."] [--dir .] [--force]
+  tuning-validate [<ludic.tuning.json>] [--dir .]
+  tuning-diff --a <variantA> --b <variantB> [<ludic.tuning.json>] [--dir .]
+  tuning-promote --variant <name> [--rationale TEXT] [--experiment ID] [--dir .]
+  sim <sim-module.mjs> [--runs 50] [--max-steps 500] [--seed 42] [--baseline <file.json>] [--out <file.json>] [--json]
+  playtest-analyze <bundle.json> [--json]
+  playtest-ingest <bundle.json> [--observer NAME] [--hypothesis TEXT] [--contradicts-ai] [--dir .]
+  studio [--dir .] [--port 4173] [--host 127.0.0.1]
+  mcp [--dir .]
 
 Repository & Installation:
   verify-handbook [--json]
@@ -295,6 +322,113 @@ async function main() {
         projectDir: dir,
       });
       console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "probe": {
+      const res = probeGameProject(dir);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "scope-check": {
+      const res = checkScopeCreep(dir);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "scaffold": {
+      const res = scaffoldToy(dir, {
+        template: flags.template || "web-canvas",
+        name: flags.name || "Ludic Toy",
+        force: Boolean(flags.force),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "tuning-init": {
+      const res = initTuningConfig(dir, {
+        genre: flags.genre || "action",
+        game: flags.name,
+        overwrite: Boolean(flags.force),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "tuning-validate": {
+      const target = positional[1] || dir;
+      const { path: filePath, config } = loadTuningConfig(target);
+      const res = validateTuningConfig(config);
+      console.log(JSON.stringify({ path: filePath, ...res }, null, 2));
+      if (!res.valid) process.exitCode = 1;
+      break;
+    }
+    case "tuning-diff": {
+      const target = positional[1] || dir;
+      const { config } = loadTuningConfig(target);
+      const diff = diffVariants(config, flags.a || "default", flags.b || "A");
+      console.log(JSON.stringify(diff, null, 2));
+      break;
+    }
+    case "tuning-promote": {
+      const res = promoteVariant(positional[1] || dir, flags.variant, {
+        rationale: flags.rationale,
+        experimentId: flags.experiment,
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "sim": {
+      const simRes = await runSimulation({
+        modulePath: positional[1],
+        runsPerPersona: flags.runs ? Number(flags.runs) : 50,
+        maxSteps: flags["max-steps"] ? Number(flags["max-steps"]) : 500,
+        seed: flags.seed ? Number(flags.seed) : 42,
+      });
+      let regression = null;
+      if (flags.baseline) {
+        const baseline = readJsonFile(flags.baseline);
+        regression = compareSimBaseline(baseline, simRes);
+      }
+      const payload = regression ? { ...simRes, regression } : simRes;
+      if (flags.out) {
+        fs.writeFileSync(path.resolve(flags.out), JSON.stringify(payload, null, 2) + "\n", "utf8");
+      }
+      console.log(JSON.stringify(payload, null, 2));
+      if (!simRes.passed || (regression && !regression.passed)) {
+        process.exitCode = 1;
+      }
+      break;
+    }
+    case "playtest-analyze": {
+      const bundle = readJsonFile(positional[1]);
+      const analysis = analyzePlaytestBundle(bundle);
+      console.log(JSON.stringify(analysis, null, 2));
+      break;
+    }
+    case "playtest-ingest": {
+      const res = ingestPlaytestBundle(dir, positional[1], {
+        observer: flags.observer,
+        hypothesis: flags.hypothesis,
+        contradictsAi: Boolean(flags["contradicts-ai"]),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "studio": {
+      const srv = createStudioServer({
+        projectDir: dir,
+        port: flags.port !== undefined ? Number(flags.port) : 4173,
+        host: flags.host || "127.0.0.1",
+      });
+      const started = await srv.start();
+      console.log(`Ludic Studio running at ${started.url} (project: ${path.resolve(dir)})`);
+      console.log("Press Ctrl+C to stop.");
+      process.on("SIGINT", async () => {
+        await srv.stop();
+        process.exit(0);
+      });
+      break;
+    }
+    case "mcp": {
+      startMcpStdioServer({ projectDir: dir });
       break;
     }
     default:

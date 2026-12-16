@@ -15,7 +15,7 @@
 ## Audit Execution Steps
 
 1. Read `handbook/methods/ludic-audit.md` (`LUDIC-M04`) and `handbook/methods/ludic-scorecard.md` (`LUDIC-M02`).
-2. **Discover the project:** Inspect repo layout, engine, frameworks, platforms, input methods, docs, and run scripts. Separate **documented** intent from **inferred** intent. Handle missing or conflicting docs gracefully without an exhausting intake questionnaire.
+2. **Discover the project:** Inspect repo layout, engine, frameworks, platforms, input methods, docs, and run scripts (optionally run read-only `ludic probe --dir <target>` first). Separate **documented** intent from **inferred** intent. Handle missing or conflicting docs gracefully without an exhausting intake questionnaire.
 3. **Launch and play if feasible** (see below).
 4. **Evaluate against diagnostic areas & Ten-Second Audit (`LUDIC-P02`, `LUDIC-M04`):** Record findings using all required fields from `starter/templates/audit-finding.md` and validate JSON via `ludic audit-validate`.
 5. **Score honestly:** Compute `ludic scorecard` separating evidence tracks, marking unplayed/untested dimensions `untested` (not `0`), and surfacing any P0 critical-weakness overrides.

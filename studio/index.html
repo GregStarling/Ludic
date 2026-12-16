@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ludic Studio — Local Game Design Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); background: #0f172a; }
+    header h1 { margin: 0; font-size: 16px; letter-spacing: 0.02em; }
+    header .meta { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
+    nav { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: #0d1424; flex-wrap: wrap; }
+    nav button { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+    nav button.active { background: var(--accent); color: #fff; }
+    main { padding: 20px; max-width: 1240px; margin: 0 auto; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #1f2937; color: var(--text); }
+    .badge.ok { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .badge.bad { background: rgba(239,68,68,0.18); color: #f87171; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .btn { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+    .btn.secondary { background: #1f2937; color: var(--text); border: 1px solid #374151; }
+    .bar-bg { height: 8px; background: #1f2937; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); }
+    iframe { width: 100%; height: 460px; border: 1px solid var(--border); border-radius: 8px; background: #020617; }
+    input[type="text"] { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Ludic Studio <span class="badge">v2.0 Workbench</span></h1>
+    </div>
+    <div class="meta" id="project-meta">Loading project...</div>
+  </header>
+
+  <nav id="tabs-nav">
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="scorecard">Scorecard</button>
+    <button data-tab="lab">Ludic Lab (Tuning &amp; A/B)</button>
+    <button data-tab="playtests">Playtests &amp; Telemetry</button>
+    <button data-tab="probe">Audit Probe</button>
+    <button data-tab="matrix">Interaction Matrix</button>
+  </nav>
+
+  <main>
+    <section id="tab-overview" class="tab active"></section>
+    <section id="tab-scorecard" class="tab"></section>
+    <section id="tab-lab" class="tab"></section>
+    <section id="tab-playtests" class="tab"></section>
+    <section id="tab-probe" class="tab"></section>
+    <section id="tab-matrix" class="tab"></section>
+  </main>
+
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    async function api(url, opts) {
+      const res = await fetch(url, opts);
+      return res.json();
+    }
+
+    document.getElementById("tabs-nav").addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") return;
+      const target = e.target.dataset.tab;
+      document.querySelectorAll("#tabs-nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${target}`));
+    });
+
+    async function loadOverviewAndScorecard() {
+      const data = await api("/api/state");
+      document.getElementById("project-meta").textContent = data.project_dir;
+
+      const ov = document.getElementById("tab-overview");
+      if (!data.initialized) {
+        ov.innerHTML = `<div class="panel"><h2>Project not initialized with Ludic yet</h2><p>Run <code>ludic init</code> or <code>ludic adopt --stage N</code> in this directory to track lifecycle stages, or inspect <strong>Audit Probe</strong> read-only right now.</p></div>`;
+      } else {
+        const st = data.state;
+        const cur = st.lifecycle.current_stage;
+        const curStage = st.stages[String(cur)];
+        ov.innerHTML = `
+          <div class="grid">
+            <div class="panel">
+              <div class="badge">${esc(st.project.workflow_scale)}</div>
+              <h2 style="margin:8px 0 4px">${esc(st.project.name)}</h2>
+              <p class="mono">Stage ${cur} of 9 • ${esc(curStage.name)}</p>
+              <p><strong>Riskiest Assumption:</strong> ${esc(st.handoff.riskiest_assumption)}</p>
+              <p><strong>Next Action:</strong> ${esc(st.handoff.recommended_next_action)}</p>
+            </div>
+            <div class="panel">
+              <h3>Lifecycle Progress</h3>
+              <table>
+                <tr><th>Stage</th><th>Status</th><th>Criteria</th></tr>
+                ${Object.values(st.stages).map((s) => {
+                  const done = s.criteria.filter((c) => ["complete", "waived", "inapplicable"].includes(c.status)).length;
+                  return `<tr><td>${s.stage}. ${esc(s.name)}</td><td><span class="badge">${esc(s.status)}</span></td><td>${done}/${s.criteria.length}</td></tr>`;
+                }).join("")}
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Stage ${cur} Criteria (${esc(curStage.name)})</h3>
+            <table>
+              <tr><th>ID</th><th>Criterion</th><th>Status</th><th>Human Only</th><th>Evidence</th></tr>
+              ${curStage.criteria.map((c) => `
+                <tr>
+                  <td class="mono">${esc(c.id)}</td>
+                  <td>${esc(c.title)}</td>
+                  <td><span class="badge ${c.status === "complete" ? "ok" : c.human_only ? "warn" : ""}">${esc(c.status)}</span></td>
+                  <td>${c.human_only ? "🔒 Human Only" : "AI / Doc"}</td>
+                  <td>${esc(c.evidence_type || "—")} ${c.observer ? `(${esc(c.observer)})` : ""}</td>
+                </tr>`).join("")}
+            </table>
+          </div>
+        `;
+      }
+
+      const sc = document.getElementById("tab-scorecard");
+      if (!data.scorecard) {
+        sc.innerHTML = `<div class="panel"><h2>No Ludic Scorecard evaluated yet</h2><p>Score your prototype with <code>ludic scorecard &lt;file.json&gt;</code> to inspect AI vs. Human dimension gaps and critical weakness overrides.</p></div>`;
+      } else {
+        const evalRes = data.scorecard;
+        sc.innerHTML = `
+          <div class="panel">
+            <h2>${esc(evalRes.title || "Scorecard")} — ${evalRes.normalized_score ?? "n/a"}/10</h2>
+            <p>Coverage: <strong>${evalRes.coverage_pct ?? "n/a"}%</strong> • Recommendation: <span class="badge ${evalRes.override_triggered ? "bad" : "ok"}">${esc(evalRes.recommendation || "n/a")}</span></p>
+            ${(evalRes.override_reasons || []).map((r) => `<p class="badge bad">${esc(r)}</p>`).join(" ")}
+            <table>
+              <tr><th>Dimension</th><th>Weight</th><th>Score</th><th>Track</th></tr>
+              ${(evalRes.scored_dimensions || []).map((d) => `
+                <tr>
+                  <td>${esc(d.label)}</td>
+                  <td>${d.weight}%</td>
+                  <td style="width:220px"><div class="bar-bg"><div class="bar-fill" style="width:${(d.score / 10) * 100}%"></div></div> ${d.score}/10</td>
+                  <td class="mono">${esc(d.evidence_track)}</td>
+                </tr>`).join("")}
+            </table>
+          </div>
+        `;
+      }
+      return data;
+    }
+
+    async function loadLab(hasWebEntry) {
+      const data = await api("/api/tuning");
+      const el = document.getElementById("tab-lab");
+      if (!data.exists) {
+        el.innerHTML = `<div class="panel"><h2>No ludic.tuning.json found</h2><p>Initialize declarative feel parameters and A/B/C presets right now:</p><button class="btn" id="init-tuning-btn">Create Action Tuning Config</button></div>`;
+        document.getElementById("init-tuning-btn").onclick = async () => {
+          await api("/api/tuning", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ init: true, genre: "action" }) });
+          loadLab(hasWebEntry);
+        };
+        return;
+      }
+
+      const cfg = data.config;
+      const variants = Object.keys(cfg.variants || {});
+      el.innerHTML = `
+        <div class="grid">
+          <div class="panel">
+            <h3>Parameters (${esc(cfg.game)} • active: <span class="badge">${esc(cfg.active_variant)}</span>)</h3>
+            <div id="tuning-sliders">
+              ${Object.entries(cfg.params).map(([k, def]) => `
+                <div style="margin-bottom:10px">
+                  <div style="display:flex;justify-content:space-between">
+                    <span>${esc(def.label)}</span>
+                    <span class="mono" id="val-${esc(k)}">${def.default} ${esc(def.unit || "")}</span>
+                  </div>
+                  <input type="range" data-param="${esc(k)}" min="${def.min}" max="${def.max}" step="${def.step}" value="${def.default}" style="width:100%" />
+                </div>`).join("")}
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button class="btn" id="save-tuning-btn">Save Defaults</button>
+              ${variants.map((v) => `<button class="btn secondary promote-btn" data-variant="${esc(v)}">Promote Variant ${esc(v)}</button>`).join("")}
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Variant Diffs vs. Default</h3>
+            ${variants.map((v) => `
+              <div style="margin-bottom:10px">
+                <strong>Variant ${esc(v)}</strong>
+                <div class="mono">${(data.diffs[v]?.changes || []).map((c) => `${esc(c.key)}: ${c.from} → ${c.to}`).join(" | ") || "Matches default"}</div>
+              </div>`).join("")}
+            ${hasWebEntry ? `<h3 style="margin-top:14px">Live Playable Toy</h3><iframe src="/game/index.html"></iframe>` : ""}
+          </div>
+        </div>
+      `;
+
+      el.querySelectorAll("input[data-param]").forEach((inp) => {
+        inp.addEventListener("input", (e) => {
+          const k = e.target.dataset.param;
+          const v = Number(e.target.value);
+          cfg.params[k].default = v;
+          document.getElementById(`val-${k}`).textContent = `${v} ${cfg.params[k].unit || ""}`;
+        });
+      });
+
+      document.getElementById("save-tuning-btn").onclick = async () => {
+        await api("/api/tuning", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
+        loadLab(hasWebEntry);
+      };
+
+      el.querySelectorAll(".promote-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          await api("/api/tuning/promote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ variant: btn.dataset.variant }) });
+          loadLab(hasWebEntry);
+        };
+      });
+    }
+
+    async function loadPlaytests() {
+      const data = await api("/api/telemetry");
+      const el = document.getElementById("tab-playtests");
+      const live = data.live_analysis;
+      el.innerHTML = `
+        <div class="panel">
+          <h3>Live Runtime Telemetry Buffer</h3>
+          ${live ? `
+            <p>Sessions: <strong>${live.session_count}</strong> • Attempts: <strong>${live.total_attempts}</strong> • Voluntary Replay: <strong>${Math.round(live.voluntary_replay_rate * 100)}%</strong> • Median Retry: <strong>${live.median_time_to_retry_ms ?? "n/a"} ms</strong> • Hesitations: <strong>${live.hesitation_count}</strong></p>
+            ${live.blind_ab_summary.total_votes ? `<p>Blind A/B Winner: <span class="badge ok">${esc(live.blind_ab_summary.winner)}</span> (${live.blind_ab_summary.win_pct}%)</p>` : ""}
+          ` : `<p>No live events buffered yet. Run your game with <code>bridgeUrl: window.location.origin</code> or upload a playtest bundle below.</p>`}
+          <div style="margin-top:10px">
+            <label>Ingest Playtest Bundle (.json): <input type="file" id="bundle-upload" accept=".json" /></label>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Archived Playtest Bundles (${data.archived.length})</h3>
+          ${data.archived.length ? `<table><tr><th>File</th><th>Source</th><th>Sessions</th><th>Median Retry</th><th>Voluntary Replay</th></tr>${data.archived.map((a) => `
+            <tr>
+              <td class="mono">${esc(a.file)}</td>
+              <td><span class="badge ${a.analysis?.human_eligible ? "ok" : "warn"}">${esc(a.analysis?.source || "?")}</span></td>
+              <td>${a.analysis?.session_count ?? "—"}</td>
+              <td>${a.analysis?.median_time_to_retry_ms ?? "—"} ms</td>
+              <td>${a.analysis ? Math.round(a.analysis.voluntary_replay_rate * 100) + "%" : "—"}</td>
+            </tr>`).join("")}</table>` : `<p>No archived bundles in <code>ludic/playtests/</code> yet.</p>`}
+        </div>
+      `;
+
+      document.getElementById("bundle-upload").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const bundle = JSON.parse(await file.text());
+        await api("/api/playtests/ingest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bundle }) });
+        loadPlaytests();
+      });
+    }
+
+    async function loadProbe() {
+      const data = await api("/api/probe");
+      const el = document.getElementById("tab-probe");
+      el.innerHTML = `
+        <div class="panel">
+          <h3>Engine &amp; Read-Only Probe</h3>
+          <p>Engine: <span class="badge">${esc(data.detected.engine)}</span> Framework: <span class="badge">${esc(data.detected.framework || "none")}</span> • Scripts: ${data.detected.script_count} • Assets: ${data.detected.asset_count}</p>
+          ${data.scope_guardrail?.warnings?.length ? `<div class="panel" style="border-color:var(--warn)"><strong>Early Stage Scope Warnings:</strong><ul>${data.scope_guardrail.warnings.map((w) => `<li>${esc(w.file)} (${esc(w.category)}): ${esc(w.recommendation)}</li>`).join("")}</ul></div>` : ""}
+          <table>
+            <tr><th>Priority</th><th>Rule</th><th>Finding</th><th>File</th><th>Ref</th></tr>
+            ${data.findings.map((f) => `
+              <tr>
+                <td><span class="badge ${f.priority === "P1" ? "bad" : f.priority === "P2" ? "warn" : ""}">${esc(f.priority)}</span></td>
+                <td class="mono">${esc(f.rule)}</td>
+                <td><strong>${esc(f.title)}</strong><br /><span style="color:var(--muted)">${esc(f.recommendation)}</span></td>
+                <td class="mono">${esc(f.file)}</td>
+                <td class="mono">${esc(f.handbook_ref)}</td>
+              </tr>`).join("")}
+          </table>
+        </div>
+      `;
+    }
+
+    async function loadMatrix() {
+      const data = await api("/api/matrix");
+      const el = document.getElementById("tab-matrix");
+      const mechs = data.mechanics || ["Move", "Jump", "Dash", "Hazard"];
+      const cells = data.cells || {};
+
+      function renderMatrix() {
+        el.innerHTML = `
+          <div class="panel">
+            <h3>Mechanic Interaction Matrix (LUDIC-P04)</h3>
+            <p>Click any cell to record how two mechanics combine or clash.</p>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <input type="text" id="new-mech-input" placeholder="Add mechanic..." />
+              <button class="btn secondary" id="add-mech-btn">Add Mechanic</button>
+              <button class="btn" id="save-matrix-btn">Save Matrix</button>
+            </div>
+            <table>
+              <tr><th></th>${mechs.map((m) => `<th>${esc(m)}</th>`).join("")}</tr>
+              ${mechs.map((r) => `<tr><th>${esc(r)}</th>${mechs.map((c) => {
+                const key = `${r}::${c}`;
+                return `<td class="matrix-cell" data-key="${esc(key)}" style="cursor:pointer;border:1px solid var(--border)">${esc(cells[key] || "—")}</td>`;
+              }).join("")}</tr>`).join("")}
+            </table>
+          </div>
+        `;
+        el.querySelectorAll(".matrix-cell").forEach((td) => {
+          td.onclick = () => {
+            const key = td.dataset.key;
+            const val = prompt(`Interaction for ${key.replace("::", " × ")}:`, cells[key] || "");
+            if (val !== null) {
+              cells[key] = val.trim();
+              renderMatrix();
+            }
+          };
+        });
+        document.getElementById("add-mech-btn").onclick = () => {
+          const val = document.getElementById("new-mech-input").value.trim();
+          if (val && !mechs.includes(val)) {
+            mechs.push(val);
+            renderMatrix();
+          }
+        };
+        document.getElementById("save-matrix-btn").onclick = async () => {
+          await api("/api/matrix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mechanics: mechs, cells }) });
+        };
+      }
+      renderMatrix();
+    }
+
+    (async () => {
+      const stateData = await loadOverviewAndScorecard();
+      await Promise.all([
+        loadLab(stateData.has_web_entry),
+        loadPlaytests(),
+        loadProbe(),
+        loadMatrix(),
+      ]);
+    })();
+  </script>
+</body>
+</html>

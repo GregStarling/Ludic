@@ -10,5 +10,5 @@
    - **Motion envelope:** Attack, sustain, release/deceleration curves (avoid instant binary start/stop unless deliberate).
    - **Impact & consequence:** Hitstop/freeze frames, knockback, camera micro-shake (with accessibility toggle), flash/particle silhouette, crisp sound hierarchy.
    - **Readability:** Can the player tell state changes *without* reading numbers?
-3. **Propose side-by-side variants:** Expose 2–3 parameter presets (`A`, `B`, `C`) via `Ludic Lab` (`LUDIC-M01`) rather than guessing one magic number.
+3. **Propose side-by-side variants:** Expose 2–3 parameter presets (`A`, `B`, `C`) via `ludic.tuning.json` and `Ludic Lab` (`LUDIC-M01`, `LUDIC-M06`) rather than guessing one magic number.
 4. **Stage 5 Loop & Retry Friction:** Measure time-to-retry after failure (`LUDIC-P05`), locate the weakest 10-second segment (`LUDIC-P02`), and verify `S05-C4` only with observed human voluntary replay.

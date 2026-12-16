@@ -51,6 +51,7 @@ Read **only** the reference matching the active request or stage:
 - Stage 8 Production architecture, asset integration, accessibility, budgets: [ludic-production.md](references/ludic-production.md)
 - Stage 9 Polish, onboarding validation, release readiness, retrospective: [ludic-polish.md](references/ludic-polish.md)
 - Auditing any existing game (`/ludic audit*`, `/ludic gaps`, `/ludic improve`): [ludic-audit.md](references/ludic-audit.md)
+- Live tuning, toy scaffolds, headless bot sims, probes, telemetry & Studio: [ludic-workbench.md](references/ludic-workbench.md)
 
 ## Decision Gates & Continuity
 

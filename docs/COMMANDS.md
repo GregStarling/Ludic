@@ -51,3 +51,16 @@
 ## Non-Slash Fallback
 
 In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat, or plain CLI), write **"Run Ludic: `<intent>`"** or call `node /path/to/Ludic/bin/ludic.mjs <command>` directly.
+
+## Workbench CLI & MCP Commands
+
+| Command | Purpose |
+| :--- | :--- |
+| `ludic probe --dir <game>` | Read-only engine detection and static game-feel/accessibility/scope probes |
+| `ludic scope-check --dir <game>` | Check Stage 1–4 projects for premature production scope creep |
+| `ludic scaffold --template web-canvas\|godot\|unity` | Generate a Stage 4 interactive toy with fixed timestep, live tuning, and telemetry |
+| `ludic tuning-init` / `tuning-validate` / `tuning-diff` / `tuning-promote` | Manage `ludic/ludic.tuning.json` parameters, A/B variants, and winner promotion |
+| `ludic sim <sim.mjs>` | Run seeded bot personas (`random`, `greedy`, `cautious`, `aggressive`, `noop`) and regression diffs |
+| `ludic playtest-analyze <bundle.json>` / `playtest-ingest` | Analyze behavioral playtest telemetry and archive/ingest human playtest bundles |
+| `ludic studio --dir <game> --port 4173` | Launch local Ludic Studio browser dashboard and live telemetry bridge |
+| `ludic mcp` (or `ludic-mcp`) | Run zero-dependency JSON-RPC 2.0 MCP stdio server |

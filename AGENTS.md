@@ -5,7 +5,8 @@ This repository contains the **Ludic** methodology (`ludic.design`):
 - `handbook/` — Single authoritative educational reference library (CC BY 4.0).
 - `skills/ludic/` — Ludic Director (`/ludic`) skill and on-demand specialist playbooks (MIT).
 - `starter/` — Ludic Starter project files, templates, and JSON schemas (MIT).
-- `src/` & `bin/ludic.mjs` — Zero-dependency Node.js ESM deterministic workflow engine (MIT).
+- `src/` & `bin/` — Zero-dependency Node.js ESM workflow engine, Workbench CLI (`bin/ludic.mjs`), and MCP server (`bin/ludic-mcp.mjs`) (MIT).
+- `runtime/` & `studio/` — Drop-in Web/Godot/Unity runtime bridges and local browser Workbench UI (MIT).
 - `adapters/` — Environment-specific setup guides and snippets (MIT).
 - `docs/` — Quick start, install, command reference, and contrasting walkthroughs.
 - `tests/` — Fixtures, behavioral scenarios, and `node --test` verification suites.

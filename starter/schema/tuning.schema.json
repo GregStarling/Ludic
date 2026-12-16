@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/tuning.schema.json",
+  "title": "Ludic Live Tuning Configuration",
+  "description": "Declarative game-feel and rules parameters with side-by-side A/B/C experiment variants.",
+  "type": "object",
+  "required": ["schema_version", "game", "active_variant", "params", "variants"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "game": { "type": "string", "minLength": 1 },
+    "active_variant": { "type": "string", "minLength": 1 },
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "group", "min", "max", "step", "default"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "group": { "type": "string", "minLength": 1 },
+          "min": { "type": "number" },
+          "max": { "type": "number" },
+          "step": { "type": "number", "exclusiveMinimum": 0 },
+          "default": { "type": "number" },
+          "unit": { "type": "string" }
+        }
+      }
+    },
+    "variants": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "number" }
+      }
+    }
+  }
+}

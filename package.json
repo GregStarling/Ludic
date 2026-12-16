@@ -1,10 +1,11 @@
 {
   "name": "ludic",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Ludic (ludic.design) — Free, independently maintained game design and development methodology, handbook, starter templates, and deterministic workflow CLI.",
   "type": "module",
   "bin": {
-    "ludic": "./bin/ludic.mjs"
+    "ludic": "./bin/ludic.mjs",
+    "ludic-mcp": "./bin/ludic-mcp.mjs"
   },
   "engines": {
     "node": ">=18.0.0"
