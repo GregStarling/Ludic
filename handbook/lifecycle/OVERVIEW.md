@@ -40,6 +40,10 @@ At any meaningful checkpoint, Ludic offers seven explicit options:
 6. **Pause:** Freeze state cleanly via `HANDOFF.md` for future resumption.
 7. **Abandon:** Close the project honestly after documenting lessons in a [Retrospective](../methods/retrospective.md).
 
+Three steps also need [the bar for great](../methods/great-game-bar.md) (`LUDIC-M10`): entering Stage 4 needs it in writing, and entering Stage 8 and completing the release need a pass from players. An override of the other criteria does not cover it.
+
+Criteria of a stage that has not been reached cannot be completed or left out. Criteria marked `human_only` need a saved playtest with real people and a person who confirms them.
+
 ## Importing Existing Games
 
 Use `/ludic adopt` (or `ludic adopt --stage N`) to place an existing project at its **demonstrated maturity**—a visually polished game with an unvalidated core loop enters at Stage 4 or 5, not Stage 8. Never overwrite existing project docs during adoption.

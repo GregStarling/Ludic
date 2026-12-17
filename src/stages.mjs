@@ -173,10 +173,10 @@ export const STAGE_DEFINITIONS = [
       "Post-launch live-ops speculation",
     ],
     criteria: [
-      { id: "S08-C1", title: "Production architecture, persistence, and performance budgets established", required: true, human_only: false, lightweight: false },
-      { id: "S08-C2", title: "Core content, art, and audio reinforce intended emotional experience", required: true, human_only: false, lightweight: true },
-      { id: "S08-C3", title: "Baseline accessibility features implemented and verified", required: true, human_only: false, lightweight: true },
-      { id: "S08-C4", title: "Automated and regression checks protect validated core feel", required: true, human_only: false, lightweight: true },
+      { id: "S08-C1", title: "Production architecture, persistence, and performance budgets established", required: true, human_only: false, lightweight: false, requires_checks: ["performance"] },
+      { id: "S08-C2", title: "Core content, art, and audio reinforce intended emotional experience", required: true, human_only: false, lightweight: true, requires_checks: ["style"], needs_person: true },
+      { id: "S08-C3", title: "Baseline accessibility features implemented and verified", required: true, human_only: false, lightweight: true, requires_checks: ["accessibility"] },
+      { id: "S08-C4", title: "Automated and regression checks protect validated core feel", required: true, human_only: false, lightweight: true, requires_checks: ["regression"] },
     ],
   },
   {
@@ -192,8 +192,8 @@ export const STAGE_DEFINITIONS = [
     criteria: [
       { id: "S09-C1", title: "Final difficulty, balance, and edge-case checks passed", required: true, human_only: false, lightweight: true },
       { id: "S09-C2", title: "First-time user onboarding validated with fresh human testers", required: true, human_only: true, lightweight: true },
-      { id: "S09-C3", title: "Accessibility, performance, and release blockers resolved", required: true, human_only: false, lightweight: true },
-      { id: "S09-C4", title: "Release readiness review and retrospective schedule prepared", required: true, human_only: false, lightweight: false },
+      { id: "S09-C3", title: "Accessibility, performance, and release blockers resolved", required: true, human_only: false, lightweight: true, requires_checks: ["accessibility", "performance", "assets"] },
+      { id: "S09-C4", title: "Release readiness review and retrospective schedule prepared", required: true, human_only: false, lightweight: true, needs_bar: true },
     ],
   },
 ];
@@ -202,7 +202,7 @@ export function getStageDefinition(stageNumber) {
   const num = Number(stageNumber);
   const found = STAGE_DEFINITIONS.find((s) => s.stage === num);
   if (!found) {
-    throw new Error(`Invalid stage number "${stageNumber}". Expected an integer from 1 to 9.`);
+    throw new Error(stageNumber === undefined || Number.isNaN(num) ? "Say which stage, as a number from 1 to 9, for example --stage 5." : `There is no Stage ${stageNumber}. Use a number from 1 to 9.`);
   }
   return found;
 }

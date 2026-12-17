@@ -21,9 +21,9 @@
 | `/ludic critique` | Read `ludic-critique` + `LUDIC-M03`, run independent 8-question review (fresh subagent if supported). |
 | `/ludic playtest` | Read `ludic-playtest` + `LUDIC-P11`, plan silent test or log observations via `ludic playtest`. |
 | `/ludic advance` | Run `ludic advance`; block if required criteria lack evidence unless user explicitly overrides. |
-| `/ludic revisit` | Run `ludic revisit --stage N --reason "..."` and update `HANDOFF.md`. |
+| `/ludic revisit` | Run `ludic revisit --stage N --reason "..."`, tell the user which criteria were reopened, and update `HANDOFF.md`. Use `--keep` only for criteria that the user says still hold. |
 | `/ludic resume` | Read `ludic/STATE.json`, `ludic/HANDOFF.md`, and run `ludic check` to recover interrupted context. |
-| `/ludic backlog` | Review `ludic/BACKLOG.md` and log deferred ideas via `ludic backlog`. |
+| `/ludic backlog` | Review `ludic/BACKLOG.md`, log ideas via `ludic backlog`, and promote, cut or finish them via `ludic backlog-update`. |
 | `/ludic handoff` | Update `ludic/STATE.json` handoff fields via `ludic handoff` and `ludic render`. |
 | `/ludic audit` / `full` | Read `ludic-audit` + `LUDIC-M04`, run comprehensive read-only review. |
 | `/ludic audit quick` | Read `ludic-audit`, produce quick assessment (max 5 findings, max 3 improvements, 1 key question). |
@@ -32,6 +32,9 @@
 | `/ludic audit <topic>` | Focused read-only audit on `mechanics`, `feel`, `balance`, `progression`, `onboarding`, `visuals`, `accessibility`, or `performance`. |
 | `/ludic gaps` | Summarize prioritized audit findings (`P0`–`P3`, `Experimental`) and missing opportunities. |
 | `/ludic improve` | Only after user authorization: baseline → single coherent fix → exercise game → compare against baseline. |
+| `/ludic ship` | Read `ludic-release` + `LUDIC-M08`: release build, checks on the finished files, store list. Never submits. |
+| `/ludic bar` | Read `ludic-playtest` + `LUDIC-M10`, run `ludic bar` and do the next step it names with the user. A person confirms results and overrides. |
+| `/ludic taste` | Read `LUDIC-M11`, run `ludic taste`, and note what the user likes, dislikes or overrules with `ludic taste-add`. They confirm it in their own terminal. |
 
 ## Natural-Language Intent Mapping
 
@@ -44,6 +47,12 @@
 - *"Review this against the Ludic Handbook"* → `/ludic audit`.
 - *"Turn these findings into a roadmap"* → Prioritized roadmap from findings, or `/ludic improve` if implementation is requested.
 - *"Compare this version against the previous audit"* → `/ludic audit regression`.
+- *"Ship my game"* / *"Get it ready for Steam"* / *"Make a build I can send to testers"* → `/ludic ship`.
+- *"Is it fast enough?"* / *"Why does it stutter?"* → `/ludic audit performance`.
+- *"What does my game collect about players?"* / *"Do I need a privacy note?"* → `/ludic ship` (`release-check`, then a person runs `privacy-declare`).
+- *"Is my game great?"* / *"Is it better than `<game>`?"* → `/ludic bar`. Only players can answer this, never a score.
+- *"I don't like this"* / *"I prefer the other one"* / *"Remember that I hate this"* → `/ludic taste`.
+- *"Show me some options"* → several versions with `ludic options-new`, only the best shown (`LUDIC-M11`).
 
 ## Non-Slash Fallback
 

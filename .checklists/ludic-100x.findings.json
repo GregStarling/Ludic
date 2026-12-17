@@ -1,0 +1,1871 @@
+{
+ "theses": [
+  {
+   "lens": "agent-loop",
+   "thesis": "An agent using this repo can design, scaffold and file paperwork, but Ludic gives it no supported way to launch the game, see it, play it, change it while it runs or read the result. The useful pieces exist (window.LudicRuntime, captureSnapshot, record/replay, the Studio telemetry buffer), but nothing connects them to the MCP server, CLI or skill. Worse, the measurements an agent can reach mislead it: the simulator gives identical results when tuning is broken, one death with no player input reads as 100% voluntary replay, and live telemetry labelled as a bot comes back labelled human."
+  },
+  {
+   "lens": "sim-fidelity",
+   "thesis": "The measurement layer is the part an AI-first developer needs most, because an agent cannot feel a game, and it is the weakest-wired part of the repo. The simulator models a separate, hand-written mini-game that never receives the tuning file, and the headline telemetry metrics mostly measure the scaffold's own auto-restart. A solo developer's agent would therefore get confident green signals (\"voluntary replay 100%\", \"passed: true\") that say almost nothing about the real game, and bot play can be recorded as human evidence."
+  },
+  {
+   "lens": "engine-parity",
+   "thesis": "Only the web canvas template is a game; the Godot and Unity templates are files that have never been opened in an engine (the tests only check that they exist). In all three, the loop that would help an AI developer most (a human tunes by feel, the result is remembered, the agent sees and trusts it) breaks at some link. HUD tweaks are lost on reload, replay records nothing, blind A/B shows its answer, Unity variants change only a label, and the sim, probe and replay metrics report good or bad news unrelated to the game. Godot, Unity and dotnet are not installed here, so engine claims come from reading files; the web, Studio, sim and probe claims were run."
+  },
+  {
+   "lens": "design-depth",
+   "thesis": "Ludic has a sound process for testing whether a game is fun, with honest human-evidence gates and real respect for restraint. But it holds almost no knowledge of what good looks like: the handbook gives no values, recipes, genre playbooks, dissected reference games or scored examples, and mostly summarises books a frontier model already knows. Where it does set numbers they disagree with each other or measure the wrong thing: a scaffolded session where the player dies once and quits is reported as 100% voluntary replay."
+  },
+  {
+   "lens": "production",
+   "thesis": "Ludic is a pre-production methodology with a production label on the last two stages. Stages 1-7 have runnable tools behind them. Stages 8-9 are about 900 words of guidance plus gates an agent can mark complete with no evidence, and nothing in the repo lets an agent see a frame, measure a frame time, track an asset or hold a content plan. The one automated check meant to protect the validated feel also passed after I set every feel parameter to an extreme."
+  },
+  {
+   "lens": "proof-adoption",
+   "thesis": "The plumbing is real: 29/29 tests pass, verify-handbook is clean, MCP answers over real stdio, and Studio and the web toy render. The proof is absent: no game made or improved with Ludic, no recorded live agent session, and both walkthroughs declare themselves fictional with simulated evidence. Worse for an AI-first developer, the tools that should act as the agent's senses do not measure the actual game: the bot sim returned an identical pass after I replaced game.js with a throw, and the probe says Ludic's own toy lacks the jump forgiveness it contains."
+  }
+ ],
+ "missing_lenses": [],
+ "findings": [
+  {
+   "id": 1,
+   "lens": "agent-loop",
+   "title": "The MCP server has no tool that touches a running game",
+   "kind": "missing_capability",
+   "evidence": "src/mcp.mjs:25-127 defines 10 tools. Over real stdio, tools/list returned only status, probe, scope_check, evaluate_scorecard, analyze_playtest, ingest_playtest, run_sim, tuning_diff, scaffold_toy and handbook_lookup. None launches a game or Studio, takes a screenshot, sends input, sets a parameter or reads live telemetry. Studio's live buffer exists only in its own process memory (src/studio.mjs:114-115), and mcp.mjs never contacts it. Successful results are always text (src/mcp.mjs:304), so an image could not be returned even if one existed.",
+   "why_it_matters": "This is the gap between an agent that writes a game and one that plays it. The agent already knows design theory. What it lacks is eyes, hands and a gauge, and the MCP server supplies none of them.",
+   "improvement": "Add game_launch, game_screenshot (returned as MCP image content), game_input, game_state, game_set_param and game_telemetry tools, backed by a Studio session the MCP server starts or attaches to.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "ran_it",
+   "check": {
+    "id": 1,
+    "verdict": "confirmed",
+    "reason": "Ran bin/ludic-mcp.mjs over stdio: tools/list returned exactly the 10 named tools. src/mcp.mjs:304 only returns text content plus structuredContent, and nothing in mcp.mjs contacts Studio."
+   }
+  },
+  {
+   "id": 2,
+   "lens": "agent-loop",
+   "title": "There is no channel from Studio to the running game",
+   "kind": "missing_capability",
+   "evidence": "The runtime only sends: pushBridge POSTs and ignores the response (runtime/web/ludic-runtime.js:86-93). Tuning is fetched only when loadTuningFromUrl is called (154), which the scaffold does once at startup (src/scaffold.mjs:151). A grep of runtime, studio and src found no EventSource, WebSocket or polling. In a live test I saved moveSpeed=600 and hitstopMs=100 through Studio's API; 1.5 s later the running game still reported 340 and 45.",
+   "why_it_matters": "README.md:18 sells a live tuning overlay, but only a person dragging the in-game slider gets live tuning. An agent editing the JSON or posting to Studio must reload and lose the game state it was judging.",
+   "improvement": "Add a server-sent-events stream in Studio that the runtime subscribes to, carrying set_param, apply_variant, reset, pause, step and snapshot commands, plus a file watch on ludic.tuning.json.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 2,
+    "verdict": "confirmed",
+    "reason": "A grep of runtime, studio and src for EventSource, WebSocket, setInterval, event-stream and poll found nothing. In the browser I saved hitstopMs=100 through /api/tuning with the toy open. 1.5 s later variant A still resolved to 45 and 340; only a reload picked up 100."
+   }
+  },
+  {
+   "id": 3,
+   "lens": "agent-loop",
+   "title": "Studio's sliders edit values the scaffolded game ignores",
+   "kind": "defect",
+   "evidence": "Studio sliders write params[k].default (studio/index.html:207-214), but the action preset ships with active_variant \"A\" (src/tuning.mjs:14), and variant A overrides 7 of the 10 parameters. After saving moveSpeed=600 and hitstopMs=100 and fully reloading the game, moveSpeed was still 340 while hitstopMs became 100.",
+   "why_it_matters": "Move speed, acceleration, jump and gravity appear to save but do nothing, even after a reload. A human or agent would conclude that the change made no difference to feel, which is a false experimental result.",
+   "improvement": "Make Studio edit the active variant's resolved values, or ship presets with active_variant \"default\". Show which layer each value comes from and test the save, reload, getParam round trip.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 3,
+    "verdict": "confirmed",
+    "reason": "studio/index.html:207-214 edits params[k].default, and src/tuning.mjs:14,28 ships active_variant A with 7 overrides. After saving moveSpeed=600 and hitstopMs=100 and reloading, the live toy read moveSpeed 340 and hitstopMs 100.",
+    "correction": "Only 7 of the 10 sliders are ignored while variant A is active. Hitstop, screen shake and retry delay do take effect after a reload. Clicking Promote sets active_variant to default, after which all the sliders work."
+   }
+  },
+  {
+   "id": 4,
+   "lens": "agent-loop",
+   "title": "The bot simulator ignores the tuning file, so broken tuning still passes",
+   "kind": "defect",
+   "evidence": "runSimulation accepts config (src/sim.mjs:107), but neither the CLI (bin/ludic.mjs:379-384) nor the MCP handler (src/mcp.mjs:201-208) passes it, and the MCP schema does not list it. I set moveSpeed and jumpVelocity to minimum and gravity to maximum in the toy's tuning file. ludic_run_sim returned identical numbers before and after (greedy 100% wins, aggressive 54%, no flags). Calling runSimulation directly with those values gave 0% wins for every persona and an IMPOSSIBLE_OR_UNSOLVABLE flag.",
+   "why_it_matters": "This is the one automated measurement an agent can run without a human, and it cannot detect a tuning change that makes the game unwinnable.",
+   "improvement": "Load ludic.tuning.json by default, add --variant and --set key=value (and MCP equivalents), and add a mode that sims every variant side by side.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 4,
+    "verdict": "confirmed",
+    "reason": "bin/ludic.mjs:379-384 and src/mcp.mjs:201-208 pass no config. I put the extreme values in the tuning file and the `ludic sim` output was byte-identical (cmp), with greedy 100%, aggressive 54% and no flags. runSimulation with those values as config gave 0% for every persona and IMPOSSIBLE_OR_UNSOLVABLE. I tested the CLI directly; the MCP path was checked by reading."
+   }
+  },
+  {
+   "id": 5,
+   "lens": "agent-loop",
+   "title": "The scaffolded simulator is a different game from the one on screen",
+   "kind": "unbacked_claim",
+   "evidence": "The generated sim.mjs imports nothing from game.js. It uses dt 0.1 (src/scaffold.mjs:38), a randomised goal and a 105 px gap (42-44), instant velocity and a discrete jump_right action. The playable game uses a 1/60 s step (213), a fixed gap from x=290 to 405 (168-171), acceleration, coyote time, jump buffer and hitstop. A grep of the generated sim.mjs found no acceleration, coyote or tuning reference. Its header still offers it for \"CI feel regression\" (src/scaffold.mjs:25-26).",
+   "why_it_matters": "Bot results describe a parallel toy. An agent can break or fix the real game without the sim noticing, and the two drift further apart with every edit.",
+   "improvement": "Scaffold one pure core module with step(state, input, params, dt) that both the renderer and the simulator import, so bots play the shipped rules at the shipped timestep.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 5,
+    "verdict": "confirmed",
+    "reason": "src/scaffold.mjs:38-44 uses dt 0.1, a random goal and a 105 px gap; the game (168-171, 213) uses 1/60 s and a fixed 290-405 gap. A grep of the generated sim.mjs for accel, coyote, tuning and import found nothing. The header at 25-26 offers it for CI feel regression."
+   }
+  },
+  {
+   "id": 6,
+   "lens": "agent-loop",
+   "title": "Voluntary replay counts automatic restarts as player enthusiasm",
+   "kind": "defect",
+   "evidence": "The scaffold calls resetRun, which logs attempt_start, automatically after a fail (src/scaffold.mjs:220-224) and after a win (300). The analyzer counts any session with two or more attempts as voluntary replay (src/telemetry.mjs:135-137). In the live game I held right, fell in the pit once and pressed nothing. Telemetry reported attempts 2, voluntary_replay_rate 1.0, a positive core_interaction signal of 100% voluntary replay, and a \"fast retry loop\" of 202 ms, which tracks the 250 ms auto-restart timer rather than the player.",
+   "why_it_matters": "Voluntary replay is the key human evidence for Stage 5 (S05-C4, src/stages.mjs:121). The shipped toy reports a perfect score to anyone who dies once, so it would tell the developer a dull game is fun.",
+   "improvement": "Tag attempt_start with its trigger (auto, player_retry, fresh) and count only player-initiated restarts. Exclude auto-restart time from the retry metric.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 6,
+    "verdict": "confirmed",
+    "reason": "I drove the unmodified game.js headlessly: one pit death, then no input. Result: attempts 2, voluntary_replay_rate 1, 'Voluntary replay rate is 100%' and 'Fast retry loop' at 267 ms. With retryDelayMs=1000 the median was 1017 ms, so the metric follows the timer. I did not reproduce the exact 202 ms figure."
+   }
+  },
+  {
+   "id": 7,
+   "lens": "agent-loop",
+   "title": "Studio relabels bot telemetry as human",
+   "kind": "defect",
+   "evidence": "The runtime sends source with each event (runtime/web/ludic-runtime.js:123-129), but Studio drops it when creating a session (src/studio.mjs:253-259) and hard-codes source \"human\" in the live bundle (120). I posted an event with source \"bot\"; GET /api/telemetry returned the bundle as human. I then posted that session to /api/playtests/ingest by hand, and it came back human_eligible true and was written as PT-001 under Human Playtests in PLAYTESTS.md. The human_only gate itself does not read these records (src/state.mjs:270-280). The scaffold also never sets source, so agent-driven play defaults to human (runtime line 20).",
+   "why_it_matters": "The project's central promise is that bot play never counts as human evidence (src/telemetry.mjs:4, ludic-workbench.md:17). Once agents start playing the game, this path contaminates the human playtest record.",
+   "improvement": "Keep source per session, split live bundles by source, refuse mixed ingest, and have the runtime mark sessions as bot when driven by automation.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 7,
+    "verdict": "confirmed",
+    "reason": "src/studio.mjs:120 and 253-259. I posted an event with source bot to Studio on port 5347; GET returned source human and human_eligible true. Posting that live bundle to ingest created PT-001 in PLAYTESTS.md.",
+    "correction": "Nothing in the Studio page or CLI moves the live buffer into ingest, so reaching the record takes a hand-made POST. A bundle that still declares source bot is correctly refused a record."
+   }
+  },
+  {
+   "id": 8,
+   "lens": "agent-loop",
+   "title": "Input recording in the scaffolded toy captures nothing, and replay is not wired",
+   "kind": "unbacked_claim",
+   "evidence": "The handbook promises deterministic input replay (handbook/methods/ludic-workbench.md:19). The generated game.js never calls recordInput and passes no onReplayRequested; a repo-wide grep finds both only inside ludic-runtime.js. In the live toy I recorded while moving the player to x=165, and stopRecording() returned 0 events. After Rec Input and Stop Rec, no Replay button appeared, because it needs onReplayRequested (runtime/web/ludic-runtime.js:451). The game has no frame counter, and no API saves or loads a recording. The Godot and Unity bridges contain no record or replay code.",
+   "why_it_matters": "Replay is how an agent could reproduce a human's bug or compare two tunings on identical input. The button is present and looks functional, but yields an empty file.",
+   "improvement": "Route scaffold input through a frame-indexed input layer that records by default, store recordings in ludic/replays/, and add a replay command that reruns one against any variant and reports where the outcomes diverge.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 8,
+    "verdict": "confirmed",
+    "reason": "A repo-wide grep finds recordInput, startReplay, stepReplay and onReplayRequested only in ludic-runtime.js. I recorded while moving the player to x=375 and stopRecording returned 0 events. The Replay button needs onReplayRequested (line 451), which the scaffold never passes. The .gd and .cs bridges have no replay code."
+   }
+  },
+  {
+   "id": 9,
+   "lens": "agent-loop",
+   "title": "captureSnapshot works, but nothing calls it and nobody can look at the result",
+   "kind": "missing_capability",
+   "evidence": "A repo-wide grep finds captureSnapshot only at its definition and export (runtime/web/ludic-runtime.js:284, 550). Calling it by hand returned correct state and an 11 KB PNG, which reached Studio's buffer. From there the only reader is GET /api/telemetry, which returns up to 30 base64 images inside one JSON document (348,613 bytes for this tiny canvas). The Studio page never renders snapshots (0 img elements, and no reference in studio/index.html). Snapshots are stored without a session ID (src/studio.mjs:267-269), and a Studio restart erased all sessions and snapshots.",
+   "why_it_matters": "The runtime can already pair a picture with game state, which is exactly what an agent needs to reason about a moment. As built, the agent must guess the method exists, then decode base64 out of a telemetry dump.",
+   "improvement": "Capture automatically on fail, win and hesitation. Write PNG plus state JSON to ludic/captures/ with session and timestamp, show them in Studio, and return them as MCP images.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 9,
+    "verdict": "confirmed",
+    "reason": "captureSnapshot appears only at ludic-runtime.js:284 and 550. Called by hand in the browser, it returned correct state and an 11,250-character PNG data URL. Studio stores the snapshot without a session ID (the stored keys were only those inside the snapshot), its page has 0 img elements, and a restart cleared sessions and snapshots. I did not reproduce the 348,613-byte figure.",
+    "correction": "A script running in the page can also read the snapshot from captureSnapshot's return value, so GET /api/telemetry is the only reader outside the page."
+   }
+  },
+  {
+   "id": 10,
+   "lens": "agent-loop",
+   "title": "The skill tells the agent to play the game but never says how",
+   "kind": "missing_capability",
+   "evidence": "The audit playbook says to launch, navigate, fail and retry (skills/ludic/references/ludic-audit.md:34), and docs/QUICKSTART.md promises that Ludic launches and plays when feasible. A grep of skills, adapters and docs for LudicRuntime, setParam, api/telemetry and runtime/ found nothing. The workbench playbook's only line on Studio and MCP is the two launch commands (ludic-workbench.md:12). In my test, a browser-driven script could read state, set parameters and take snapshots through window.LudicRuntime straight away.",
+   "why_it_matters": "Many coding agents already have a browser tool. A one-page recipe would unlock most of the missing loop today, without building any new tools.",
+   "improvement": "Add a play-the-game playbook: start Studio, open /game/index.html, send keys, read window.LudicRuntime state, set a parameter, snapshot, compare. Include working snippets and what counts as observed.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 10,
+    "verdict": "confirmed",
+    "reason": "A grep of skills, adapters and docs for LudicRuntime, setParam, api/telemetry and runtime/ matched only the phrase 'runtime/tools' at ludic-audit.md:34. ludic-workbench.md:12 gives only the two launch commands. In my browser run window.LudicRuntime was directly usable."
+   }
+  },
+  {
+   "id": 11,
+   "lens": "agent-loop",
+   "title": "An agent cannot pause, step, seed or fast-forward the game",
+   "kind": "missing_capability",
+   "evidence": "The runtime API has no pause, step, reset, time-scale or seed control for the simulation (runtime/web/ludic-runtime.js:519-554; I also listed the keys in the live page). The scaffold advances only through requestAnimationFrame inside module scope (src/scaffold.mjs:338-350), and draw() uses Math.random rather than the seeded generator (310-311). When another tab was opened in front, the game tab received 0 animation frames in a second, which is normal browser behaviour but freezes the toy completely.",
+   "why_it_matters": "An agent thinks in seconds and the game runs in milliseconds. Without stepping it cannot inspect a jump at its apex or press a key on a chosen frame, and a game in a hidden tab simply stops.",
+   "improvement": "Define a small control contract, registerLoop({reset, step, render}), so the runtime can expose pause(), stepFrames(n, inputs), reset(seed) and runUntil(condition). Have every scaffold implement it.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 11,
+    "verdict": "confirmed",
+    "reason": "I listed the live API keys: no pause, step, reset, time-scale or seed control for the game. src/scaffold.mjs:338-350 advances only through requestAnimationFrame. I did not re-test the background-tab freeze.",
+    "correction": "The Math.random call in draw() affects only screen-shake offsets, so it does not change simulation outcomes."
+   }
+  },
+  {
+   "id": 12,
+   "lens": "agent-loop",
+   "title": "Values found with the in-game sliders are neither saved nor recorded",
+   "kind": "defect",
+   "evidence": "setParam changes the in-memory value and notifies listeners, but calls neither track nor pushBridge (runtime/web/ludic-runtime.js:170-178). In the live game I set moveSpeed to 610: 0 events were added, the exported bundle still said variant \"A\", 610 appeared nowhere in it, and the tuning file was unchanged. The overlay's buttons are Hide, default, A, B, C, Rec Input, Blind A/B and Export Playtest; none saves or copies values.",
+   "why_it_matters": "The most valuable human input is someone dragging a slider until it feels right. That result disappears when the tab closes, and the telemetry wrongly credits the session to an untouched variant.",
+   "improvement": "Log a param_change event, include resolved values in every attempt_start and exported bundle, and add a Save as variant button that writes back through Studio.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 12,
+    "verdict": "confirmed",
+    "reason": "ludic-runtime.js:170-178 calls neither track nor pushBridge. In the headless run setParam('moveSpeed',610) added 0 events, the exported bundle did not contain 610, and the variant still read A. The overlay buttons I listed include no save or copy."
+   }
+  },
+  {
+   "id": 13,
+   "lens": "agent-loop",
+   "title": "The blind A/B test is not blind and always starts with the same variant",
+   "kind": "defect",
+   "evidence": "With a blind test running in the live toy, the status line read \"Variant: A\" and the A button was highlighted, with every parameter value on show (src/scaffold.mjs:335; runtime/web/ludic-runtime.js:396-401, 410-432). Slot order comes from a generator with a fixed default seed of 42 (runtime lines 27 and 192). Starting the test in 5 fresh sessions put variant B in slot 1 all 5 times.",
+   "why_it_matters": "Blind voting is meant to give the agent trustworthy human preference data. Here the tester can see the answer and every tester gets the same order, so order bias cannot be separated from preference.",
+   "improvement": "Hide variant names, highlights and values while a blind test is active, and randomise slot order per session from a source independent of the gameplay seed. Record the order shown.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 13,
+    "verdict": "confirmed",
+    "reason": "In the browser with a blind test running, the status read 'Variant: B', button B was highlighted and every value was visible. In 20 of 20 fresh headless sessions slot 1 was B (default seed 42, runtime lines 27 and 192).",
+    "correction": "The status shows whichever variant is active: B in slot 1, A in slot 2. The fixed order applies to the first blind test in each page load; repeating the test in one session varied the order (B A B B A B A B)."
+   }
+  },
+  {
+   "id": 14,
+   "lens": "agent-loop",
+   "title": "Telemetry silently disappears when the game is not served by Studio",
+   "kind": "defect",
+   "evidence": "The scaffold sets bridgeUrl to its own page origin whenever a port is present (src/scaffold.mjs:147), and pushBridge swallows all errors (runtime/web/ludic-runtime.js:88-92). With the toy on a plain local server and Studio running on another port, the page logged 4 events and Studio showed 0 sessions, with no warning. Oversized payloads fail the same way: a 2.2 MB snapshot hit Studio's 2 MB limit (src/studio.mjs:49-58) and the client got a connection reset. A worst-case 1920x1080 noise canvas encoded to 7.25 MB.",
+   "why_it_matters": "Agents usually start games with their own dev server. The measurement then reads as \"no one played\" rather than \"not connected\", which sends the agent after the wrong problem.",
+   "improvement": "Discover Studio through an explicit setting or a /api/health check, show connected or disconnected in the overlay, buffer and retry events, and downscale large snapshots.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 14,
+    "verdict": "confirmed",
+    "reason": "I served the toy on port 5349 with Studio on 5348. The page logged 2 events, its session never appeared in Studio, and its POST got a 501 from the plain server with nothing shown in the page. A 2.2 MB snapshot POST ended in ECONNRESET. I did not check the 7.25 MB canvas figure."
+   }
+  },
+  {
+   "id": 15,
+   "lens": "agent-loop",
+   "title": "A long-running MCP server returns stale simulation results after edits",
+   "kind": "defect",
+   "evidence": "runSimulation adds a cache-busting query only to the entry module (src/sim.mjs:115), so files it imports stay cached for the life of the process. In one live MCP session, a sim that imported rules.mjs reported a 100% win rate. After I edited rules.mjs to make wins impossible, the same call still reported 100%; a fresh process reported 0%. The single-file scaffolded sim.mjs is unaffected until it imports something. Separately, a console.log inside a sim module wrote 3 non-JSON lines to the MCP server's stdout, which is its protocol channel.",
+   "why_it_matters": "Edit, run, read is the agent's core cycle. As soon as game rules move into their own file, the tool confirms the old code and the agent draws conclusions about a version that no longer exists.",
+   "improvement": "Run each simulation in a child process with captured output and a timeout. That fixes stale imports, stdout pollution and runaway loops together.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 15,
+    "verdict": "confirmed",
+    "reason": "In one MCP stdio session a sim importing rules.mjs gave a win rate of 1. After I edited rules.mjs the same call still gave 1, while a fresh process gave 0. A console.log in the sim put 10 non-JSON lines on the MCP stdout."
+   }
+  },
+  {
+   "id": 16,
+   "lens": "agent-loop",
+   "title": "Crashes, frame rate and input delay are never measured",
+   "kind": "missing_capability",
+   "evidence": "A grep of runtime, studio and src for onerror, fps, frame_time and latency found no instrumentation. I threw an uncaught error in the running toy: the browser's debug log showed it, but Studio's telemetry did not contain it. The recognised events cover only attempts, hesitation, votes and surveys (runtime/README.md:11-16). The skill nonetheless asks for audits of frame pacing, latency and stability (docs/COMMANDS.md:35).",
+   "why_it_matters": "These are things a model cannot judge by reading code, and they are what players feel first. An agent currently cannot tell a slow or crashed build from a boring one.",
+   "improvement": "Have the runtime report uncaught errors, frame-time percentiles, long frames and the time from keypress to first visible state change. Include them in telemetry and flag regressions between builds.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 16,
+    "verdict": "confirmed",
+    "reason": "A grep of runtime, studio and src for onerror, unhandledrejection, fps, frame_time and latency found nothing. An uncaught error I threw in the live toy did not appear in GET /api/telemetry. docs/COMMANDS.md:35 asks for frame pacing, latency and stability audits."
+   }
+  },
+  {
+   "id": 17,
+   "lens": "agent-loop",
+   "title": "The Unity bridge never loads the tuning values",
+   "kind": "unbacked_claim",
+   "evidence": "LoadTuning reads the JSON file but extracts only the game name (runtime/unity/LudicBridge.cs:77-90). The parameter table is filled only by SetParam (92-95), which nothing in the bridge or the scaffolded controller calls, so GetParam always returns the hard-coded fallback. ApplyVariant changes only a label (102-106). The class header says it \"Loads StreamingAssets/ludic.tuning.json\", and README.md:18 lists Unity alongside live tuning. Unity was not available, so this was not run.",
+   "why_it_matters": "Editing the tuning file or pressing 1, 2 or 3 changes nothing in the game, yet telemetry is tagged A, B or C. An agent would compare variants that played identically and report a winner.",
+   "improvement": "Parse params and variants into the value table, make ApplyVariant resolve real overrides, and reload when the file changes. Until then, state in the README that Unity tuning is a stub.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "read_code",
+   "check": {
+    "id": 17,
+    "verdict": "confirmed",
+    "reason": "runtime/unity/LudicBridge.cs:77-90 reads only the game name; _values is written only by SetParam (92-95), which has no caller in the repo; ApplyVariant (102-106) changes only the label. Checked by reading; Unity is not installed."
+   }
+  },
+  {
+   "id": 18,
+   "lens": "agent-loop",
+   "title": "Installing Ludic does not connect the agent to its tools",
+   "kind": "missing_capability",
+   "evidence": "I ran install --target claude into an empty project. It wrote the skill and a CLAUDE.md block, and printed an mcp_config snippet to the terminal, but created no .mcp.json (src/install.mjs:141-150, 190). docs/INSTALL.md and the adapters never mention MCP. The workbench playbook tells the agent to run plain ludic and ludic-mcp (ludic-workbench.md:7-12), and neither command was on the PATH after installing.",
+   "why_it_matters": "Even a perfect set of game-control tools would go unused, because the next session starts without them and the agent is not told they exist.",
+   "improvement": "Have install offer to write the project's MCP config for each supported agent, print a clear next step, and finish with a self-check that the server answers tools/list.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 18,
+    "verdict": "confirmed",
+    "reason": "I ran install --target claude into a scratch project: it wrote the skill and CLAUDE.md, printed an mcp_config snippet and created no .mcp.json. docs/INSTALL.md and adapters/ contain no mention of MCP. Neither ludic nor ludic-mcp was on the PATH.",
+    "correction": "docs/COMMANDS.md:66 does list the MCP command, and the printed snippet is usable. The gap is that nothing writes it or tells the user what to do with it."
+   }
+  },
+  {
+   "id": 19,
+   "lens": "sim-fidelity",
+   "title": "The simulation and the game are two separate implementations, and they disagree on whether a level can be won",
+   "kind": "defect",
+   "evidence": "src/scaffold.mjs:23-134 (generated sim.mjs) and :136-352 (generated game.js) share no code. The sim uses dt=0.1, instant velocity, a point player, a random 105px gap and a random goal. The game uses 1/60s, acceleration, a 28px player and a fixed 290-405 gap. I ran the unmodified game.js headlessly with a stubbed DOM and the same 'hold right, jump once at x' policy in both. With variant A and gravity=3000 (the slider maximum), the game clears from 7 of 31 jump points, while the sim clears 0% and runSimulation reports IMPOSSIBLE_OR_UNSOLVABLE. jumpVelocity=300 gives 9/31 against 0%, and moveSpeed=150 gives 4/31 against 0%. On variant C the greedy bot wins 0% in the sim, yet C has the widest jump window in the real game (30/31). Sim jump apex for variant A is 66px against 91px analytically.",
+   "why_it_matters": "The agent will trust a sim verdict and retune a game that was fine, or skip one that is broken. Two copies of the rules also drift further apart with every feature added.",
+   "improvement": "Scaffold one pure rules module, for example core.mjs with step(state, input, params, dt). Have both game.js and sim.mjs import it, and add a parity test that plays the same inputs through both.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 19,
+    "verdict": "confirmed",
+    "reason": "I ran the unmodified game.js with a stubbed DOM against the sim. For variant A with gravity 3000, jumpVelocity 300 and moveSpeed 150, the sim gave 0% for all personas and IMPOSSIBLE_OR_UNSOLVABLE, while the game was clearable from 17, 20 and 7 of 69 jump positions. Variant C: greedy 0% in the sim, yet the widest window in the game (55 of 69). Sim apex was 66 px against 91 analytically.",
+    "correction": "The exact n/31 counts depend on which jump positions were sampled; I reproduced the disagreement, not those figures."
+   }
+  },
+  {
+   "id": 20,
+   "lens": "sim-fidelity",
+   "title": "Edits to ludic.tuning.json never reach the simulator",
+   "kind": "defect",
+   "evidence": "bin/ludic.mjs:378-384 calls runSimulation without config, and src/mcp.mjs:201-209 does the same. I set gravity=3000, jumpVelocity=200 and moveSpeed=80 in a scaffold's tuning file. tuning-validate passed, and the 'ludic sim' output was byte-identical to the baseline. Passing config to runSimulation directly does change results. The generated sim's fallbacks (src/scaffold.mjs:39-41) equal variant A, so the CLI always simulates A and never B, C or the defaults.",
+   "why_it_matters": "Change a number, then measure the effect, is the core loop of AI-driven tuning. Here the agent changes a number, sees no regression and concludes the change was safe.",
+   "improvement": "Auto-load the tuning file next to the sim module, and add --variant, --config and --set key=value to the CLI and the MCP tool. Print the resolved parameters in every report.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 20,
+    "verdict": "confirmed",
+    "reason": "The CLI and MCP handlers pass no config. The edited tuning file passed tuning-validate and sim output was byte-identical. The sim's fallbacks (340/540/1600) equal variant A, and a run with variant A as config matched the no-config run."
+   }
+  },
+  {
+   "id": 21,
+   "lens": "sim-fidelity",
+   "title": "Seven of the ten tuning parameters have no effect in the sim, including all the feel parameters",
+   "kind": "defect",
+   "evidence": "src/scaffold.mjs:39-41 reads only moveSpeed, jumpVelocity and gravity. I ran runSimulation at the min and max of every parameter. acceleration, deceleration, coyoteTimeMs, jumpBufferMs, hitstopMs, screenShakeScale and retryDelayMs changed nothing. In the real game, acceleration=200 cut the clearable jump points from 21/31 to 16/31, while the sim stayed at 33%. The sim also samples overGap before moving (src/scaffold.mjs:94-106), which gives an accidental one-tick grace: 193 of 624 aggressive-bot wins in a 1000-run test jumped while standing inside the gap, whatever coyoteTimeMs says.",
+   "why_it_matters": "The file header promises 'CI feel regression' (src/scaffold.mjs:26), but no feel parameter can cause a regression.",
+   "improvement": "Simulate at the game's timestep with the shared rules. Have 'ludic sim' list any declared parameter that the sim never reads.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 21,
+    "verdict": "confirmed",
+    "reason": "Running the sim at each parameter's min and max, only moveSpeed, jumpVelocity and gravity changed results; the other seven gave identical persona reports. In the real game acceleration=200 cut clearable jump positions from 39 to 29 of 69. In my own 1000-run check 211 of 638 wins involved jumping while inside the gap, close to the quoted 193 of 624."
+   }
+  },
+  {
+   "id": 22,
+   "lens": "sim-fidelity",
+   "title": "Voluntary replay, completion and retry metrics measure the game's auto-restart, not the player",
+   "kind": "defect",
+   "evidence": "The scaffold calls resetRun, which tracks attempt_start, automatically after a fail (src/scaffold.mjs:220-223) and after a win (:299-300). The analyzer counts any session with two attempts as voluntary replay (src/telemetry.mjs:135-137). Bundles from the real game.js show the result. One death then quit, with exit survey wouldReplay:false, gives replay rate 1 and the positive signal 'Voluntary replay rate is 100%'. Holding right and walking away gives 9 attempts and replay rate 1. One perfect win then quit gives completion 0.5 and median retry 0 ms. With retryDelayMs at 1000, median retry read about 1017 ms, so it echoes the game's own timer.",
+   "why_it_matters": "S05-C4 is the gate for 'shows voluntary replay' (src/stages.mjs:121). The tool reports the best possible score for a player who hated the game and left.",
+   "improvement": "Record why each attempt started (auto, player_retry, player_after_win) and add a session_end event. Count replay only for player-initiated attempts, drop the trailing open attempt, and measure retry from failure to first input.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 22,
+    "verdict": "confirmed",
+    "reason": "Headless runs of the real game.js: death then quit with wouldReplay false gave replay rate 1; holding right for 20 s gave 15 attempts and rate 1; one win gave completion 0.5 and median retry 0 ms; retryDelayMs=1000 gave 1017 ms. The attempt count depends on how long right is held."
+   }
+  },
+  {
+   "id": 23,
+   "lens": "sim-fidelity",
+   "title": "Studio relabels bot telemetry as human and lets it enter the playtest record",
+   "kind": "defect",
+   "evidence": "src/studio.mjs:117-123 hard-codes source:\"human\" in buildLiveBundle, and :250-259 discards body.source. I started Studio on port 5341 and POSTed an event with source:\"bot\" and tester \"greedy-bot\". GET /api/telemetry returned source human and human_eligible true. POSTing that live bundle to /api/playtests/ingest created PT-002 in STATE.json. The block for bundles that declare themselves bot does hold on the file-ingest path (src/telemetry.mjs:266-276).",
+   "why_it_matters": "The handbook says bot bundles never satisfy human gates (handbook/methods/ludic-workbench.md:20). This path breaks the project's central promise without any warning.",
+   "improvement": "Store source per session, keep bot and human sessions in separate live bundles, and treat a missing source as unverified instead of human.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 23,
+    "verdict": "confirmed",
+    "reason": "Same test as id 7: bot source was relabelled human by GET /api/telemetry, and ingesting that live bundle wrote a playtest record. A bundle that declares bot was archived with record null.",
+    "correction": "Entering the playtest record requires someone to POST the live bundle to the ingest endpoint by hand; Studio has no button for it."
+   }
+  },
+  {
+   "id": 24,
+   "lens": "sim-fidelity",
+   "title": "An agent playing the build is recorded as a human, and nothing in the repo ever emits a bot bundle",
+   "kind": "defect",
+   "evidence": "The web runtime defaults source to \"human\" (runtime/web/ludic-runtime.js:20), and the generated game.js never sets source or tester (src/scaffold.mjs:145-148). Godot (runtime/godot/LudicBridge.gd:117,126) and Unity (runtime/unity/LudicBridge.cs:146,161) hard-code it. My scripted driver played the real game.js, and the bundles I checked came out as source human, tester local-player. I searched src, runtime, bin and studio for a producer of source \"bot\" and for navigator.webdriver, and found neither.",
+   "why_it_matters": "For this audience the most common 'player' is an agent driving a browser. Its sessions are indistinguishable from a person's, so the human evidence is contaminated by default.",
+   "improvement": "Default to source \"unverified\". Detect navigator.webdriver and a ?source=bot flag, and require a short tester-name prompt before a session is marked human.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 24,
+    "verdict": "confirmed",
+    "reason": "ludic-runtime.js:20 defaults to human, the generated game passes only game and bridgeUrl, and Godot (117, 126) and Unity (146, 161) hard-code human. My scripted driver's bundles came out as source human, tester local-player. A grep found no producer of a bot bundle outside a test fixture, and no navigator.webdriver check.",
+    "correction": "The web runtime does accept a source option, so a developer could set bot by hand; nothing does so automatically."
+   }
+  },
+  {
+   "id": 25,
+   "lens": "sim-fidelity",
+   "title": "Human-only gates and the scorecard accept any self-declared evidence",
+   "kind": "unbacked_claim",
+   "evidence": "src/state.mjs:270-281 checks only that the evidence type is an allowed string and that observer and summary are non-empty. In a scratch project with zero playtests I ran criterion --id S05-C4 --status complete --evidence-type behavioral_observed --observer bot-runner --summary \"sim: greedy bot won 50/50\". It was accepted, and 'ludic check' reported clean. In src/scorecard.mjs:271-272 one dimension is enough: with every dimension at 8.5, changing a single weight-5 dimension from ai_design to behavioral_observed moved the result from PROCEED_TO_HUMAN_VALIDATION to STRONG_CANDIDATE and removed all caveats.",
+   "why_it_matters": "The handbook calls human_only validation 'strictly protected'. In practice the agent being checked can write its own pass.",
+   "improvement": "Require a ref to an ingested human bundle or playtest ID, and verify that it exists. Require a minimum share of human-evidenced weight before STRONG_CANDIDATE, and show the human coverage percentage beside the score.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 25,
+    "verdict": "confirmed",
+    "reason": "In a scratch project with no playtests the quoted criterion command was accepted and `ludic check` returned clean. src/state.mjs:270-281 checks only type, observer and summary, and advanceStage checks only statuses. With all scores 8.5, switching any one dimension to behavioral_observed, including each weight-5 one, moved the result to STRONG_CANDIDATE with no caveats."
+   }
+  },
+  {
+   "id": 26,
+   "lens": "sim-fidelity",
+   "title": "The blind A/B test is neither blind nor randomised",
+   "kind": "defect",
+   "evidence": "The scaffold's status line prints the active variant every frame (src/scaffold.mjs:335). During a blind test it read 'Variant: B | ...'. The overlay also highlights the active variant's button (runtime/web/ludic-runtime.js:399-401, read in code). The slot order comes from an RNG seeded with a constant 42 (runtime/web/ludic-runtime.js:27,192), and the scaffold passes no seed. Across 20 fresh sessions slot 1 was variant B 20 times. A single vote is reported as a winner with win_pct 100.",
+   "why_it_matters": "Feel comparison is the one judgement the human must supply. Order bias and visible labels spoil that scarce data.",
+   "improvement": "Hide variant names and sliders while a blind test is active, seed the order from crypto randomness, log the slot order, and report 'too few votes' below a minimum count.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 26,
+    "verdict": "confirmed",
+    "reason": "Status text and the highlighted button both showed B during a blind test in the browser. Slot 1 was B in 20 of 20 fresh sessions. analyzePlaytestBundle reported one vote as winner B with win_pct 100.",
+    "correction": "The fixed order applies to the first blind test after each page load; later ones in the same session vary."
+   }
+  },
+  {
+   "id": 27,
+   "lens": "sim-fidelity",
+   "title": "Bot personas are English keyword matchers, so in most games they play at random",
+   "kind": "unbacked_claim",
+   "evidence": "src/sim.mjs:41-67 scores actions by regex on the label unless the sim supplies hints. In a small card-style game with actions play_card_3, build_farm and end_turn, 500 runs gave win rates of random 0.034, greedy 0.026, cautious 0.028 and aggressive 0.03, with near-identical entropy. Always playing the first action wins every time, and no flag was raised. Renaming that action cast_fireball made the aggressive bot win 100% and raised DOMINANT_STRATEGY_RISK, because the label contains 'fire'.",
+   "why_it_matters": "The bots never look at game state, so they cannot find exploits. The report still presents them as distinct play styles and gives false reassurance.",
+   "improvement": "Add a search bot (greedy rollout or small Monte Carlo tree search) that uses cloned state and getResult. Warn when personas collapse to the same behaviour or when no hints are present.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 27,
+    "verdict": "partly",
+    "reason": "src/sim.mjs:41-67 does score by label regex unless hints are given. My 500-run card game gave 1.6% to 2.8% for random, greedy, cautious and aggressive with near-identical action shares and no flag. Renaming the winning action cast_fireball gave aggressive 100% and DOMINANT_STRATEGY_RISK.",
+    "correction": "Personas play at random when action labels miss the keyword list and the sim supplies no hints. 'In most games' was not shown. Sims can fix this with scoreHint, reward, riskHint or aggressionHint, but a grep found those hints undocumented in docs, skills and handbook."
+   }
+  },
+  {
+   "id": 28,
+   "lens": "sim-fidelity",
+   "title": "The dominant-strategy flag measures button share, not dominance",
+   "kind": "defect",
+   "evidence": "src/sim.mjs:249-259 fires only when one action is at least 85% of moves and the win rate is at least 85%. The greedy bot runs the same 'jump whenever grounded' policy and wins 100% on the scaffold defaults, variant A and variant B. It is flagged on the defaults and on B, but not on A, where move_right is 80.5% of actions. The CLI only ever simulates A, so the flag never appears. The depth playbook defines dominance differently, as a tactic that beats more than 70% of encounters (skills/ludic/references/ludic-depth.md:11).",
+   "why_it_matters": "S06-C2 asks for dominant strategies to be audited. Any two-button exploit passes, while a walking game where holding right is normal can be flagged.",
+   "improvement": "Compare policies instead of buttons: flag when one simple policy beats all the others across seeds, and automate the playbook's 'ban this option' test by re-running with each action removed.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 28,
+    "verdict": "confirmed",
+    "reason": "Greedy won 100% on defaults, A and B. It was flagged on defaults (85.0% share) and B (86.4%) but not on A (80.5%). The CLI only simulates A, so the flag never shows there. src/sim.mjs:249-259 and ludic-depth.md:11 read as described."
+   }
+  },
+  {
+   "id": 29,
+   "lens": "sim-fidelity",
+   "title": "An unwinnable game passes with exit code 0, and soft locks are reported as ordinary losses",
+   "kind": "defect",
+   "evidence": "src/sim.mjs:268 fails only on P0 flags, and IMPOSSIBLE_OR_UNSOLVABLE is P1 (:229-237). I added a wall to the generated sim so the goal could not be reached. 'ludic sim' exited 0 with passed: true. The scaffold ends every run at 80 ticks as a loss (src/scaffold.mjs:119-122), so SOFT_LOCK_DETECTED, which needs timeouts, cannot fire: timeouts were 0 for all five personas even with the wall. The impossible flag is also suppressed by a single win from any persona.",
+   "why_it_matters": "An agent or CI job reads the exit code. 'Cannot be won' is the failure this tool most needs to stop on.",
+   "improvement": "Treat impossible as failing by default, report internal time-limit endings as a separate outcome, and detect lack of state progress to catch real soft locks.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 29,
+    "verdict": "partly",
+    "reason": "With a wall making the goal unreachable, plain `ludic sim` exited 0 with passed true, a P1 flag and 0 timeouts. The same wall run with --baseline exited 1, because win rate, steps and the new P1 flag all count as regressions.",
+    "correction": "This applies to a plain sim run. With --baseline, the form the workbench playbook gives for CI, the unwinnable build fails. SOFT_LOCK_DETECTED is unreachable only for the scaffolded sim, which ends itself at 80 ticks; other sims can trigger it."
+   }
+  },
+  {
+   "id": 30,
+   "lens": "sim-fidelity",
+   "title": "The baseline gate passes a difficulty collapse and accepts mismatched runs",
+   "kind": "defect",
+   "evidence": "src/sim.mjs:305-312 files any win-rate increase under improvements, which do not affect passed. In a test game where random, greedy and aggressive went from about 30% to 100% wins, the check returned passed: true with three improvements and no flags. compareSimBaseline also never compares seed, run count or step limit, and skips missing personas (:283-284). Comparing the baseline with a run of only the greedy persona, or with 10 runs instead of 50, passed silently.",
+   "why_it_matters": "S08-C4 relies on regression checks to protect validated feel. Becoming trivially easy is as much a regression as becoming too hard.",
+   "improvement": "Make win-rate tolerance two-sided around a declared target band per persona. Refuse to compare runs whose seed, run count, personas or config hash differ.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 30,
+    "verdict": "partly",
+    "reason": "In a test game with constant length, win rates of about 30% rising to 100% returned passed true with 4 improvements. A greedy-only run and a run with 10 runs, another seed and another step limit also passed silently. But on the scaffold sim, moving from variant C to gravity 500 (greedy 0% to 100%) failed on mean_steps and new dominance flags.",
+    "correction": "A win-rate jump alone never fails the gate, so a difficulty collapse passes when run length stays steady and no new flag appears. Collapses that also shift mean steps by over 25% or raise a new flag are caught. The mismatched-run half is accurate as written."
+   }
+  },
+  {
+   "id": 31,
+   "lens": "sim-fidelity",
+   "title": "Telemetry cannot say which variant played better, and slider changes are not logged",
+   "kind": "missing_capability",
+   "evidence": "Every event carries a variant tag (runtime/web/ludic-runtime.js:97-102), but analyzePlaytestBundle never reads it. A session with two fails on A and two wins on B returned completion_rate 0.5 and no per-variant field. setParam (runtime/web/ludic-runtime.js:170-178) tracks nothing: after I moved gravity to 3000, no event mentioned it and events were still tagged variant A. My search found no confidence interval or sample-size handling.",
+   "why_it_matters": "A/B tuning is the Workbench's headline feature, but its data cannot be tied to the values that produced it. An agent would promote a winner on noise.",
+   "improvement": "Log a param_change event and a hash of the resolved values with each attempt. Report every metric per variant with counts and an interval, and refuse to name a winner when the intervals overlap.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 31,
+    "verdict": "confirmed",
+    "reason": "src/telemetry.mjs never reads evt.variant apart from blind votes. Two fails on A plus two wins on B returned completion_rate 0.5 and no per-variant field. setParam logged 0 events. A grep of src for confidence interval or sample-size handling found nothing."
+   }
+  },
+  {
+   "id": 32,
+   "lens": "sim-fidelity",
+   "title": "Deterministic input replay records nothing in the scaffolded game",
+   "kind": "unbacked_claim",
+   "evidence": "The handbook lists deterministic input replay (handbook/methods/ludic-workbench.md:19). The only references to recordInput, startReplay and stepReplay are inside runtime/web/ludic-runtime.js (lines 237, 254, 267 and the API export). The generated game.js calls none of them and passes no onReplayRequested, so the Replay button never appears (:451). I started a recording, played a full winning run in the real game.js, and stopRecording returned an empty events list. Godot and Unity have no replay code.",
+   "why_it_matters": "Replay is how an agent could see what the human did, reproduce a bug, or re-run a real session after a tuning change.",
+   "improvement": "Record inputs per fixed step in the scaffold, include the trace in the playtest bundle, and add 'ludic replay <bundle>' to run it headlessly against new parameters.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 32,
+    "verdict": "confirmed",
+    "reason": "handbook/methods/ludic-workbench.md:19 lists deterministic input replay. The replay functions are referenced only in ludic-runtime.js, and recording while playing the real game.js returned 0 events. The Godot and Unity bridges have no replay code."
+   }
+  },
+  {
+   "id": 33,
+   "lens": "sim-fidelity",
+   "title": "There is no headless driver for the real game, although one is cheap to build",
+   "kind": "missing_capability",
+   "evidence": "'ludic sim' accepts only a createGame module (src/sim.mjs:110-120). I searched the repo and found no tool that plays the actual build. In scratch I wrote a stub DOM and virtual clock of about 30 lines that ran the unmodified scaffolded game.js in Node, pressed keys, read state through registerStateProvider and exported bundles. It found the widest and narrowest jump windows for each variant within a single command.",
+   "why_it_matters": "This gives an agent something it cannot get from reading code: measured playability of the build that ships, such as jump margins, time to fail and reachable space.",
+   "improvement": "Ship this as 'ludic play': a virtual-clock driver with scripted and search policies, labelled source bot, that reports timing windows per parameter set.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 33,
+    "verdict": "confirmed",
+    "reason": "runSimulation accepts only a createGame module or function, and no repo tool plays the actual build. I independently wrote a roughly 30-line stub DOM and virtual clock that ran the unmodified game.js and mapped jump windows per variant, so the 'cheap to build' claim holds for the web scaffold."
+   }
+  },
+  {
+   "id": 34,
+   "lens": "sim-fidelity",
+   "title": "No parameter sweep or sensitivity report",
+   "kind": "missing_capability",
+   "evidence": "The sim command's flags are only runs, max-steps, seed, baseline and out (bin/ludic.mjs:102, 378-384), and the MCP tool has no config, variant or baseline input (src/mcp.mjs:85 onward). The tuning file already declares min, max and step for every parameter (src/tuning.mjs:15-26), but nothing uses them for exploration. A short script over those ranges immediately showed which parameters matter and where the sim stops being winnable.",
+   "why_it_matters": "An agent can explore thousands of settings while the human sleeps. Without a sweep it guesses values one at a time, which is how untuned AI-built games happen.",
+   "improvement": "Add 'ludic sweep': vary parameters within their declared bounds, report sensitivity and playable regions, and propose three distinct variants for the human to feel-test.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 34,
+    "verdict": "confirmed",
+    "reason": "The sim flags at bin/ludic.mjs:102 and the MCP schema at src/mcp.mjs:85-98 have no sweep, config or variant input. A grep for sweep or sensitivity found nothing relevant. A short loop over the declared min and max values worked straight away in my test. How much it is worth is a value judgement."
+   }
+  },
+  {
+   "id": 35,
+   "lens": "sim-fidelity",
+   "title": "A crash report does not say how to reproduce the crash",
+   "kind": "missing_capability",
+   "evidence": "src/sim.mjs:164-169 keeps only the first error message. I injected a crash on certain seeds and the flag read 'Persona \"random\" crashed in 8/50 run(s): boom', with no seed, step, action list or stack. Runs are seeded and repeatable, so the information exists and is thrown away. There is a related trap in the MCP server: only the top module is re-imported fresh (src/sim.mjs:115). When I edited a module imported by the sim between two runs in one process, the second run still used the old code. I tested that mechanism directly, not through the MCP server.",
+   "why_it_matters": "The agent that must fix the crash gets a count instead of a test case, and after fixing a shared file it may be told the bug is still there.",
+   "improvement": "Return the seed, persona, step, last actions and stack for the first failure, plus a one-line repro command. Run each simulation in a child process so code is always fresh and infinite loops can be killed.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 35,
+    "verdict": "confirmed",
+    "reason": "src/sim.mjs:164-169 keeps only err.message. An injected crash produced 'crashed in 8/50 run(s): boom' with no seed, step, actions or stack. I also reproduced the stale-import trap through the MCP server itself, which the finding had not."
+   }
+  },
+  {
+   "id": 36,
+   "lens": "sim-fidelity",
+   "title": "Hesitation and first-action metrics pick up noise and lose the location",
+   "kind": "defect",
+   "evidence": "The scaffold sends x and y with each hesitation (src/scaffold.mjs:218), but the analyzer uses only zone or state and otherwise buckets by session time (src/telemetry.mjs:106-109). Three idles at the start position became the 'hotspots' 0s-10s, 10s-20s and 20s-30s. Any key counts as a first action (src/scaffold.mjs:195-197): pressing only F9 logged one. The R handler has no key-repeat guard (:201-203), so simulating a held R for one second at 30 repeats per second gave 31 attempts and a 100% replay rate. First-action time is a median over all attempts, so retries swamp the one first-contact moment that shows onboarding.",
+   "why_it_matters": "These are the signals meant to show where a player got confused. An agent cannot act on '10s-20s'.",
+   "improvement": "Bucket hesitation by position as deaths already are, count only bound game inputs, ignore repeats, and report first-contact time separately from retries.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 36,
+    "verdict": "confirmed",
+    "reason": "Three hesitations at (60,296) became 0s-10s, 10s-20s and 20s-30s (src/telemetry.mjs:108). Pressing only F9 logged one first_action. Thirty repeated R keydowns gave 31 attempts and replay rate 1. First-action times are pooled across all attempts in one median."
+   }
+  },
+  {
+   "id": 37,
+   "lens": "engine-parity",
+   "title": "Unity bridge never loads any tuning values, so variants A/B/C change only the label written to telemetry",
+   "kind": "defect",
+   "evidence": "runtime/unity/LudicBridge.cs:77-90: LoadTuning extracts only the \"game\" string; the comment at line 81 leaves the rest to the project. _values is filled only by SetParam (92-95), which nothing in the repo calls, so GetParam (97-100) always returns the caller's fallback. ApplyVariant (102-106) sets _activeVariant and logs variant_switch without changing a value, yet every event is stamped with that variant (141). handbook/methods/ludic-workbench.md:19 promises live HUD tuning in runtime/unity. Not executed: Unity is not installed.",
+   "why_it_matters": "Worse than missing: a Unity playtest yields A/B/C data in which all variants played identically, and an agent would promote a 'winner' from noise.",
+   "improvement": "Parse params and variants in LudicBridge.cs (a small built-in JSON reader keeps it dependency-free), honour active_variant, and reject unknown variants. Add an engine-free test that loads the preset and checks GetParam differs between A and B.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "read_code",
+   "check": {
+    "id": 37,
+    "verdict": "confirmed",
+    "reason": "Same code as id 17: LudicBridge.cs never parses params or variants, and ApplyVariant changes only the label stamped on events. The handbook line lists runtime/unity under live HUD tuning. Not executed; Unity is not installed."
+   }
+  },
+  {
+   "id": 38,
+   "lens": "engine-parity",
+   "title": "Godot scaffold has no floor, collision shape or visible player, so there is nothing to play",
+   "kind": "defect",
+   "evidence": "src/scaffold.mjs:433-436; the generated scenes/ToyArena.tscn contains only a Node2D root and a CharacterBody2D with a script. It has no CollisionShape2D, floor body, sprite, camera, goal or hazard. ToyPlayer.gd (scaffold.mjs:408-422) refreshes coyote time only when is_on_floor(), so with no floor the jump can never fire and gravity accumulates forever. It emits attempt_start (399) but never attempt_fail or attempt_win. tests/scaffold.test.mjs:43-58 ('creates valid godot and unity starters') only checks that files exist. Not executed: Godot is not installed.",
+   "why_it_matters": "docs/COMMANDS.md:61 calls this a Stage 4 interactive toy with telemetry. The first run should be an empty window, and the agent gets no signal about why.",
+   "improvement": "Generate the same arena as the web toy: two platforms with collision, a player shape and ColorRect, camera, pit, goal, restart and win/fail events. Add a CI job that runs it in headless Godot and asserts the player lands, jumps and can win.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 38,
+    "verdict": "confirmed",
+    "reason": "The generated ToyArena.tscn contains only a Node2D and a CharacterBody2D with a script: no collision shape, floor, sprite, camera or goal. ToyPlayer.gd refreshes coyote time only on is_on_floor() and tracks only attempt_start. tests/scaffold.test.mjs:43-58 checks file presence. Runtime behaviour is inferred; Godot is not installed."
+   }
+  },
+  {
+   "id": 39,
+   "lens": "engine-parity",
+   "title": "Unity scaffold is three loose files: no scene, no project settings, and nothing attaches the scripts",
+   "kind": "defect",
+   "evidence": "src/scaffold.mjs:440-513; the generated folder holds only Assets/Scripts/LudicBridge.cs, Assets/Scripts/ToyController.cs and Assets/StreamingAssets/ludic.tuning.json. There is no .unity scene, prefab, Packages/manifest.json, ProjectSettings/ProjectVersion.txt or RuntimeInitializeOnLoadMethod bootstrap, so neither MonoBehaviour is ever instantiated. If attached by hand, ToyController (480-508) slides a transform along y=0 with no obstacle, goal or fail state. It ignores acceleration, deceleration, hitstop, shake and retry delay, and divides px/s values by an unexplained 60 (483-485). The repo's own probe rates the scaffold only 'medium' confidence Unity with 0 scenes.",
+   "why_it_matters": "docs/COMMANDS.md:61 promises a Stage 4 toy. Scene wiring through the Unity Editor is the part a coding agent finds hardest, and it is the part left out.",
+   "improvement": "Add a RuntimeInitializeOnLoadMethod bootstrap that builds the arena, camera, player and bridge from code so any empty scene plays. Ship manifest and version files, and an Editor script for batchmode build and test.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 39,
+    "verdict": "confirmed",
+    "reason": "The scaffold writes exactly three files, with no scene, manifest, ProjectVersion or bootstrap attribute. ToyController.cs reads only moveSpeed, gravity, jumpVelocity, coyoteTimeMs and jumpBufferMs, divides by 60 and has no goal or fail state. The probe reported Unity, medium confidence, 0 scenes. Not executed."
+   }
+  },
+  {
+   "id": 40,
+   "lens": "engine-parity",
+   "title": "The agent cannot see or drive the running game: screenshots, live telemetry and tuning writes never reach it",
+   "kind": "missing_capability",
+   "evidence": "captureSnapshot (runtime/web/ludic-runtime.js:284-309) sends a PNG plus game state to Studio, which keeps the last 30 in memory (src/studio.mjs:267-270, 286). A repo-wide search finds no caller in the scaffold, overlay, studio/index.html or MCP. The 10 tools in src/mcp.mjs:23-140 include no live-telemetry read, snapshot, set-param, switch-variant, launch or input tool. The Godot and Unity bridges have no snapshot or state function.",
+   "why_it_matters": "What a frontier model lacks is perception of the running build. The pipe is half built: the capture exists, but nothing triggers it and the agent has no way to read it.",
+   "improvement": "Add MCP tools for latest snapshot, live telemetry, set-param and apply-variant, backed by a Studio command channel that each runtime listens to. Auto-capture on fail, win and hesitation, and add matching capture to Godot and Unity.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 40,
+    "verdict": "confirmed",
+    "reason": "captureSnapshot has no caller in the scaffold, overlay, Studio page or MCP. tools/list shows no live telemetry, snapshot, set-param, variant, launch or input tool. The Godot and Unity bridges have no snapshot or state function.",
+    "correction": "An agent that has its own browser tool can already do this for the web toy through window.LudicRuntime; what is missing is any Ludic tool or documentation for it."
+   }
+  },
+  {
+   "id": 41,
+   "lens": "engine-parity",
+   "title": "Values tuned by feel in the game HUD are lost on reload and cannot be saved",
+   "kind": "missing_capability",
+   "evidence": "setParam (runtime/web/ludic-runtime.js:170-178) only changes memory. The overlay (434-493) offers Rec Input, Blind A/B and Export Playtest, with no save, copy or 'store as variant'. The exported bundle (315-332) records active_variant but not parameter values, and setParam logs no event. Ran it: set gravity to 3000 in the served toy, reloaded, got 1600.",
+   "why_it_matters": "The human's hands-on feel judgement is the scarcest input in an AI-built game. Ludic discards it, and a playtest done with moved sliders is recorded as plain variant A.",
+   "improvement": "Add 'Save as variant' and 'Save to file' buttons that post to the existing /api/tuning endpoint. Log param_change events and include resolved values in every attempt_start and in the bundle.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 41,
+    "verdict": "confirmed",
+    "reason": "In the browser I set moveSpeed to 610 and after a reload it was back to 340. The overlay offers no save or copy, setParam logs no event, and the bundle records only active_variant."
+   }
+  },
+  {
+   "id": 42,
+   "lens": "engine-parity",
+   "title": "Studio sliders do not reach the running game, and are often hidden by the active variant",
+   "kind": "defect",
+   "evidence": "studio/index.html:207-219: the slider edits a local default and Save posts the file; nothing notifies a game. Ran it with hitstopMs (not overridden by A): after dragging, the embedded game and an open tab both stayed at 45. After Save, an open tab was still 45 four seconds later, and only the reloaded iframe showed 150. Saving reloads the iframe, which resets the run. With moveSpeed, saving 700 left the game at 340 because the preset sets active_variant to \"A\" (src/tuning.mjs:14) and A overrides 7 of 10 params. Studio has no control to edit variant values or change the active one.",
+   "why_it_matters": "'Live tuning' is the headline Workbench feature (README.md:18). Dragging Move Speed and seeing no change even after saving reads as broken.",
+   "improvement": "Push tuning changes over server-sent events or polling and apply them without a reload. Let Studio edit the selected variant's values, and mark params the active variant overrides.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 42,
+    "verdict": "partly",
+    "reason": "An open game did not react to a Studio save, a reload picked up hitstopMs=100, and moveSpeed stayed at 340 under variant A. studio/index.html:216-219 rebuilds the lab panel and its iframe on save. The live page's lab buttons are Save Defaults and Promote Variant A, B and C.",
+    "correction": "Studio does have one control that changes the active variant: Promote copies a variant into the defaults and sets active_variant to default (src/tuning.mjs:276-282). It cannot edit a variant's values or switch to a variant without promoting it."
+   }
+  },
+  {
+   "id": 43,
+   "lens": "engine-parity",
+   "title": "Godot 'live tuning' is a one-time load with no HUD, file watch or setter",
+   "kind": "unbacked_claim",
+   "evidence": "runtime/godot/LudicBridge.gd:2-4 says 'Drop-in Autoload script for live tuning' and handbook/methods/ludic-workbench.md:19 promises live HUD tuning in runtime/godot. load_tuning is called only from _ready (33). There is no set_param, overlay, file-modified check or Studio fetch. Keys 1/2/3 do switch loaded variants and the player reads params each physics frame, so the hook point is sound.",
+   "why_it_matters": "Changing one number means editing JSON and restarting, which is no better than exported variables in the Godot inspector.",
+   "improvement": "Reload when the file's modified time changes, add a generated slider CanvasLayer with save-back, and share the same protocol with Studio. Do the same for Unity.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 43,
+    "verdict": "confirmed",
+    "reason": "LudicBridge.gd calls load_tuning only from _ready (33) and has no setter, overlay, file-modified check or fetch from Studio. Keys 1/2/3 switch loaded variants (46-51). Checked by reading; Godot is not installed."
+   }
+  },
+  {
+   "id": 44,
+   "lens": "engine-parity",
+   "title": "Input record and replay is not wired in the web toy and does not exist in Godot or Unity",
+   "kind": "unbacked_claim",
+   "evidence": "handbook/methods/ludic-workbench.md:19 promises 'deterministic input replay' across the three runtimes. The web toy's key handler calls markInputActivity, never recordInput (src/scaffold.mjs:195-204), keeps no frame counter, and passes no onReplayRequested (145-148). Ran it: clicked Rec Input, moved and jumped, and stopRecording().events.length was 0; after a later recording the overlay still showed no Replay button. startReplay (ludic-runtime.js:254-265) neither restores the variant nor blocks live input. A search finds no record or replay code in LudicBridge.gd or LudicBridge.cs.",
+   "why_it_matters": "Replay would let an agent reproduce 'it felt wrong here' and re-run the same inputs after a change. The button looks functional and silently captures nothing.",
+   "improvement": "Route toy input through a per-frame action state that records and replays on the fixed step, include key releases, and add a test asserting that a replay ends in the same state. Port the same trace format to Godot and Unity.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 44,
+    "verdict": "confirmed",
+    "reason": "The scaffold's key handler calls markInputActivity, not recordInput, and passes no onReplayRequested. Recording returned 0 events in my run. startReplay (254-265) applies saved params but not the variant name, and nothing blocks live input. No replay code exists in the Godot or Unity bridges."
+   }
+  },
+  {
+   "id": 45,
+   "lens": "engine-parity",
+   "title": "Blind A/B shows the player which variant is active and always puts B first",
+   "kind": "defect",
+   "evidence": "startBlindAB flips with the runtime rng (runtime/web/ludic-runtime.js:191-192), which is seeded 42 by default (27). Ran it: slot 1 was B in 5 of 5 fresh loads. The overlay highlights the current variant button (399-401) and the toy prints the variant under the canvas (src/scaffold.mjs:335). During a blind test the page read 'Variant: B' with button B lit. Godot and Unity have no blind mode.",
+   "why_it_matters": "Votes carry name bias and a fixed order effect, yet telemetry reports a 'Blind A/B winner' with a percentage that feeds design decisions.",
+   "improvement": "Draw slot order from crypto randomness, hide variant names, sliders and hotkeys until the vote, and record the order shown and time spent in each slot.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 45,
+    "verdict": "confirmed",
+    "reason": "Slot 1 was B in 20 of 20 fresh sessions. The browser showed button B lit and 'Variant: B' under the canvas during a blind test. No blind mode exists in the Godot or Unity bridges.",
+    "correction": "B comes first only for the first blind test after each page load; repeated tests in the same session vary."
+   }
+  },
+  {
+   "id": 46,
+   "lens": "engine-parity",
+   "title": "Automatic restarts are counted as voluntary replays, and wins as instant retries",
+   "kind": "defect",
+   "evidence": "The toy restarts itself after a fail (src/scaffold.mjs:220-222) and in the same step as a win (299-300), each time sending attempt_start. src/telemetry.mjs:135-137 counts any session with 2 or more attempts as voluntary replay, and 91-94 counts win-to-restart as a retry delay. Ran it: one session that died once and then received no input scored voluntary_replay_rate 1, with the signal 'Voluntary replay rate is 100%'. The same-step restart also zeroes hitstopMs (188), so the win pause set at 297 never plays.",
+   "why_it_matters": "This number stands in for 'is it fun' and is reported as positive core_interaction evidence. In Ludic's own toy almost any session with one fail or win will pass.",
+   "improvement": "Record whether a restart was automatic or player-initiated and count only the latter. Leave wins out of retry timing and have the toy wait for input after a win.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 46,
+    "verdict": "confirmed",
+    "reason": "Headless run: one death and no further input gave replay rate 1 and the 100% signal. One win gave a 0 ms median retry. The generated win branch sets hitstopMs, then calls resetRun, which zeroes it in the same step."
+   }
+  },
+  {
+   "id": 47,
+   "lens": "engine-parity",
+   "title": "Bot sessions sent over the live bridge come back labelled human, and live data exists only in memory",
+   "kind": "defect",
+   "evidence": "src/studio.mjs:117-124 hardcodes source \"human\" for the live bundle, and the telemetry handler (250-266) drops body.source. Ran it: posted an event with source \"bot\" and GET /api/telemetry returned source human and human_eligible true. Live sessions live in a Map (114), and Studio's Playtests tab has no save action (studio/index.html:233-243), so they vanish when Studio stops. In Godot and Unity, the bundle export functions are never called by the scaffold or bound to a key.",
+   "why_it_matters": "Keeping bots out of human-only evidence is a stated guardrail (src/telemetry.mjs:4) and an agent-driven workflow is where it matters. Godot and Unity playtests also leave nothing behind unless the developer writes the export call.",
+   "improvement": "Keep source per session and split bundles by it. Append live events to disk as they arrive, and export automatically on quit in Godot and Unity.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 47,
+    "verdict": "confirmed",
+    "reason": "Bot source came back as human from GET /api/telemetry. Sessions and snapshots were gone after I restarted Studio. The Playtests tab has only a file upload. A grep found no caller for export_playtest_bundle or ExportPlaytestBundle.",
+    "correction": "Web sessions can still be saved from the game's own Export Playtest button; it is Studio's live buffer that is never saved."
+   }
+  },
+  {
+   "id": 48,
+   "lens": "engine-parity",
+   "title": "The sim ignores both the tuning file and the game, so feel regressions always pass",
+   "kind": "unbacked_claim",
+   "evidence": "The scaffolded sim.mjs says it is for 'CI feel regression' (src/scaffold.mjs:25-26), but it is a separate model with a 0.1 s step, its own gap and goal, and no acceleration, coyote time or buffer (38-44, 74-123), while game.js steps at 1/60. The CLI (bin/ludic.mjs:379-384) and MCP (src/mcp.mjs:202-208) never pass config. Ran it: set jump velocity to 200, gravity to 3000 and move speed to 80, then compared with the earlier baseline. All persona results were identical, exit code 0, 'regression check passed within tolerances'. Godot and Unity scaffolds have no sim.",
+   "why_it_matters": "An agent can break the jump, run the official check and receive a clean pass.",
+   "improvement": "Move physics into one shared module used by both game.js and the sim, load ludic.tuning.json by default with a --variant option, and add a sweep that reports which values make the gap impossible. Provide a headless sim entry for Godot and Unity.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 48,
+    "verdict": "confirmed",
+    "reason": "With jump velocity 200, gravity 3000 and move speed 80 in the tuning file, `ludic sim --baseline` reported 'passed within tolerances' and output identical to the baseline. The sim shares no code with game.js. The Godot and Unity scaffolds include no sim.",
+    "correction": "'Always pass' covers changes to the tuning file or game.js. Edits to sim.mjs itself are compared and can fail."
+   }
+  },
+  {
+   "id": 49,
+   "lens": "engine-parity",
+   "title": "The probe flags Ludic's own scaffolds for missing coyote time and cannot catch frame-rate bugs in ordinary Godot code",
+   "kind": "defect",
+   "evidence": "src/probe.mjs:266 needs coyote or jumpBuffer as whole words, so coyoteTimerMs, coyote_timer and _coyoteTimer do not match. Ran it: all three fresh scaffolds, which implement both features, were reported 'missing-jump-forgiveness'. Line 322 treats the word delta anywhere as scaled motion, and the signature _process(delta) contains it: a script doing position.x += 5 under that signature got no finding. A Unity Update using transform.Translate with no deltaTime, and an Unreal Tick adding 5 per frame, were also missed. A standard Godot CharacterBody2D script using JUMP_VELOCITY and get_gravity() with no coyote time was not flagged. Scenes are counted, never read, so the floorless Godot scaffold passes.",
+   "why_it_matters": "The probe is the recommended first step on an existing game. Agents act on its output, so false alarms cause pointless edits and silence reads as approval.",
+   "improvement": "Match names by stem across camelCase and snake_case, and check delta on the line that moves the object. Parse .tscn, .unity and project settings for missing colliders, floors, input actions and unattached scripts. Make zero false positives on own scaffolds a test.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 49,
+    "verdict": "partly",
+    "reason": "All three fresh scaffolds were reported missing-jump-forgiveness. `func _process(delta)` with position.x += 5 got no finding; neither did Unity transform.Translate, an Unreal Tick, or a standard Godot JUMP_VELOCITY script. Scene files are only counted (src/probe.mjs:91). But the same Godot bug written as `_process(_delta)` was flagged framerate-dependent-motion.",
+    "correction": "The probe misses Godot frame-rate bugs when the parameter is named delta, but catches them when it is named _delta, Godot's convention for an unused parameter. So it is unreliable for Godot rather than unable to catch them. The rest of the finding holds."
+   }
+  },
+  {
+   "id": 50,
+   "lens": "engine-parity",
+   "title": "Tuning file locations disagree: the CLI and Studio cannot find Unity's file and can edit the wrong one in Godot",
+   "kind": "defect",
+   "evidence": "resolveTuningPath checks only ludic/ and the project root (src/tuning.mjs:178-187), while the Unity scaffold writes Assets/StreamingAssets/ludic.tuning.json (src/scaffold.mjs:442). Ran it: tuning-validate on a fresh Unity scaffold fails with 'Tuning config not found ... Run ludic tuning-init first'. Following that advice creates ludic/ludic.tuning.json (tuning.mjs:205), which the bridge never reads. In a Godot scaffold, tuning-init likewise created a second file that the CLI and Studio then prefer, while the game keeps reading res://ludic.tuning.json.",
+   "why_it_matters": "An agent following the documented steps ends up validating, diffing and promoting values the game never sees, with no error in Godot's case.",
+   "improvement": "Detect the engine and resolve to the path its runtime reads, make tuning-init engine-aware, and have 'ludic check' report duplicate tuning files.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 50,
+    "verdict": "confirmed",
+    "reason": "tuning-validate on a fresh Unity scaffold failed with 'Run ludic tuning-init first'. Doing so created ludic/ludic.tuning.json, which LudicBridge.cs never reads. In the Godot scaffold tuning-init created a second file that the CLI then preferred over the one at the project root.",
+    "correction": "The Godot scaffold works with the CLI as generated; the duplicate appears only if someone runs tuning-init afterwards, which the workbench playbook lists as the first live-tuning step."
+   }
+  },
+  {
+   "id": 51,
+   "lens": "engine-parity",
+   "title": "Only keyboard input works: touch does nothing, controllers are ignored, and the HUD steals keys and covers the game",
+   "kind": "defect",
+   "evidence": "A repo search for gamepad, touchstart and pointerdown finds none. Ran the web toy with 390 px touch emulation: three taps produced no movement and no first_action, then a false 'hesitation' event. The overlay is 290 px wide and starts open (runtime/web/ludic-runtime.js:355-372); screenshots show it covering the goal at 800 px and most of the canvas on mobile, where the F9 key to hide it is unavailable (a Hide button exists). With a slider focused, five ArrowRight presses moved moveSpeed from 340 to 390. LudicBridge.gd:43-45 counts only key events as activity, so controller and mouse play would log as hesitation. LudicBridge.cs:61-66 and ToyController use only Unity's legacy Input class.",
+   "why_it_matters": "Feel on a phone or controller is what the human needs to test. Hesitation and first-action metrics are wrong on those devices, and steering right after adjusting a slider silently changes the tuning.",
+   "improvement": "Use an action layer in each engine covering keys, pointer, touch and gamepad, count any of them as activity, and support Unity's Input System behind a define. Dock or auto-collapse the HUD and release slider focus after a change.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 51,
+    "verdict": "partly",
+    "reason": "A grep found no gamepad, touch or pointer handling. At 800 px the open overlay covered the goal. With a slider focused, five ArrowRight presses moved moveSpeed from 340 to 390. LudicBridge.gd:43-45 counts only key events as activity. I did not emulate touch; with no handlers, taps cannot move the player.",
+    "correction": "'Controllers are ignored' is proven only for the web toy. The Godot toy uses the ui_left, ui_right and ui_accept actions and the Unity toy uses the Horizontal axis, which by engine default normally include gamepads (not run here). In Godot the proven gap is that controller and mouse input is not counted as activity, so it would log false hesitation."
+   }
+  },
+  {
+   "id": 52,
+   "lens": "engine-parity",
+   "title": "No agent-run engine loop: nothing launches, tests, screenshots or builds a Godot or Unity project",
+   "kind": "missing_capability",
+   "evidence": "The CLI command list (bin/ludic.mjs:69-115) and MCP tools (src/mcp.mjs:23-140) have no run, test, capture, export or build command. Searches of src, runtime, docs and skills find no headless Godot or Unity batchmode use; 'headless' refers only to the JavaScript sim. The scaffolds include no export presets, engine tests or CI files, and no repo test parses the .gd or .cs output.",
+   "why_it_matters": "An agent can write GDScript or C# but needs a compile, run and observe cycle to know it works. Its absence is also how an unplayable Godot scene shipped with passing tests.",
+   "improvement": "Add 'ludic run', 'ludic verify' and 'ludic capture' that find an installed engine, run the project headless with a scripted input trace, and return compile errors, end state, frame timings and screenshots as JSON. Use the same commands in Ludic's CI.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 52,
+    "verdict": "confirmed",
+    "reason": "The CLI help and MCP tool list have no run, test, capture, export or build command. A grep for headless and batchmode found only the JavaScript sim and prose. The scaffolds include no export presets or engine tests, and no repo test parses the .gd or .cs files."
+   }
+  },
+  {
+   "id": 53,
+   "lens": "engine-parity",
+   "title": "No Unreal support and no 3D starting point in any engine",
+   "kind": "missing_capability",
+   "evidence": "src/probe.mjs:106, 122-126 detects a .uproject but has no Unreal rule, and there is no runtime/unreal or Unreal template (SCAFFOLD_TEMPLATES, src/scaffold.mjs:15). All three templates use the same 2D 'action' preset in pixels (17-21, TUNING_GENRE_PRESETS.action), with no camera, look sensitivity, field of view or metre-based params. runtime/README.md:7 lists Phaser and Three, but there is no example or template for either. Unreal Engine 5.8 is installed on this machine, while Godot and Unity were not found.",
+   "why_it_matters": "A AAA reviewer would look for Unreal and for camera and character feel in 3D first. The puzzle and strategy presets exist but cannot be scaffolded either.",
+   "improvement": "Ship a small Unreal plugin that maps the tuning file to console variables and reuses the same telemetry format, plus one third-person and one first-person 3D toy with camera params. Let scaffold take --genre.",
+   "leverage": 4,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 53,
+    "verdict": "confirmed",
+    "reason": "src/probe.mjs:106 and 122-126 detects Unreal; there is no runtime/unreal and SCAFFOLD_TEMPLATES lists only web-canvas, godot and unity. All three use the 2D pixel 'action' preset. UE_5.8 is in /Users/Shared/Epic Games, and neither Godot nor Unity was found.",
+    "correction": "The repo never promises Unreal or 3D scaffolds, so this is a gap rather than a broken promise; its priority is a judgement call."
+   }
+  },
+  {
+   "id": 54,
+   "lens": "engine-parity",
+   "title": "Double-clicking the web toy's index.html leaves it stuck on 'Loading', with no hint to start a server",
+   "kind": "defect",
+   "evidence": "index.html loads game.js as a module (src/scaffold.mjs:373). Ran it from file://: the browser blocked the script under CORS, LudicRuntime was undefined, and the page stayed on 'Loading Ludic Toy...'. The scaffold writes no README or serve script, and the command returns only a file list (563-568). Served through 'ludic studio' at /game/index.html it loads cleanly and is playable, with a win and a pit fail both recorded.",
+   "why_it_matters": "This is the only template that plays, and the obvious first action on it, or on a copy sent to a playtester, shows a dead page.",
+   "improvement": "Print the exact 'ludic studio' command and URL after scaffolding, show a message in index.html when opened from disk, and add a single-file export for sending to testers.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 54,
+    "verdict": "confirmed",
+    "reason": "Headless Chrome on file://.../web/index.html left the status at 'Loading Ludic Toy...' with no overlay mounted. The scaffold command prints only a JSON file list and writes no README or serve script. Served through Studio at /game/index.html the toy loaded normally."
+   }
+  },
+  {
+   "id": 55,
+   "lens": "design-depth",
+   "title": "The handbook names the feel levers but gives no recipe for setting them",
+   "kind": "missing_capability",
+   "evidence": "I extracted every number with a time, distance or percent unit from handbook/ and skills/ludic/references/. The only feel-related values are one respawn example (<0.4s, handbook/principles/P05-instructive-failure.md:27), one bad telegraph example (150ms, P12-diagnose-before-prescribing.md:27) and an illustrative 0.2s card snap (P09-overlapping-loops.md:27). handbook/principles/P08-fidelity-vs-feel.md:23 and skills/ludic/references/ludic-feel.md:9-12 list acceleration, buffering, coyote time, hitstop, knockback and shake with no ranges, ratios or symptom-to-fix mapping. Slider bounds and defaults exist only in code, with no rationale (src/tuning.mjs:15-31).",
+   "why_it_matters": "An agent cannot feel the result, so a list of levers leaves it guessing. This is where hard-won ranges and 'if it feels floaty, change this first' rules would change what it builds.",
+   "improvement": "Add feel recipe cards per verb (jump, dash, melee hit, shot, card play, tile move) in derived, scale-free units: apex time, jump height in body heights, time to full speed, fall-to-rise gravity ratio, hitstop by hit weight. Include symptom-to-parameter tables and a source or confidence label for each range.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "ran_it",
+   "check": {
+    "id": 55,
+    "verdict": "confirmed",
+    "reason": "PCRE search for every number with a time/distance/percent unit in handbook/ and skills/ found only P05:27 (<0.4s), P12:27 (150ms) and P09:27 (0.2s) as feel-related values. P08:23 and ludic-feel.md:9-12 list levers with no ranges. Bounds and defaults sit in src/tuning.mjs:15-31 without rationale. Two further numbers exist only in probe code: ~500 ms retry (src/probe.mjs:297) and ~100 ms coyote (src/probe.mjs:413)."
+   }
+  },
+  {
+   "id": 56,
+   "lens": "design-depth",
+   "title": "Genre changes almost nothing, and unsupported genres silently get action-style sliders",
+   "kind": "defect",
+   "evidence": "Ran at 77f7f23 (script: /private/tmp/claude-501/s/532437867267/scratchpad/design-knowledge/run.sh). `init` with --genre narrative and with --genre roguelike produced identical workspaces apart from timestamps and the genre label. `tuning-init` with narrative, cozy, simulation, roguelike or horror gave every one the same moveSpeed, acceleration, actionCooldownMs, hitstopMs, screenShakeScale, retryDelayMs set with no warning. Cause: fallback at src/tuning.mjs:210. Only 4 tuning presets exist (src/tuning.mjs:10-85) against 7 scorecard presets (src/scorecard.mjs:23-108).",
+   "why_it_matters": "A narrative or horror developer gets hitstop and move speed as their design levers. The tool looks genre-aware while giving wrong guidance.",
+   "improvement": "Warn when the genre is unsupported, and add presets with the right levers, for example text speed and choice cadence for narrative, or light radius, threat interval and resource scarcity for horror.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 56,
+    "verdict": "partly",
+    "reason": "Ran it. init with narrative vs roguelike differs only in the genre label and timestamps. tuning-init for narrative, cozy, simulation, roguelike and horror all gave the same six params with no warning (src/tuning.mjs:210). There are 4 tuning presets and 7 scorecard presets.",
+    "correction": "The fallback is the `general` preset, not `action`, though it is still movement/hitstop oriented. CLI help lists the four supported genres (bin/ludic.mjs:98), so the defect is the silent fallback at run time. Scorecard weights do vary by genre."
+   }
+  },
+  {
+   "id": 57,
+   "lens": "design-depth",
+   "title": "No genre playbooks: nothing says what makes or breaks a specific kind of game",
+   "kind": "missing_capability",
+   "evidence": "handbook/ holds frameworks, principles, lifecycle and methods; skills/ludic/references/ is organised by stage or activity, and no file covers a genre. Roguelike, deckbuilder and metroidvania appear together only as an example of a bad pitch (handbook/lifecycle/S01-discovery.md:49). Genre adaptation is one paragraph on the Three Cs (handbook/frameworks/mda-and-three-cs.md:32) plus the exception clauses in each principle. A handbook lookup for 'tower defense' returned 0 matches.",
+   "why_it_matters": "The decisions that sink a game are mostly genre-specific: run length and build variance in a roguelike, deck thinning in a deckbuilder, aha-density in a puzzle game. A general method does not surface them.",
+   "improvement": "Write 8 to 10 short genre playbooks with a fixed shape: the core promise, the 5 numbers to set first, the usual failure patterns, the cheapest Stage 4 toy, what to measure in a bot sim, and 3 games to study. Load them from the --genre value.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 57,
+    "verdict": "confirmed",
+    "reason": "No file in handbook/ or skills/ludic/references/ covers a genre. roguelike/deckbuilder/metroidvania appear at S01:49, plus a permadeath roguelike exception at P05:43. An MCP handbook lookup for 'tower defense' returned an empty matches list. Genre adaptation is mda-and-three-cs.md:32 plus the per-principle exception clauses."
+   }
+  },
+  {
+   "id": 58,
+   "lens": "design-depth",
+   "title": "No reference-game teardowns, although the audit offers comparison against genre references",
+   "kind": "unbacked_claim",
+   "evidence": "The comparative audit is promised at handbook/methods/ludic-audit.md:21, skills/ludic/references/ludic-audit.md:29 and docs/COMMANDS.md:26. I searched handbook, skills, docs and starter for 14 well-known titles and studios. The only hits were one sentence on Left 4 Dead (handbook/principles/P06-emotional-rhythm.md:27) and the Super Mario 3D Land/World level-structure citations (handbook/SOURCES.md:36, handbook/frameworks/emergence-and-level-design.md:35-37). No teardown or reference dataset exists.",
+   "why_it_matters": "Professional designers calibrate against dissected games. Without stored references the agent compares from memory, which is unverifiable and tends toward vague praise.",
+   "improvement": "Add a teardown library with measured values and the decision each one explains, such as jump arcs, time-to-kill, wave timing, run length and first-reward time. Record how each value was obtained. Point `audit compare` at it.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 58,
+    "verdict": "partly",
+    "reason": "No teardown or reference dataset exists. Searches found Left 4 Dead (P06:27), Super Mario 3D Land/World (SOURCES.md:36, F05:35-37) and Valve playtesting practice (F06). The compare mode is at handbook/methods/ludic-audit.md:21, the ludic-audit playbook:29 and docs/COMMANDS.md:26.",
+    "correction": "The docs tell the agent to compare against genre references; they do not claim Ludic ships any. VISION.md also has a 'Comparable games & differentiation' prompt. This is a missing capability, not an unbacked claim."
+   }
+  },
+  {
+   "id": 59,
+   "lens": "design-depth",
+   "title": "The voluntary replay signal counts the game's own auto-respawn as the player choosing to replay",
+   "kind": "defect",
+   "evidence": "src/telemetry.mjs:135-137 counts any session with 2 or more attempt_start events as voluntary replay. The web scaffold fires attempt_start itself after a fail (src/scaffold.mjs:220-223) and after a win (src/scaffold.mjs:299-300). I drove the generated toy headlessly: the player fell in the pit once, then never pressed a key again. Events were attempt_fail@1217, attempt_start@1483, hesitation@4483. The analyzer returned voluntary_replay 1 and 'Voluntary replay rate is 100%' as a positive core_interaction signal (scratchpad/design-knowledge/quit-run.mjs).",
+   "why_it_matters": "Voluntary replay is the evidence for gate S05-C4, the test of whether the loop is fun. A player who quits after one death is reported as proof of fun.",
+   "improvement": "Tag each attempt_start as auto or player-initiated, and count replay only when meaningful input follows or the player restarts after a natural stopping point. Report time played past the requested task.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 59,
+    "verdict": "confirmed",
+    "reason": "src/telemetry.mjs:135-137 counts any session with 2+ attempt_start events. The scaffold fires attempt_start itself via resetRun at src/scaffold.mjs:222 and :300. I drove the generated game.js headlessly: one pit fall, then no input. Events were attempt_fail@1150, attempt_start@1417, hesitation@4417, and the analyzer returned rate 1 with 'Voluntary replay rate is 100%' as a positive signal."
+   }
+  },
+  {
+   "id": 60,
+   "lens": "design-depth",
+   "title": "Retry-speed standards contradict each other, so a 1.9 second retry is praised as fast",
+   "kind": "defect",
+   "evidence": "The handbook's good example is under 0.4s (handbook/principles/P05-instructive-failure.md:27). The probe recommends under about 500 ms but flags only above 2000 ms (src/probe.mjs:287,297). Telemetry treats anything up to 2000 ms as positive (src/telemetry.mjs:176-187). I ran a bundle with 1900 ms retries and got 'Fast retry loop observed (median 1900 ms)' marked positive (scratchpad/design-knowledge/telem.mjs).",
+   "why_it_matters": "The agent trusts the tool's verdict over the prose. A retry almost five times slower than the handbook's own example passes as a strength.",
+   "improvement": "Put design thresholds in one shared table with good, acceptable and poor bands per genre, cite it from the handbook, and have the probe and telemetry read from it.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 60,
+    "verdict": "confirmed",
+    "reason": "P05:27 gives <0.4s as its example, src/probe.mjs:287,297 flags above 2000 ms while recommending ~500 ms, and src/telemetry.mjs:176-187 calls anything up to 2000 ms positive. A bundle with a 1900 ms retry returned 'Fast retry loop observed (median 1900 ms)', positive."
+   }
+  },
+  {
+   "id": 61,
+   "lens": "design-depth",
+   "title": "Combat, enemy AI and encounter design have no dedicated guidance",
+   "kind": "missing_capability",
+   "evidence": "Searching handbook, skill references and templates for enemy or boss found only passing mentions: a telegraph anecdote (handbook/principles/P12-diagnose-before-prescribing.md:27), functional-role advice (handbook/frameworks/emergence-and-level-design.md:22; skills/ludic/references/ludic-depth.md:10) and 'enemy/puzzle variety' as allowed work (handbook/lifecycle/S06-depth-and-mastery.md:45). There were no hits for aggro, leash or attack token. No scaffold contains an enemy; the web toy is one gap and one goal (src/scaffold.mjs:167-171).",
+   "why_it_matters": "Combat is the core of many action games, and agents tend to produce enemies that all chase at once with unreadable attacks. Nothing here corrects that.",
+   "improvement": "Add a combat and encounter playbook: telegraph, active and recovery windows, simultaneous-attacker limits, enemy role roster, arena sizing in player-dash units, and wave composition. Pair it with a one-room combat scaffold that logs time-to-kill, damage source and telegraph length.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 61,
+    "verdict": "confirmed",
+    "reason": "PCRE search for enemy/boss/encounter/arena/wave found only passing mentions, and none for aggro, leash or attack token. The web toy is one gap and one goal (src/scaffold.mjs:167-171) and no scaffold has an enemy. Passing mentions the finding omits: combat arenas at P06:28, a boss fight at playtesting-and-empiricism.md:27, and an enemyAggression slider at src/tuning.mjs:76."
+   }
+  },
+  {
+   "id": 62,
+   "lens": "design-depth",
+   "title": "Camera gets a definition but no guidance, and the promised camera tuning does not exist",
+   "kind": "unbacked_claim",
+   "evidence": "handbook/principles/P08-fidelity-vs-feel.md:23 and handbook/methods/ludic-lab.md:27 say to expose camera damping in the tuning config. No preset in src/tuning.mjs:10-85 has a camera parameter beyond screenShakeScale. The web scaffold view is fixed to the canvas (src/scaffold.mjs:304-333). handbook/frameworks/mda-and-three-cs.md:31 defines camera in one sentence. 'lookahead' and 'deadzone' return 0 handbook lookup matches; input deadzones are named once in skills/ludic/references/ludic-feel.md:9.",
+   "why_it_matters": "The agent usually cannot see motion, so camera faults are among those it is least able to notice. They are also a frequent cause of 'feels bad' that gets blamed on controls.",
+   "improvement": "Add camera recipes for side-scroller, top-down, third-person and fixed-board views covering follow lag, look-ahead, dead zone, framing and shake limits. Add camera parameters to the presets and a scrolling scaffold, with a check that upcoming hazards are on screen for a minimum reaction time.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 62,
+    "verdict": "partly",
+    "reason": "No preset in src/tuning.mjs:10-85 has a camera parameter beyond screenShakeScale, the scaffold view is fixed (src/scaffold.mjs:304-333), and camera is defined in one sentence (mda-and-three-cs.md:31). No handbook text contains lookahead or deadzone.",
+    "correction": "P08:23 and ludic-lab.md:27 advise developers to expose camera damping in their own tuning config; they do not promise that Ludic's presets include it. The gap is real but is a missing capability, not an unbacked claim."
+   }
+  },
+  {
+   "id": 63,
+   "lens": "design-depth",
+   "title": "The balance playbook is titled Economy but contains no economy or progression method",
+   "kind": "unbacked_claim",
+   "evidence": "skills/ludic/references/ludic-balance.md:1 reads 'Difficulty, Fairness & Economy'. Its six steps (lines 7-15) never mention currency, prices, income, sinks or reward pacing; progression gets one line (line 14). Elsewhere economy appears as work to defer (handbook/lifecycle/S05-core-gameplay-loop.md:46) or as a thing to test in headless scripts (handbook/methods/ludic-lab.md:30). The strategy preset has startingResources and actionCost (src/tuning.mjs:73-74) with no model behind them. Scepticism about retention hooks is a deliberate and reasonable stance; the gap is in-game economy and progression.",
+   "why_it_matters": "Economies are arithmetic an agent can simulate well if given the method. Without it, progression ends up flat or runaway and nobody notices until late playtests.",
+   "improvement": "Add an economy worksheet (sources, sinks, time-to-next-purchase, power versus challenge curve) and a simulator that plots resources and purchase timing per bot persona, with named failure shapes such as hoarding, starvation and runaway.",
+   "leverage": 4,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 63,
+    "verdict": "confirmed",
+    "reason": "ludic-balance.md:1 is titled 'Difficulty, Fairness & Economy', and steps 1-6 (lines 7-15) never mention currency, prices, income, sinks or rewards. Progression gets line 14 only. Other economy mentions are incidental (S05:46, ludic-lab.md:30, mda-and-three-cs.md:38, src/tuning.mjs:73-74)."
+   }
+  },
+  {
+   "id": 64,
+   "lens": "design-depth",
+   "title": "The scorecard has no worked calibration examples, so an AI's scores are unanchored",
+   "kind": "missing_capability",
+   "evidence": "Anchors are short adjective phrases such as 'Tactile, crisp, legible physical/sensory resonance' (handbook/methods/ludic-scorecard.md:20-29). No scored example game exists in the handbook or templates; the walkthroughs are labelled fictional with simulated evidence (docs/walkthroughs/01-ripple-sensory-puzzle.md:3, 02-ashfall-tactical-narrative.md:3). I scored all ten dimensions 9 with ai_design evidence, low quality, low confidence and no rationale. The result was 9/10, PROCEED_TO_HUMAN_VALIDATION, with the missing human evidence as the only caveat (scratchpad/design-knowledge/score.mjs; rationale defaults to empty at src/scorecard.mjs:245).",
+   "why_it_matters": "Models score generously and drift between sessions. Without examples of what a 4 and an 8 look like, the number gives false precision.",
+   "improvement": "Publish 10 to 15 calibrated scorecards of real, playable games across the quality range, with written reasons. Require a rationale and evidence pointer per dimension, and discount low-confidence AI scores.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "ran_it",
+   "check": {
+    "id": 64,
+    "verdict": "confirmed",
+    "reason": "Anchors are short phrases (handbook/methods/ludic-scorecard.md:20-29), starter/templates/ludic-scorecard.md is blank, and the walkthroughs are labelled fictional. Scoring all ten dimensions 9 with ai_design, low quality, low confidence and no rationale gave 9 and PROCEED_TO_HUMAN_VALIDATION, with the missing human evidence as the only caveat. Rationale defaults to empty at src/scorecard.mjs:245."
+   }
+  },
+  {
+   "id": 65,
+   "lens": "design-depth",
+   "title": "The shipped A/B/C feel variants change many things at once and never say what each is for",
+   "kind": "defect",
+   "evidence": "`tuning-diff --a A --b B` on the action preset reports changed_count 9. Each of A, B and C overrides 7 parameters (src/tuning.mjs:28-30) with no name or intent. handbook/methods/ludic-lab.md:21 requires an independent variable and controlled variables. Derived from the presets, the real differences are meaningful but hidden: apex time 338, 415 and 467 ms; stopping time 113, 171 and 379 ms (scratchpad/design-knowledge/jump.mjs).",
+   "why_it_matters": "When a tester prefers B, neither the developer nor the agent learns why, so nothing carries to the next decision.",
+   "improvement": "Give each variant a name and intended feeling, such as crisp, weighty or floaty. Show derived values like apex time and stop distance beside raw ones, and add a follow-up mode that isolates one parameter group at a time.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 65,
+    "verdict": "confirmed",
+    "reason": "tuning-diff A vs B gave changed_count 9, and A vs C gave 7. Each variant overrides 7 params with no name or intent (src/tuning.mjs:28-30). Derived values check out: apex 337.5, 414.8 and 466.7 ms; stopping time 113, 171 and 379 ms. Whether multi-parameter presets are wrong for early exploration is arguable, but they do not isolate a variable as ludic-lab.md:21 asks."
+   }
+  },
+  {
+   "id": 66,
+   "lens": "design-depth",
+   "title": "The starter toy lacks basic jump craft, and its hitstop slider barely does anything",
+   "kind": "defect",
+   "evidence": "I drove the generated web toy headlessly at 60 Hz (scratchpad/design-knowledge/play.mjs). Tap and held jumps both peaked at 89 px, so there is no variable jump height; src/scaffold.mjs:266 applies one gravity value, with no fall multiplier or fall-speed cap. On a win the player jumps from x=668 to x=60 on the next frame with 0 frames of freeze, whether hitstopMs is 0 or 160, because resetRun clears it (src/scaffold.mjs:188,297-300). The only other use is a pause during takeoff capped at 20 ms (src/scaffold.mjs:261). The Godot and Unity toys use the same single-gravity jump (src/scaffold.mjs:392-431, 449-511; read, not run).",
+   "why_it_matters": "This is the first thing a new user plays and the code their agent will copy. The winning moment is never shown, and a labelled feel slider teaches that hitstop does not matter.",
+   "improvement": "Make the scaffold an exemplar: variable jump, heavier fall, capped fall speed, landing feedback, and a win beat that plays before reset. Comment each choice with its reason and handbook ID.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 66,
+    "verdict": "partly",
+    "reason": "Drove the generated game.js at 60 Hz. Tap and held jump both peaked at 87 px. On a win the player went from x=670 to x=60 on the next frame with 0 frozen frames at hitstop 0 and at 160, because resetRun clears it (src/scaffold.mjs:188,297-300). The only other use is the takeoff pause capped at 20 ms (:261). Gravity is a single value (:266). Godot and Unity were read, not run.",
+    "correction": "'Lacks basic jump craft' is too broad: the toy has coyote time, jump buffering, acceleration and deceleration. What is missing is variable jump height, heavier fall, a fall-speed cap, landing feedback and a working win hitstop."
+   }
+  },
+  {
+   "id": 67,
+   "lens": "design-depth",
+   "title": "No tool measures feel as the player experiences it, and the feel regression sim ignores the tuning file",
+   "kind": "unbacked_claim",
+   "evidence": "The scaffold's sim header claims 'CI feel regression' (src/scaffold.mjs:24-27), and gate S08-C4 asks for regression checks that protect feel (src/stages.mjs:179). The sim takes a config but the CLI passes none (bin/ludic.mjs:378-384), and it reads only moveSpeed, jumpVelocity and gravity (src/scaffold.mjs:39-41). I set acceleration to 200, coyote time and jump buffer to 0, jump velocity to 200 and retry to 2000 ms. Sim output was byte-identical and the baseline check passed. My own short headless harness measured apex, freeze frames and win timing from the real game.js; I found no equivalent in src/ or bin/.",
+   "why_it_matters": "Measuring what it cannot feel is the most useful thing a tool can give an agent. At present feel can be ruined while the check stays green.",
+   "improvement": "Ship a `ludic feel-measure` command that plays scripted inputs against the real build and reports input-to-motion frames, apex time, stop distance, freeze frames and retry time. Compare these to the recipe bands and to a saved baseline.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "ran_it",
+   "check": {
+    "id": 67,
+    "verdict": "confirmed",
+    "reason": "bin/ludic.mjs:379-384 passes no config, and the sim reads only moveSpeed, jumpVelocity and gravity (src/scaffold.mjs:39-41). With move speed 80, acceleration 200, jump velocity 200, coyote 0 and retry 2000 ms in the tuning file, persona stats were identical and the baseline check passed. No feel-measuring command exists in src/ or bin/. Telemetry does measure retry time and time to first action from real play. Same root cause as 73 and 91."
+   }
+  },
+  {
+   "id": 68,
+   "lens": "design-depth",
+   "title": "Dominant-strategy detection misses any exploit that uses two buttons",
+   "kind": "defect",
+   "evidence": "src/sim.mjs:250 flags only when a persona wins at least 85% and one action is at least 85% of its moves. I built a game where alternating block and attack always wins. The greedy bot won 100%, its top action share was 0.5, and the report had 0 red flags and passed (scratchpad/design-knowledge/dom.mjs). The playbook uses a different standard, a tactic that beats more than 70% of encounters (skills/ludic/references/ludic-depth.md:11).",
+   "why_it_matters": "Most real exploits are short loops rather than one repeated button. Gate S06-C2 can be marked satisfied on a check that cannot see them.",
+   "improvement": "Detect repeated action sequences of length 2 to 5, compare win rates between strategies, and automate the handbook's banned-option test (handbook/lifecycle/S06-depth-and-mastery.md:42) by removing each option and re-running.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 68,
+    "verdict": "confirmed",
+    "reason": "The rule needs win_rate >= 0.85 and top_action_share >= 0.85 (src/sim.mjs:250). I built a block/attack alternation game: greedy won 100%, top action share 0.5, red_flags empty, passed true. The playbook uses >70% of encounters (ludic-depth.md:11)."
+   }
+  },
+  {
+   "id": 69,
+   "lens": "design-depth",
+   "title": "Level design stops at four definitions, with no pacing, layout or teaching examples",
+   "kind": "missing_capability",
+   "evidence": "handbook/frameworks/emergence-and-level-design.md:35-43 is the only level-design content: one sentence for each Kishotenketsu beat and no worked level. The pacing template is an empty table (starter/templates/emotional-pacing.md:5-12). I found nothing on sightlines as layout, landmarks, gating, critical path, hazard spacing relative to jump range, or difficulty ordering across levels.",
+   "why_it_matters": "Agents can generate many levels quickly, and those tend to be uniform and unordered. Volume without structure is the predictable result.",
+   "improvement": "Add two or three fully annotated example level sequences as data plus commentary. Add a level linter that checks spacing against the actual jump range, introduction before combination, and intensity over time.",
+   "leverage": 4,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 69,
+    "verdict": "confirmed",
+    "reason": "emergence-and-level-design.md:35-43 is the only level-design method, one sentence per beat with no worked level. Searches for landmark, gating, critical path and hazard spacing found no layout guidance.",
+    "correction": "emotional-pacing.md is not a fully empty table: segment names and target emotions are prefilled, and the other columns are blank."
+   }
+  },
+  {
+   "id": 70,
+   "lens": "design-depth",
+   "title": "Onboarding and narrative are validated by instruction but never taught",
+   "kind": "missing_capability",
+   "evidence": "Onboarding appears as a human test and a checklist item (skills/ludic/references/ludic-polish.md:8; handbook/lifecycle/S09-refinement-and-release.md:33), with no method for designing a first minute, sequencing verbs or escalating hints. `/ludic audit onboarding` (docs/COMMANDS.md:32) has no supporting playbook, only its name in a list (skills/ludic/references/ludic-audit.md:28). Narrative has scorecard weights (src/scorecard.mjs:72-83) and the toy exception (handbook/principles/P03-toy-before-game.md:42), but no guidance on choice consequence, branching cost, dialogue pacing or reactivity.",
+   "why_it_matters": "The first minute decides whether anyone sees the rest. Finding out at Stage 9 that it fails is expensive, and narrative developers get a score without help.",
+   "improvement": "Add a first-five-minutes playbook with a beat sheet, verb-introduction order and measurable targets, used from Stage 5. Add a narrative playbook covering branch budgeting, delayed consequences and a minimal one-scene toy.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 70,
+    "verdict": "confirmed",
+    "reason": "Onboarding appears only as tests and checklist items (ludic-polish.md:8, S09:33, S09:41, playtest-plan.md:13). 'audit onboarding' is a name in a list (ludic-audit.md:28). Narrative has scorecard weights (src/scorecard.mjs:72-83) and exception clauses only. Kishotenketsu (F05:39-43) does give a generic order for introducing a mechanic, but nothing covers a first minute, hint escalation or branching."
+   }
+  },
+  {
+   "id": 71,
+   "lens": "design-depth",
+   "title": "The handbook says every claim is evidence-tiered, but the 13 principles are unlabelled and contain uncited statistics",
+   "kind": "unbacked_claim",
+   "evidence": "handbook/SOURCES.md:12 says Ludic never invents citations and that every claim falls into one of four explicit tiers. A count of 'Epistemic status' returned 0 in all 13 principle files. Uncited claims include '80% of players quit in Hour 1' (handbook/principles/P01-peak-experience.md:32), feature accumulation as 'the #1 driver of late-stage scope collapse' (P04-mechanic-interactions.md:19) and primitive-looking games that 'regularly out-play' beautiful ones (P08-fidelity-vs-feel.md:19).",
+   "why_it_matters": "The epistemic honesty is Ludic's best differentiator. An agent will repeat these lines to the developer as fact.",
+   "improvement": "Label each principle and each number with its tier, source or the single word 'opinion'. Have `npm run verify-handbook` fail on unlabelled statistics.",
+   "leverage": 3,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 71,
+    "verdict": "confirmed",
+    "reason": "A count of 'epistemic status' was 0 in all 13 principle files, and no tier word appears in them. SOURCES.md:12 says every claim falls into one of four explicit tiers. The cited lines exist and carry no source: P01:32, P04:19, P08:19. The 80% figure may be rhetorical, but it is not marked as such."
+   }
+  },
+  {
+   "id": 72,
+   "lens": "design-depth",
+   "title": "Most handbook prose restates well-known books, and nothing records the developer's own taste",
+   "kind": "missing_capability",
+   "evidence": "handbook/frameworks/ summarises MDA, Koster, Schell, Swink, Cook, SDT, Flow, Sweller, Bartle and Octalysis in a paragraph or so each (fun-lenses-feel-chemistry.md:12-46, player-psychology.md:12-51, taxonomies-and-motivation.md:14-35). My judgement is that a frontier model already knows this material. Searching handbook, skills, docs, starter and src for 'taste' found one unrelated use (handbook/principles/P01-peak-experience.md:36). Decisions and tuning winners are logged per project, but no file captures preferences, admired references or rejected looks and feels across projects.",
+   "why_it_matters": "The model can recite theory unaided. It cannot remember that this developer prefers weighty movement, hates screen shake and loves a particular game's pacing, which is what would make its output theirs.",
+   "improvement": "Shrink framework pages to the decisions they change, and spend the space on a portable TASTE.md. Fill it from blind A/B votes, liked and disliked examples with reasons, and rejected builds, and have every playbook read it first.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "judgment",
+   "check": {
+    "id": 72,
+    "verdict": "judgment_call",
+    "reason": "The factual part holds: 'taste' appears once (P01:36) and no file carries preferences across projects. How much of the frameworks section a frontier model already knows is opinion. Per project, VISION.md does record comparable games, pillars and anti-feelings, and EXPERIMENTS.md and DECISIONS.md record rejected options."
+   }
+  },
+  {
+   "id": 73,
+   "lens": "production",
+   "title": "The feel regression check never reads the game's tuning, so it passes when the feel is wrecked",
+   "kind": "defect",
+   "evidence": "src/scaffold.mjs:26 describes the generated sim as 'CI feel regression', and skills/ludic/references/ludic-workbench.md:10 says 'Headless bot sim & CI regression'. But bin/ludic.mjs:379-384 calls runSimulation without a config, so src/sim.mjs:107 defaults it to {}. I scaffolded a web toy and saved a sim baseline. I then set every param default in ludic.tuning.json to its min or max (moveSpeed 320 to 80, coyoteTimeMs 110 to 0, retryDelayMs 250 to 2000) and re-ran with --baseline. Result: exit 0, 'Simulation regression check passed within tolerances', and persona stats byte-identical to the baseline. The generated sim also has its own physics at dt=0.1 (scaffold.mjs:38-41) and ignores acceleration, coyote time, jump buffer, hitstop and retry delay.",
+   "why_it_matters": "S08-C4 (src/stages.mjs:179) asks for automated checks that protect the validated core feel, and this is the only tool offered for it. An agent adding final art will get a green result while the feel degrades, which is worse than having no check.",
+   "improvement": "Load ludic.tuning.json (with --variant) into the sim config by default, and fail or warn when a declared param is never read by the sim. Have the scaffold share one physics step function between game.js and sim.mjs.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 73,
+    "verdict": "confirmed",
+    "reason": "Ran it: baseline saved, tuning defaults wrecked, and game.js replaced with a throw. The re-run exited 0 with 'Simulation regression check passed within tolerances' and identical persona stats. Cause is bin/ludic.mjs:379-384 passing no config. The generated sim has its own dt=0.1 physics (src/scaffold.mjs:38-41). Through the API, config for moveSpeed and jumpVelocity does take effect, so the CLI wiring is the main gap. Duplicate of 67 and 91."
+   }
+  },
+  {
+   "id": 74,
+   "lens": "production",
+   "title": "Stage 8 and most of Stage 9 can be marked complete with no evidence",
+   "kind": "defect",
+   "evidence": "src/state.mjs:270-293 requires observer and summary only for human_only criteria, and a rationale only for waived or inapplicable ones. All four S08 criteria and three of the four S09 criteria are human_only: false (src/stages.mjs:176-196). I ran `criterion --stage 8 --id S08-C1..C4 --status complete` with no summary, evidence type or ref. All four were accepted with evidence_type null and summary null, and `advance` moved to Stage 9 without an override. S08-production.md section 12 asks for automated checks, a feel comparison and accessibility verification. Waiving a criterion is stricter than completing it.",
+   "why_it_matters": "The agent grades its own work in exactly the stages where claims like 'performance budget established' or 'accessibility verified' are easy to assert and costly to get wrong. The gate gives the developer false confidence.",
+   "improvement": "Require an evidence type, a summary and a ref that resolves to a real file for every completed criterion. For S08-C1, S08-C3, S08-C4 and S09-C3, accept only a machine-written result such as a perf capture, test report or accessibility run.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 74,
+    "verdict": "confirmed",
+    "reason": "Marked S08-C1 to C4 complete with no evidence; all were accepted with evidence_type null and summary null, and advance moved to Stage 9 with override false. src/state.mjs:270-293 checks evidence only for human_only, waived or inapplicable criteria. Three of four S09 criteria are also human_only false (src/stages.mjs:193-196). The same gap covers every non-human criterion in earlier stages."
+   }
+  },
+  {
+   "id": 75,
+   "lens": "production",
+   "title": "The agent has no eyes: no durable screenshot capture and no visual regression",
+   "kind": "missing_capability",
+   "evidence": "captureSnapshot exists (runtime/web/ludic-runtime.js:284-309), but the scaffold registers a canvas and never calls it (src/scaffold.mjs:150; no captureSnapshot in the generated game.js). Studio keeps snapshots only in memory, capped at 30 (src/studio.mjs:115, 267-269), and studio/index.html never mentions them. None of the 10 MCP tools returns an image (src/mcp.mjs:23-138). In a test Studio on port 5287, a 1 KB snapshot was held, while a 3 MB one was silently dropped by the 2 MB body limit (studio.mjs:49) and the runtime's empty catch (ludic-runtime.js:91-92). Nothing was written to the project. The Godot and Unity bridges have no capture function. Searches for 'visual regression' and 'golden' found no such feature.",
+   "why_it_matters": "Seeing the running game is what a coding agent most lacks. Without it, art drift, broken UI, unreadable text and missing sprites all reach the developer, who becomes the visual QA department.",
+   "improvement": "Add a capture command and MCP tool that replays a seeded input script, saves PNGs at named checkpoints and several resolutions, and returns them to the agent as images. Add `ludic visual-diff` against approved baselines with per-region tolerances.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "ran_it",
+   "check": {
+    "id": 75,
+    "verdict": "partly",
+    "reason": "captureSnapshot exists (runtime/web/ludic-runtime.js:284-309) and the scaffold never calls it. Studio holds snapshots in memory, capped at 30 (src/studio.mjs:115,267-269). On port 5391 a 1 KB snapshot returned 200 and was held, a 3 MB one failed, and no file was written. No MCP tool returns an image, and the Godot and Unity bridges have no capture.",
+    "correction": "'The agent has no eyes' overstates. Ludic tells the agent to launch and play the game with host tools, and captureSnapshot is reachable through window.LudicRuntime and GET /api/telemetry. What is missing is automatic, saved capture and visual regression."
+   }
+  },
+  {
+   "id": 76,
+   "lens": "production",
+   "title": "Performance budgets are named throughout, but nothing defines, measures or enforces one",
+   "kind": "unbacked_claim",
+   "evidence": "Budgets are promised at handbook/lifecycle/S08-production.md:7, :29 and :32, skills/ludic/references/ludic-production.md:13 and src/stages.mjs:176. docs/COMMANDS.md:35 offers `/ludic audit performance` for 'frame pacing, latency, and stability'. Searching for fps, frame time, frame pacing, budget and draw call finds no measuring code: in src/ the only hit is a token budget in context-cost.mjs:2. The telemetry events listed in runtime/README.md contain no frame time, memory or load time. No template or schema has a budget field, and no target numbers are given for any platform.",
+   "why_it_matters": "An agent cannot feel a stutter or know that a shader added 6 ms. AI-generated content tends to be heavy, so a game can quietly fall below target and the cause is then hard to isolate.",
+   "improvement": "Add ludic/budgets.json with per-platform targets for p95 and p99 frame time, memory, load time, build size and draw calls. Sample them in all three bridges, and add `ludic perf --baseline` that fails on a breach and names the worst moment.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 76,
+    "verdict": "confirmed",
+    "reason": "Budgets are named at S08:7,29,32, ludic-production.md:13 and src/stages.mjs:169,176, and the audit topic at docs/COMMANDS.md:35. Nothing in src/, runtime/, templates or schemas measures frame time, memory or load time or sets a target. The nearest things are static probe rules for delta time and a fixed 5 MB asset threshold (src/probe.mjs:316-386)."
+   }
+  },
+  {
+   "id": 77,
+   "lens": "production",
+   "title": "There is no art direction artefact, so every asset prompt starts from nothing",
+   "kind": "missing_capability",
+   "evidence": "`ludic init` creates VISION, DESIGN, DECISIONS, EXPERIMENTS and PLAYTESTS only (src/state.mjs:226). None of the 17 files in starter/templates covers art, audio or UI. A search for style guide, art direction, art bible, palette, style consistency and concept art returned zero hits across tracked files. The Stage 8 criterion is one sentence: 'Core content, art, and audio reinforce intended emotional experience' (src/stages.mjs:177).",
+   "why_it_matters": "Style drift across sessions and generators is the most visible sign of an AI-built game. The agent does not remember the look agreed last week, so palette, outline weight, lighting, scale and UI type wander from asset to asset.",
+   "improvement": "Add a short ART_DIRECTION.md plus a machine-readable style file covering palette, pixel density or texel scale, line weight, light direction, type scale, approved reference images and banned looks. Have the agent load it before any asset work, and add a check that samples new images against the palette and size rules.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 77,
+    "verdict": "partly",
+    "reason": "Searches for style guide, art direction, art bible, palette, style consistency and concept art returned zero hits. No starter template covers art, audio or UI, and S08-C2 is one sentence (src/stages.mjs:177).",
+    "correction": "The missing art-direction artefact is confirmed, but 'starts from nothing' overstates. VISION.md section 3 and experience-brief.md record target feelings, sensory reinforcement and anti-feelings, and P07 covers imagery and audio in general terms."
+   }
+  },
+  {
+   "id": 78,
+   "lens": "production",
+   "title": "No asset manifest records origin, licence, prompt or approval",
+   "kind": "missing_capability",
+   "evidence": "Searches for provenance, copyright, generated asset, asset manifest, 'AI generated' and disclosure found nothing relevant in tracked files. src/probe.mjs:90-99 counts assets by extension and size only. starter/templates/release-readiness.md has no item for asset rights, third-party licences or AI-content disclosure.",
+   "why_it_matters": "A solo developer generating hundreds of images, sounds and models cannot rebuild this history at launch. Without it they cannot answer a store's AI disclosure questions, replace an asset when a tool's terms change, or regenerate one character to match the rest of the set.",
+   "improvement": "Add ludic/assets.json with path, hash, source type, tool and model, prompt, seed, reference image, licence, human edits, status (placeholder, candidate, approved) and where used. Add `ludic assets check` to flag unrecorded files, unapproved files in a release build and missing licences, and to generate credits and disclosure text.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 78,
+    "verdict": "confirmed",
+    "reason": "Searches for provenance, copyright, generated asset, asset manifest, AI generated and disclosure hit only Ludic's own licence files. src/probe.mjs:90-99 counts assets by extension and size. release-readiness.md has no rights, licence or AI-disclosure item."
+   }
+  },
+  {
+   "id": 79,
+   "lens": "production",
+   "title": "Parallel agents silently lose each other's project records",
+   "kind": "defect",
+   "evidence": "Every write in src/state.mjs reads the whole STATE.json, changes it and rewrites it (loadState 97-104, saveState 106-117) with no lock, revision check or atomic rename. I ran 20 parallel `ludic backlog` commands: 14 of 20 items were saved and nothing was written to stderr. With only 4 parallel `ludic decision` commands, one trial in three lost a record while all four exited 0. The only subagent guidance is for running a critique (skills/ludic/references/ludic-critique.md:8). A search for concurrency, worktree and multi-agent found nothing else.",
+   "why_it_matters": "Running several agents on art, code and levels at once is the main speed advantage of AI-first production. Here the shared memory drops decisions without an error, and later sessions build on the gap.",
+   "improvement": "Lock and write atomically, with a revision number that rejects stale writes. Better, store each record as its own file so git branches and worktrees merge cleanly.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 79,
+    "verdict": "partly",
+    "reason": "saveState and loadState have no lock, revision or atomic rename (src/state.mjs:97-117). Three runs of 20 parallel backlog commands kept 12, 8 and 11 items. Eight runs of 4 parallel decision commands kept 1 to 3 records, losing at least one every time.",
+    "correction": "The defect is worse than described, but it is not always silent: some runs printed 'Unexpected end of JSON input' or 'Unterminated string in JSON' when a process read a half-written file. Most losses gave no error."
+   }
+  },
+  {
+   "id": 80,
+   "lens": "production",
+   "title": "No task ownership, so several agents cannot divide production work safely",
+   "kind": "missing_capability",
+   "evidence": "State holds experiments, playtests, decisions and a backlog, but no task, owner, claim, branch or file-scope field (src/state.mjs:78-93). HANDOFF.md is a single slot that the last writer overwrites (src/state.mjs:475-484). It shows only the last three experiments and last three decisions (src/render.mjs:97-98). It renders open questions, but no CLI flag sets them (bin/ludic.mjs:257-266 versus render.mjs:118-124). The MCP server can read status but has no tool to record a decision, criterion, backlog item or handoff (src/mcp.mjs:23-138).",
+   "why_it_matters": "Production is where work fans out. Without claims and per-stream handoffs, two agents refactor the same system, and a fresh session sees three recent decisions rather than the constraints for its own area.",
+   "improvement": "Add a task record with owner, branch, files in scope, dependencies, acceptance check and status, plus a handoff per workstream. Expose claim, update, decision and handoff as MCP write tools.",
+   "leverage": 4,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 80,
+    "verdict": "confirmed",
+    "reason": "State has no task, owner, branch or file-scope field (src/state.mjs:78-93). updateHandoff overwrites one object (:475-484). The handoff shows the last 3 experiments and decisions (src/render.mjs:97-98). Open questions are rendered (:118-124) but no CLI flag sets them (bin/ludic.mjs:257-266). None of the 10 MCP tools records a decision, criterion, backlog item or handoff; the only writers are playtest ingest and scaffold."
+   }
+  },
+  {
+   "id": 81,
+   "lens": "production",
+   "title": "Scope protection switches off at Stage 5, before production scope exists",
+   "kind": "unbacked_claim",
+   "evidence": "skills/ludic/references/ludic-production.md:14 says 'Guard scope', and S08-production.md section 10 warns of scope explosion late in production. checkScopeCreep returns no warnings for any stage above 4 (src/probe.mjs:211-218). I ran scope-check on a Stage 8 project containing leaderboard, lootbox, battlePass and stripe code and got an empty warnings list. There is no content inventory, milestone, estimate, date or cut line anywhere in the state, starter or templates; searches for milestone and deadline found nothing relevant.",
+   "why_it_matters": "AI makes adding features nearly free, so scope is the main risk for this user. What runs out is the human time to review, integrate, test and polish what the agent produced.",
+   "improvement": "At Stage 8 entry, freeze a content list (levels, enemies, screens, tracks) with a status per item and a must, should or cut tier. Have scope-check compare the repo with that list, and show finished versus remaining content with the developer's review hours as the limiting budget.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 81,
+    "verdict": "partly",
+    "reason": "Ran scope-check on a Stage 8 project containing leaderboard, lootbox, battlePass and stripe: warnings were empty. No content inventory, milestone, estimate or cut line exists in state or templates.",
+    "correction": "Switching off after Stage 4 is documented and tested behaviour (docs/COMMANDS.md:60, the reason string at src/probe.mjs:216, tests/probe.test.mjs:60), not a broken promise. The valid point is a missing capability: no production-stage scope control beyond 'use the backlog'."
+   }
+  },
+  {
+   "id": 82,
+   "lens": "production",
+   "title": "Backlog items can be added but never closed, promoted or cut",
+   "kind": "defect",
+   "evidence": "The CLI offers only `backlog --title ...` (bin/ludic.mjs:247-256), and src/state.mjs:459-473 only appends. I ran `ludic backlog --id BL-001 --status done`. It ignored both flags and created a new item with no title, which BACKLOG.md then shows as 'undefined'. `ludic status` prints every deferred title on one line with no filter by target stage (src/render.mjs:47-48). Items default to target stage 8 (state.mjs:466), but advancing to Stage 8 does not bring them up.",
+   "why_it_matters": "S08-production.md section 3 names the prioritized backlog as a required Stage 8 input. It has no priority field and cannot be worked down, so agents will edit STATE.json by hand or abandon it.",
+   "improvement": "Add update, promote, cut and done actions with a priority field, reject items without a title, and present the target-stage items for a keep or cut decision when a stage begins.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 82,
+    "verdict": "confirmed",
+    "reason": "Ran `backlog --id BL-001 --status done`: it created BL-002 with no title, shown as 'undefined' in BACKLOG.md, and BL-001 was unchanged. bin/ludic.mjs:247-256 ignores both flags and src/state.mjs:459-473 only appends. Status prints all deferred titles with no stage filter (src/render.mjs:47-48). Hand-editing STATE.json is the only workaround."
+   }
+  },
+  {
+   "id": 83,
+   "lens": "production",
+   "title": "Returning to fix an earlier stage does not reopen its evidence",
+   "kind": "defect",
+   "evidence": "revisitStage (src/state.mjs:368-402) changes the stage status and logs the reason but leaves every criterion complete. After finishing Stage 8 in a test project I ran `revisit --stage 8 --reason \"final art broke feel\"` and then `advance` straight away. It moved back to Stage 9 with override=false and no new evidence. Criteria carry no build or commit, so staleness cannot be detected either.",
+   "why_it_matters": "Late production is full of regressions into earlier work. The tool records that the feel broke and then certifies it as fine, which defeats the reason for a revisit loop.",
+   "improvement": "On revisit, mark the affected criteria and later dependent ones as needing re-verification, keep the old evidence as history, and block advance until fresh evidence tied to the current build exists.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 83,
+    "verdict": "confirmed",
+    "reason": "After completing Stage 8, `revisit --stage 8` followed at once by `advance` returned to Stage 9 with override false and no new evidence. revisitStage (src/state.mjs:368-402) never touches criteria, and criteria have no build or commit field."
+   }
+  },
+  {
+   "id": 84,
+   "lens": "production",
+   "title": "Playtest, sim and scorecard evidence is not tied to a build",
+   "kind": "missing_capability",
+   "evidence": "Web, Godot and Unity playtest bundles carry schema_version, source, game, times and sessions, with no build, commit or tuning hash (runtime/web/ludic-runtime.js:316-332, runtime/godot/LudicBridge.gd:124-138, runtime/unity/LudicBridge.cs:155-173). Sim output lacks one too (src/sim.mjs:261-269), as do playtest records (src/state.mjs:444-453). Only the audit schema has a place for it, and it is nullable (starter/schema/audit.schema.json:38). release-readiness.md leaves 'Build / Version' as a blank to fill by hand.",
+   "why_it_matters": "An agent can change the game dozens of times a day. Last Tuesday's playtest is meaningless unless you know which version was played, and no one can trace when retry friction or completion rate got worse.",
+   "improvement": "Stamp commit, dirty flag, build number, platform and resolved tuning hash into every bundle, sim run, scorecard and criterion. Then add a trend view by build and a warning when evidence predates relevant changes.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 84,
+    "verdict": "confirmed",
+    "reason": "Bundles have no build, commit or tuning hash (ludic-runtime.js:316-332, LudicBridge.gd:124-138, LudicBridge.cs:155-173). Sim output (end of runSimulation in src/sim.mjs) and playtest records (src/state.mjs:444-453) lack one too. The audit schema has a nullable commit_or_version (starter/schema/audit.schema.json:38). Bundles do carry the active variant name, and criteria have a free-text ref."
+   }
+  },
+  {
+   "id": 85,
+   "lens": "production",
+   "title": "Developer controls ship to players: no release switch in any runtime bridge",
+   "kind": "defect",
+   "evidence": "The web scaffold always calls mountOverlay (src/scaffold.mjs:210), which adds the tuning panel and binds F9 and keys 1, 2 and 3 to change physics (runtime/web/ludic-runtime.js:496-512). Godot binds 1, 2 and 3 in _unhandled_input (runtime/godot/LudicBridge.gd:43-51). Unity does the same in Update, though there it currently changes only the variant label (runtime/unity/LudicBridge.cs:59-67, 102-106). A search of runtime/ for production, devMode, OS.is_debug, UNITY_EDITOR and DEVELOPMENT_BUILD found no guard. Neither Stage 9 nor the release template mentions removing the bridge.",
+   "why_it_matters": "Keys 1 to 3 are the usual weapon or ability keys, so on web and Godot a player can change jump height by selecting a weapon. The playbooks take the developer from toy to release on this same code with no prompt to strip it.",
+   "improvement": "Make the overlay, hotkeys and local telemetry debug-only by default, add an explicit release mode that bakes in the promoted values, and have a release check fail if tuning UI or localhost URLs are in the build.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "read_code",
+   "check": {
+    "id": 85,
+    "verdict": "partly",
+    "reason": "The scaffold always calls mountOverlay (src/scaffold.mjs:210), which binds F9 and 1/2/3 (ludic-runtime.js:496-512). Godot (LudicBridge.gd:43-51) and Unity (LudicBridge.cs:59-67) bind 1/2/3 unconditionally, and Unity changes only the label (:102-106). No debug or release guard exists in runtime/.",
+    "correction": "On web the panel and hotkeys appear only if the game calls mountOverlay(), so omitting that call is an off switch. The unconditional hotkeys are in the Godot and Unity bridges. Studio sync is off by default in both. The gap is the lack of a release mode or any reminder to remove developer controls."
+   }
+  },
+  {
+   "id": 86,
+   "lens": "production",
+   "title": "Save compatibility is named as a failure mode with no design, fixtures or test",
+   "kind": "unbacked_claim",
+   "evidence": "S09-refinement-and-release.md:49 lists 'Breaking save compatibility in late patches' as a common failure. S08-production.md:38 expects a 'verified save/persistence layer', and ludic-production.md:11 says only 'save/persistence reliability'. No scaffold has any save code (src/scaffold.mjs:516-542), and no template covers save format, versioning, migration, corruption or interrupted writes. The release template has one checkbox that combines save/load with resolution and input switching.",
+   "why_it_matters": "Agents rename fields and restructure state freely, so each refactor can break existing saves. The agent has no memory of old formats, and the first people to find out are paying players.",
+   "improvement": "Add a versioned save module to the scaffolds with atomic writes, backup and migrations. Add `ludic saves check`, which keeps a real save file from each released build and loads all of them against the current code.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 86,
+    "verdict": "partly",
+    "reason": "S09:49 names breaking save compatibility, S08:38 expects a verified save layer, and ludic-production.md:11 says only 'save/persistence reliability'. No scaffold has save code and no template covers format, versioning, migration or corruption. release-readiness.md:12 combines save/load with other checks.",
+    "correction": "The absence is confirmed, but these lines describe what the developer's game should achieve, not something Ludic claims to provide. Tag it missing_capability rather than unbacked_claim."
+   }
+  },
+  {
+   "id": 87,
+   "lens": "production",
+   "title": "The content pipeline check misses common production formats and stops at five files",
+   "kind": "defect",
+   "evidence": "src/probe.mjs:25-41 recognises 15 extensions, and the oversized-asset rule loops over largest_assets, which is cut to five (probe.mjs:191, 372). I ran probe on a project with eight 6 MB PNGs plus 40 MB .psd, .blend, .ktx2 and .mp4 files. It reported asset_count 8 and about 50 MB total, flagged five PNGs, and said nothing of the other three or of the 160 MB in the four unrecognised files. There are no checks for image dimensions, compression, naming, unused files, audio format or loudness.",
+   "why_it_matters": "Asset bloat and inconsistent import settings are typical of AI-generated content. A report that understates total size by about three quarters in this case tells the agent the build is healthy when it is not.",
+   "improvement": "Cover source, GPU texture, video, font and compressed audio formats, report every violation, and total size by type. Read image dimensions and audio properties, then check them against per-type rules in the budget and style files.",
+   "leverage": 3,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 87,
+    "verdict": "confirmed",
+    "reason": "Ran probe on eight 6 MB PNGs plus 40 MB psd, blend, ktx2 and mp4 files: asset_count 8, total 50331648 bytes, five oversized-asset findings, nothing on the other three PNGs or the 160 MB of unrecognised files. Causes: 15 extensions at src/probe.mjs:25-41, the slice to 5 at :191, and the loop at :372."
+   }
+  },
+  {
+   "id": 88,
+   "lens": "production",
+   "title": "No build, export or continuous integration path for the game",
+   "kind": "missing_capability",
+   "evidence": "src/scaffold.mjs:523-542 generates source files only: no export presets for Godot, no build method for Unity, no packaging for web and no CI workflow. The CLI has no build or release command (bin/ludic.mjs:69-115). The repo has no .github directory, and a search for CI or GitHub Actions in tracked files found nothing except the sim labels. S09-refinement-and-release.md section 7 nevertheless expects a Release Candidate build.",
+   "why_it_matters": "An agent that only runs the game in the editor or dev server does not learn that the exported build is broken. That discovery then lands in release week, when it costs most.",
+   "improvement": "Generate per-engine headless export scripts and a CI template that builds, boots the build, runs sim, perf and visual checks, and stores a numbered artefact. Put this in Stage 5 so there is always a build to hand to a tester.",
+   "leverage": 4,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 88,
+    "verdict": "confirmed",
+    "reason": "src/scaffold.mjs:523-542 writes source files only. The CLI has no build, export or release command (bin/ludic.mjs:69-115). There is no .github directory or yml file, and the only CI mentions are the two sim labels. S09 section 7 expects a Release Candidate build."
+   }
+  },
+  {
+   "id": 89,
+   "lens": "production",
+   "title": "Release readiness is six checkboxes with no platform, store or localisation content",
+   "kind": "missing_capability",
+   "evidence": "starter/templates/release-readiness.md has six items, the last being 'Release materials & post-release retrospective plan ready'. Searches for Steam, app store, itch, certification, age rating and notarisation found no guidance. S09-refinement-and-release.md:28 assigns store and platform packaging to the human with no further help. Localisation appears once, as deferred work in Stage 7 (S07-independent-validation.md:47), and is never picked up in Stage 8 or 9. The lightweight scale also drops S08-C1 (persistence and performance) and S09-C4 (release review), which I confirmed in a generated state file.",
+   "why_it_matters": "A first-time solo developer does not know what they are missing here, and several items such as store page lead time, ratings, signing and text expansion constrain work months earlier. Lightweight projects can reach the end with no release review at all.",
+   "improvement": "Add dated platform profiles for Steam, itch, iOS, Android and web, covering required assets, lead times, technical requirements, ratings and disclosures, and load only the chosen one. Add a string-externalisation and pseudo-localisation check early in Stage 8.",
+   "leverage": 4,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 89,
+    "verdict": "confirmed",
+    "reason": "release-readiness.md has six checkboxes. Searches for Steam, itch, app store, certification, age rating and notarisation found no guidance. S09:28 gives packaging to the human. Localisation appears once (S07:47). A generated lightweight project had only S08-C2 to C4 and S09-C1 to C3."
+   }
+  },
+  {
+   "id": 90,
+   "lens": "production",
+   "title": "The lifecycle has no ending: a game can never be marked shipped, and nothing follows launch",
+   "kind": "defect",
+   "evidence": "S09-refinement-and-release.md section 11 calls for release sign-off as 'complete'. With all four Stage 9 criteria complete, `ludic advance` fails with 'Project is already at Stage 9' (src/state.mjs:309-311). project.status stayed 'active', the stage stayed 'in_progress', and the next action still read 'Begin Stage 9'. No CLI command sets project.status. After release the repo offers only a retrospective template: no crash intake, player feedback triage, patch process or release history.",
+   "why_it_matters": "The weeks after launch are when an AI agent could help a solo developer most, by turning crash reports and reviews into fixes checked against old saves and baselines. The tool instead tells the next session to begin Stage 9.",
+   "improvement": "Add a `ludic release` command that records version, build, known issues and baselines and marks the project live. Follow it with a small live loop: import crashes and feedback, cluster them, link each fix to evidence, and re-run the release checks for each patch.",
+   "leverage": 3,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 90,
+    "verdict": "confirmed",
+    "reason": "With all four Stage 9 criteria complete, advance failed with 'Project is already at Stage 9' (src/state.mjs:309-311). project.status stayed active, the stage stayed in_progress, and the next action still read 'Begin Stage 9'. No command sets project.status. After release there is only the retrospective method and template."
+   }
+  },
+  {
+   "id": 91,
+   "lens": "proof-adoption",
+   "title": "The bot sim is not connected to the game or its tuning, so its 'feel regression' pass is meaningless",
+   "kind": "defect",
+   "evidence": "/Users/gregpro/Ludic/bin/ludic.mjs:379-384 and /Users/gregpro/Ludic/src/mcp.mjs:201-208 call runSimulation without any config, although src/sim.mjs:107,142 accepts one. /Users/gregpro/Ludic/src/scaffold.mjs:26 says the generated sim is for 'CI feel regression', and skills/ludic/references/ludic-workbench.md:10 advertises 'CI regression'. Ran on a scaffolded web toy against a saved baseline: (a) unmodified, (b) acceleration=1, coyote=0, jump buffer=0, retry=5000 ms, (c) jumpVelocity=1 and moveSpeed=1, (d) game.js replaced with a throw. All four outputs had the same SHA-1 and 'Simulation regression check passed within tolerances'. The generated sim.mjs is a separate hand-written model (dt 0.1, its own gap geometry) that never reads acceleration, coyote or buffer; passing those three directly through the API still left greedy win rate at 1.",
+   "why_it_matters": "An agent cannot feel the game, so this is the signal it would lean on most. It gives a green light to a game that no longer loads.",
+   "improvement": "Scaffold one shared step module imported by both game.js and sim.mjs, load ludic.tuning.json (and --variant) in the CLI and MCP sim commands, and add a test that ruining a tuning value fails the regression.",
+   "leverage": 5,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 91,
+    "verdict": "confirmed",
+    "reason": "Neither bin/ludic.mjs:379-384 nor src/mcp.mjs:201-208 passes a config. With wrecked tuning and game.js replaced by a throw, persona results were identical and the check passed. Through the API, acceleration 1, coyote 0, buffer 0 and retry 5000 still left greedy at 1. This is the same defect as 67 and 73 and should be merged.",
+    "correction": "'Meaningless' is slightly strong: the check does catch changes made to sim.mjs itself (a slowed copy failed against the baseline). It is blind to the real game and to the tuning file."
+   }
+  },
+  {
+   "id": 92,
+   "lens": "proof-adoption",
+   "title": "No evidence that any game was ever made or improved with Ludic",
+   "kind": "missing_capability",
+   "evidence": "Both walkthroughs open with a 'Fictional Project Notice' and 'simulated evidence': /Users/gregpro/Ludic/docs/walkthroughs/01-ripple-sensory-puzzle.md:3 and 02-ashfall-tactical-narrative.md:3. The only example game code, tests/fixtures/existing-undocumented-game/game.js:1-2, is labelled 'Not a playable game'. Searched all .md files for case study, benchmark, transcript, shipped, before/after, testimonial, steam and itch.io: no real project. Searched for png/gif/mp4/jpg/svg: none. Git history is three commits from 14:50 to 16:12 on 2026-12-16, with v1.0.0 and v2.0.0 both that day and no tags.",
+   "why_it_matters": "This is the first thing a veteran looks for. The disclosure is honest, but a method whose rule is 'never fabricate human evidence' currently demonstrates itself only with invented testers.",
+   "improvement": "Commit one small real game built with Ludic: playable source, its real ludic/ folder, agent transcript, at least one real playtest bundle, and an audit-diff showing what changed and why. Link it as the first item in the README.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 92,
+    "verdict": "confirmed",
+    "reason": "Both walkthroughs carry a Fictional Project Notice at line 3. The fixture game.js:1-2 says 'Not a playable game'. No case study, transcript, or image/video file is tracked. Git has three commits from 14:50 to 16:12 on 2026-12-16 and no tags."
+   }
+  },
+  {
+   "id": 93,
+   "lens": "proof-adoption",
+   "title": "No live agent run is recorded on any platform, and 12 behavioural scenarios have no harness",
+   "kind": "unbacked_claim",
+   "evidence": "/Users/gregpro/Ludic/adapters/COMPATIBILITY.md:8-11 says live Claude Code, Codex, Cursor and Copilot runs were 'not run'; line 7 says Antigravity invocation is only 'documented'. tests/scenarios/*.json marks 12 of 33 scenarios as live or hybrid-live eval. verification_mode is read only at tests/scenarios.test.mjs:26, which checks that the field exists. I found no runner and no recorded results. Scenario IDs are named in tests for only 5 of 33 (other tests may cover some behaviour without naming IDs).",
+   "why_it_matters": "The product is agent behaviour: does /ludic make an agent defer scope, test the risky assumption and refuse fake evidence? Nothing in the repo answers that, and nothing would show a prompt edit making it worse.",
+   "improvement": "Build a small eval runner that gives each live scenario to a real agent in a temp project, checks resulting files and state, and commits dated results by agent and model, including a no-Ludic control.",
+   "leverage": 5,
+   "effort": "weeks",
+   "how_established": "read_code",
+   "check": {
+    "id": 93,
+    "verdict": "partly",
+    "reason": "COMPATIBILITY.md:7-11 matches the quotes. Scenario tallies give 12 of 33 live or hybrid. verification_mode is read only at tests/scenarios.test.mjs:26. Test files name 5 scenario IDs (DEV-03, 05, 11, 18 and AUD-15). I found no runner or recorded results.",
+    "correction": "The facts hold, but the compatibility matrix openly says the live runs were not done, so this is not an unbacked claim. Tag it missing_capability: no live evaluation harness or results."
+   }
+  },
+  {
+   "id": 94,
+   "lens": "proof-adoption",
+   "title": "The probe reports missing jump forgiveness on games that have it, including Ludic's own toy",
+   "kind": "defect",
+   "evidence": "/Users/gregpro/Ludic/src/probe.mjs:266 uses /\\b(coyote|jumpBuffer|inputBuffer)\\b/i. The trailing word boundary means coyoteTime, coyoteTimeMs, coyoteTimerMs and jumpBufferMs never match. Ran `ludic probe` on a fresh web-canvas scaffold, which implements both features: its only finding was 'missing-jump-forgiveness' (P2), advising the user to add coyote time and buffering. A second file using coyoteTime and jumpBufferTime gave the same false finding. tests/probe.test.mjs has no case for this rule.",
+   "why_it_matters": "The first audit a new user runs on Ludic's own output is wrong. An agent will act on it, adding duplicate code or losing the user's trust in every other finding.",
+   "improvement": "Drop the trailing boundary, and add a test that each scaffold probes with zero false findings. Build a small corpus of real game snippets with expected findings for every rule.",
+   "leverage": 4,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 94,
+    "verdict": "confirmed",
+    "reason": "Ran probe on a fresh web scaffold: exactly one finding, missing-jump-forgiveness, although game.js implements both features. A file using coyoteTime and jumpBufferTime gave the same false finding. Cause is the trailing word boundary at src/probe.mjs:266. No test covers the rule."
+   }
+  },
+  {
+   "id": 95,
+   "lens": "proof-adoption",
+   "title": "Installed playbooks cite handbook and template paths that do not exist in the user's project",
+   "kind": "defect",
+   "evidence": "Ran `install --target all` into an empty project, then resolved every backticked handbook/ and starter/ path in the installed Claude skill: 45 references across 15 playbooks, 0 resolve from the project root, 0 from the skill folder, 45 only from the Ludic clone. Most playbooks open with one, e.g. /Users/gregpro/Ludic/skills/ludic/references/ludic-audit.md:17. The only pointer is /Users/gregpro/Ludic/skills/ludic/SKILL.md:21, which mentions .ludic-source.json for finding the CLI, not the handbook. verify-handbook strips inline code before checking links (src/handbook.mjs:62-64), so it cannot see this.",
+   "why_it_matters": "Most playbooks start by reading a file the agent will not find. It must infer the right root, and if it does not, it proceeds without the handbook and the user never knows.",
+   "improvement": "State in SKILL.md that all handbook/ and starter/ paths resolve against ludic_repo, or copy the cited files into the installed skill. Add an install test that resolves every cited path.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 95,
+    "verdict": "confirmed",
+    "reason": "After `install --target all` I resolved every backticked handbook/ and starter/ path in the Claude skill: 46 references across SKILL.md and 15 playbooks, 0 resolve from the project, 0 from the skill folder, 45 from the Ludic clone. SKILL.md:21 mentions .ludic-source.json only for finding the CLI. src/handbook.mjs strips inline code before link checks. A capable agent could infer the root from that pointer, but nothing tells it to."
+   }
+  },
+  {
+   "id": 96,
+   "lens": "proof-adoption",
+   "title": "Project installs hard-code one machine's absolute path, so a shared install breaks for others",
+   "kind": "defect",
+   "evidence": "/Users/gregpro/Ludic/src/install.mjs:87 writes the absolute clone path into CLAUDE.md and AGENTS.md; :176 writes it into .ludic-source.json. /Users/gregpro/Ludic/adapters/antigravity/README.md:8 recommends project scope 'for sharing with a team'. I renamed the scratch clone and the installed pointer then failed with 'Cannot find module'.",
+   "why_it_matters": "Once committed, the skill points to a folder that exists only on the installer's computer. Teammates, CI and cloud agents lose the CLI and handbook, and the user's home path lands in their repo.",
+   "improvement": "Vendor the CLI and handbook into the project on request, or support a package-runner command or environment variable, and keep machine paths in a gitignored local file. Have the skill say clearly when the pointer is stale.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 96,
+    "verdict": "confirmed",
+    "reason": "src/install.mjs:87 and :176 write the absolute clone path, and the installed CLAUDE.md and .ludic-source.json contained it. After I renamed the scratch clone, the CLAUDE.md command failed with 'Cannot find module'. adapters/antigravity/README.md:8 recommends project scope for sharing with a team."
+   }
+  },
+  {
+   "id": 97,
+   "lens": "proof-adoption",
+   "title": "The Quick Start begins with a command that is not installed and never shows the working toy",
+   "kind": "defect",
+   "evidence": "/Users/gregpro/Ludic/docs/QUICKSTART.md:5-8 opens with /ludic new, but a search of that file for 'install' and 'git clone' returns nothing. Followed literally, the CLI path produces nine planning files and status 'Stage 1, 0 of 4 criteria'. The best demo, `ludic scaffold` plus `ludic studio`, is never mentioned there. Scaffold prints a file list with no run instructions; opening index.html directly in headless Chrome is blocked by CORS on game.js. Through Studio the toy loads, but at an 1100 px window the tuning panel covers the goal.",
+   "why_it_matters": "The first ten minutes end with blank templates, not something playable. The live-tuning toy is what would win this audience, and most will not find it.",
+   "improvement": "Make the Quick Start three steps: clone and install, one command that scaffolds and opens the toy in Studio, then move a slider and feel the change. Print the next command after scaffold and move the panel off the playfield.",
+   "leverage": 5,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 97,
+    "verdict": "partly",
+    "reason": "QUICKSTART.md has no match for install, git clone, scaffold or studio. The CLI path gives nine planning files and '0 of 4 criteria'. Scaffold prints only JSON with a file list. Headless Chrome blocked game.js over file:// by CORS. Through Studio at 1100 px wide the tuning panel covered the goal.",
+    "correction": "The /ludic new command does need an install the page never mentions, but README.md:30 links INSTALL.md directly below the Quick Start link, and QUICKSTART.md:11 gives a CLI route that works from a clone. The stronger point is that the working toy and Studio are never shown."
+   }
+  },
+  {
+   "id": 98,
+   "lens": "proof-adoption",
+   "title": "The Godot and Unity 'interactive toys' contain nothing playable",
+   "kind": "unbacked_claim",
+   "evidence": "/Users/gregpro/Ludic/handbook/methods/ludic-workbench.md:23 promises 'self-contained' godot and unity 'greybox prototypes'. The Godot scene (/Users/gregpro/Ludic/src/scaffold.mjs:435) is a Node2D and a CharacterBody2D with a script: no collision shape, floor, sprite or camera, so by reading, an invisible player falls forever. The Unity output (src/scaffold.mjs:440-513) is one JSON and two C# files, with no scene or prefab. tests/scaffold.test.mjs:43-58 checks only that files exist. No engine was installed here, so I did not run them.",
+   "why_it_matters": "Many serious solo developers use Godot or Unity. They would see a blank screen on first run from a project that advertises parity with the web version.",
+   "improvement": "Ship a complete Godot arena (floor, gap, goal, visible player, HUD) and a Unity scene or a bootstrap script that builds one at runtime. Run Godot headless in CI to prove it loads, and label Unity experimental until tested.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 98,
+    "verdict": "confirmed",
+    "reason": "Read, not run (no engine installed). The Godot scene at src/scaffold.mjs:435 has only a Node2D and a scripted CharacterBody2D: no collision shape, floor, sprite or camera. Unity output is one JSON and two C# files with no scene (:440-513). handbook/methods/ludic-workbench.md:23 promises self-contained greybox prototypes. Also, Unity LoadTuning reads only the game name and never fills _values (LudicBridge.cs:77-100), so the tuning file has no effect there."
+   }
+  },
+  {
+   "id": 99,
+   "lens": "proof-adoption",
+   "title": "The runtime bridges have never been executed by a test",
+   "kind": "unbacked_claim",
+   "evidence": "/Users/gregpro/Ludic/runtime/README.md:3 calls them 'Drop-in'. Searched tests/ for LudicBridge, ludic-runtime and createLudicRuntime: the hits are file-existence checks (tests/scaffold.test.mjs:21, 49, 52) and a check that the served file contains the string createLudicRuntime (tests/studio.test.mjs:65-67). Nothing executes the 561-line web runtime, GDScript or C#. There is no .github folder or any .yml file, so no CI. In my headless Chrome run the web overlay did render.",
+   "why_it_matters": "The bridge is the part a user puts inside their own game. A break there harms their project, and a green 29-test badge would not reveal it.",
+   "improvement": "Add a headless browser test that loads the toy, changes a slider, checks that movement changes, and round-trips an exported playtest bundle through ingest. Add CI with Node, a browser and headless Godot.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "read_code",
+   "check": {
+    "id": 99,
+    "verdict": "confirmed",
+    "reason": "Test references to the bridges are file-existence checks (tests/scaffold.test.mjs:21,49,52) and a served-text check (tests/studio.test.mjs:65-67). Nothing executes the web runtime, GDScript or C#. There is no CI config. The web runtime does work in practice: it rendered in headless Chrome and ran in my Node harness."
+   }
+  },
+  {
+   "id": 100,
+   "lens": "proof-adoption",
+   "title": "Human evidence is an honour-system text field the agent can fill in itself",
+   "kind": "missing_capability",
+   "evidence": "On a new Stage 1 project I ran `ludic criterion --stage 4 --id S04-C4 --status complete --evidence-type human_playtest --observer \"Maya\" --summary \"4 testers loved it\"`: accepted, with ref null. Stage 7 S07-C2 was accepted with observer 'Claude'. /Users/gregpro/Ludic/src/state.mjs:270-278 checks only the evidence type string and non-empty observer and summary. It does correctly reject evidence type ai_design.",
+   "why_it_matters": "The guarantee that AI cannot approve its own fun is the repo's most distinctive idea. The actor being guarded against is the one typing the command, so the gate holds only if the agent chooses to honour it.",
+   "improvement": "Require human_only criteria to reference an ingested playtest bundle or a file, refuse criteria from stages not yet reached, and add a confirmation step only a person completes, such as a Studio button that writes a signed receipt.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 100,
+    "verdict": "confirmed",
+    "reason": "On a Stage 1 project, S04-C4 was accepted with observer Maya and ref null, and S07-C2 with observer Claude. ai_design was correctly rejected. src/state.mjs:270-281 checks only the evidence type string and non-empty observer and summary. SKILL.md:22 forbids fabrication, but only as an instruction."
+   }
+  },
+  {
+   "id": 101,
+   "lens": "proof-adoption",
+   "title": "The sim marks an unwinnable game as passed and exits 0",
+   "kind": "defect",
+   "evidence": "Ran `ludic sim` on a copy of the toy's sim with moveSpeed forced to 1. Output contained the red flag IMPOSSIBLE_OR_UNSOLVABLE (P1) alongside \"passed\": true, and the exit code was 0. /Users/gregpro/Ludic/src/sim.mjs:268 fails only on P0 flags, while :231 rates an unsolvable game P1. Through the API, all five bots at 0% wins also returned passed true.",
+   "why_it_matters": "Agents and CI read the exit code and the passed field. A game nobody can finish goes through as healthy.",
+   "improvement": "Fail on unsolvable, no-input-wins and soft-lock flags by default, with an explicit allow option for sandbox games that have no win state.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 101,
+    "verdict": "confirmed",
+    "reason": "A copy of the toy sim with moveSpeed forced to 1 gave 0% wins for all personas, the IMPOSSIBLE_OR_UNSOLVABLE P1 flag, passed true and exit 0. passed looks only at P0 flags (end of runSimulation in src/sim.mjs). With --baseline from a winnable build, the same sim did fail with exit 1, so the gap is in standalone runs."
+   }
+  },
+  {
+   "id": 102,
+   "lens": "proof-adoption",
+   "title": "The handoff does not learn from results, and a scenario claims that it does",
+   "kind": "defect",
+   "evidence": "Logged an experiment with outcome failed and decision reject. It was saved in STATE.json, but status and HANDOFF.md still said the risk is 'Unidentified', hypothesis 'None active yet' and next action 'Complete Stage 1 (Discovery) discovery' (template at /Users/gregpro/Ludic/src/state.mjs:89). DEV-05 in tests/scenarios/development-workflow.json is tagged automated_unit with pass criterion 'handoff updated with pivot/revisit recommendation', but tests/scenarios.test.mjs:47 asserts only the stored decision. Walkthrough 1 (line 39) shows a specific next action that my replay did not produce. An agent can set these by hand with `ludic handoff`.",
+   "why_it_matters": "Memory across sessions is where a tool most helps an AI agent. A fresh session reading this handoff is told to start over, with the disproved idea absent from the recommendation.",
+   "improvement": "Derive risk, hypothesis and next action from experiments, playtests and unmet criteria, with manual text as an override. Make the DEV-05 test assert its stated pass criterion.",
+   "leverage": 4,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 102,
+    "verdict": "partly",
+    "reason": "After logging a failed/reject experiment, status and HANDOFF.md still showed risk 'Unidentified', hypothesis 'None active yet' and next action 'Complete Stage 1'. DEV-05's pass criterion says the handoff is updated with a pivot/revisit recommendation, but tests/scenarios.test.mjs:47 asserts only the stored decision.",
+    "correction": "The result is not lost: HANDOFF.md lists 'EXP-001 (failed / reject)' under Recent Experiments & Decisions. What fails to update is the risk, hypothesis and recommended next action."
+   }
+  },
+  {
+   "id": 103,
+   "lens": "proof-adoption",
+   "title": "The Ripple walkthrough's scorecard weights are rejected by Ludic's own CLI",
+   "kind": "defect",
+   "evidence": "/Users/gregpro/Ludic/docs/walkthroughs/01-ripple-sensory-puzzle.md:44 says overriding game_feel to 15% and replayability to 5% gives 'custom weights summing to 100%'. The puzzle preset already has replayability at 5 (/Users/gregpro/Ludic/src/scorecard.mjs:60-71), so the overrides as written total 110. Running them gave 'Error: Scorecard weights must sum to 100 (got 110).' The Ashfall weights total 100 and were accepted.",
+   "why_it_matters": "It shows the example was written, not run. A sceptical reader who tries it loses confidence in the rest.",
+   "improvement": "Generate walkthrough output from a script that runs the real CLI, and have the test suite replay it so the docs cannot drift.",
+   "leverage": 2,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 103,
+    "verdict": "confirmed",
+    "reason": "The puzzle preset totals 100 with replayability already 5 and game_feel 5 (src/scorecard.mjs:60-71). Passing the walkthrough overrides as custom_weights gave 'Scorecard weights must sum to 100 (got 110).' The Ashfall weights add up to 100."
+   }
+  },
+  {
+   "id": 104,
+   "lens": "proof-adoption",
+   "title": "The MCP server works but nothing registers it or explains how to",
+   "kind": "missing_capability",
+   "evidence": "Piped initialize, tools/list and a handbook lookup into bin/ludic-mcp.mjs: all answered, with 10 tools. But `ludic install` only prints an mcp_config block and writes none (/Users/gregpro/Ludic/src/install.mjs:141-150, 190). Searched README, docs/, adapters/ and the workbench handbook page for MCP: each mention only names the server or command; docs/INSTALL.md and the adapter guides have no setup steps. The adapter snippet files for Codex and Copilot are also never read by the installer.",
+   "why_it_matters": "MCP handbook lookup would avoid the broken-path problem entirely, since it finds entries by ID from any project. Most users will never turn it on.",
+   "improvement": "Add an opt-in install flag that writes each agent's MCP config, document it per adapter, and have the skill prefer ludic_handbook_lookup when the server is present.",
+   "leverage": 3,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 104,
+    "verdict": "confirmed",
+    "reason": "Piped initialize, tools/list and a lookup into bin/ludic-mcp.mjs and all answered. Install wrote no MCP config file. README, COMMANDS.md and the workbench page only name the server; INSTALL.md and the adapters do not mention it. The Codex and Copilot snippet files are not referenced in src/. Install does print a ready-to-paste mcp_config block for each target (src/install.mjs:190), with no explanation of where it goes."
+   }
+  },
+  {
+   "id": 105,
+   "lens": "proof-adoption",
+   "title": "Project state is never checked against what has been built",
+   "kind": "missing_capability",
+   "evidence": "Scaffolded a playable toy, which the docs call a Stage 4 artefact, into a project still at Stage 1 with 0 of 4 criteria met. `ludic check` returned clean: true, `ludic scope-check` returned no warnings at stage 1, and status still recommended Stage 1 discovery. The scope patterns at /Users/gregpro/Ludic/src/probe.mjs:196-200 cover auth, monetization, meta-progression, storefront and cloud only, which matches their documented purpose.",
+   "why_it_matters": "AI agents build far faster than they update paperwork. If state and code drift apart without warning, the stage tracker becomes fiction within a session.",
+   "improvement": "Have check compare code signals (playable entry point, level count, asset volume, recent commits) with the recorded stage, and prompt to adopt at the demonstrated stage or log what was skipped.",
+   "leverage": 3,
+   "effort": "days",
+   "how_established": "ran_it",
+   "check": {
+    "id": 105,
+    "verdict": "confirmed",
+    "reason": "Scaffolded a toy into a Stage 1 project with 0 of 4 criteria: check returned clean true with no issues, and scope-check returned no warnings. checkDrift (src/state.mjs:486-523) covers only generated views, starter docs and schema validity, which is its stated purpose, so this is a missing capability rather than a fault."
+   }
+  },
+  {
+   "id": 106,
+   "lens": "proof-adoption",
+   "title": "The published context cost for /ludic leaves out the real project state",
+   "kind": "unbacked_claim",
+   "evidence": "`npm run measure-context` reports 'Bare /ludic orientation (SKILL.md + starter STATE/HANDOFF summary)' at about 1,618 tokens. /Users/gregpro/Ludic/src/context-cost.mjs:69-74 measures SKILL.md and the 1,375-byte STATE.template.json, with no HANDOFF file. A STATE.json freshly created by init is 15,356 bytes, roughly 3,800 tokens by the tool's own chars/4 rule, before any work is logged. An agent that uses only `ludic status` avoids that cost.",
+   "why_it_matters": "Low context cost is a selling point to this audience, and they can check it. The figure compares token sizes only; nothing measures whether the loaded text improves the agent's output.",
+   "improvement": "Measure a generated project at several ages, include status and handoff output, and publish it next to eval results showing what those tokens buy.",
+   "leverage": 2,
+   "effort": "hours",
+   "how_established": "ran_it",
+   "check": {
+    "id": 106,
+    "verdict": "partly",
+    "reason": "src/context-cost.mjs:69-74 measures SKILL.md and the 1,375-byte template, with no HANDOFF file despite the label, and reports 1,618 tokens. A fresh STATE.json is 15,351 bytes.",
+    "correction": "The label does say 'starter STATE', and SKILL.md:29 tells the agent to run `ludic status` (932 bytes fresh) and read HANDOFF.md if needed (712 bytes), which is about the size measured. The figure understates cost mainly when raw STATE.json is loaded, as /ludic resume instructs and the MCP ludic_status tool returns, and as a project grows."
+   }
+  }
+ ]
+}

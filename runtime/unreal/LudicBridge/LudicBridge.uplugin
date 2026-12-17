@@ -1,0 +1,16 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "2.0.0",
+	"FriendlyName": "Ludic Bridge",
+	"Description": "Reads Content/Ludic/ludic.tuning.json, reloads it when it changes, sends play events to Ludic Studio and saves playtest files.",
+	"Category": "Ludic",
+	"CreatedBy": "Ludic",
+	"CreatedByURL": "https://ludic.design",
+	"CanContainContent": false,
+	"Installed": false,
+	"EnabledByDefault": false,
+	"Modules": [
+		{ "Name": "LudicBridge", "Type": "Runtime", "LoadingPhase": "Default" }
+	]
+}

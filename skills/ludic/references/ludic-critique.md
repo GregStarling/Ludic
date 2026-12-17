@@ -2,6 +2,8 @@
 
 **Use when:** Running `/ludic critique`, asking *"What should I remove?"*, checking for creator/AI confirmation bias, or evaluating whether a direction is worth continuing.
 
+**Read first:** run `ludic taste` and follow what it prints (`LUDIC-M11`).
+
 ## Procedure
 
 1. Read `handbook/methods/ludic-critic.md` (`LUDIC-M03`).

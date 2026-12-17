@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/budget.schema.json",
+  "title": "Ludic Performance Budget",
+  "description": "Limits for each platform. \"all\" counts where a platform has no number of its own.",
+  "type": "object",
+  "required": ["schema_version", "platforms"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "p95_ms": { "$ref": "#/$defs/limit" },
+          "p99_ms": { "$ref": "#/$defs/limit" },
+          "memory_mb": { "$ref": "#/$defs/limit" },
+          "load_ms": { "$ref": "#/$defs/limit" },
+          "build_mb": { "$ref": "#/$defs/limit" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "limit": {
+      "description": "null means that nobody decided yet. \"any\" means that somebody decided there is no limit.",
+      "anyOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "const": "any" }, { "type": "null" }]
+    }
+  }
+}

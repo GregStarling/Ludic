@@ -15,7 +15,7 @@ Ludic is a free, independently maintained game design and development methodolog
 | :--- | :--- | :--- |
 | **[Ludic Handbook](handbook/INDEX.md)** | [CC BY 4.0](LICENSE-CC-BY-4.0) | Modular, primary-sourced game design reference library usable standalone or on demand |
 | **[Ludic Director](skills/ludic/SKILL.md)** | [MIT](LICENSE-MIT) | Primary `/ludic` skill routing stages, audits, experiments, critiques, and continuity |
-| **[Ludic Workbench](handbook/methods/ludic-workbench.md)** | [MIT](LICENSE-MIT) | Live `ludic.tuning.json` overlay, Web/Godot/Unity [runtime bridges](runtime/README.md), headless bot sim, read-only probes, [Studio](studio/index.html), and `ludic-mcp` |
+| **[Ludic Workbench](handbook/methods/ludic-workbench.md)** | [MIT](LICENSE-MIT) | Live `ludic.tuning.json` overlay, Web/Godot/Unity/Unreal [runtime bridges](runtime/README.md), headless bot sim, read-only probes, [builds, speed and release checks](handbook/methods/build-and-release.md), [Studio](studio/index.html), and `ludic mcp` |
 | **[Ludic Starter](starter/project/STATE.template.json)** | [MIT](LICENSE-MIT) | Safe project initialization, templates, and deterministic state/scorecard CLI (`bin/ludic.mjs`) |
 
 ## Three Ways to Use Ludic

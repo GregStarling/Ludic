@@ -12,6 +12,10 @@ node /path/to/Ludic/bin/ludic.mjs install --target antigravity --scope project -
 node /path/to/Ludic/bin/ludic.mjs install --target antigravity --scope user
 ```
 
+## MCP tools
+
+Add `--mcp` to the install command to register Ludic's MCP server in this project and check that it answers. See [docs/INSTALL.md](../../docs/INSTALL.md#connect-the-mcp-tools).
+
 ## Invoke
 
 - Slash command: `/ludic`, `/ludic new`, `/ludic audit`, `/ludic status`, `/ludic critique`

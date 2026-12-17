@@ -75,7 +75,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
 | `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
 
-## Core Methods (`LUDIC-M01`–`LUDIC-M05`)
+## Core Methods (`LUDIC-M01`–`LUDIC-M12`)
 
 | ID | Method | Purpose |
 | :--- | :--- | :--- |
@@ -85,3 +85,9 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M04` | [Ludic Audit](methods/ludic-audit.md) | Existing game review, 5 modes, 14 areas, prioritization |
 | `LUDIC-M05` | [Retrospective & Handbook Evolution](methods/retrospective.md) | Post-project learning without premature over-generalization |
 | `LUDIC-M06` | [Ludic Workbench](methods/ludic-workbench.md) | Live tuning, runtime bridges, bot simulation, probes, Studio & MCP |
+| `LUDIC-M07` | [Creative Direction & Asset Records](methods/creative-direction.md) | Art, audio & interface direction, style checks, asset origin, licenses & approval |
+| `LUDIC-M08` | [Drive, Measure, Build & Release](methods/build-and-release.md) | Drive files, frame times & errors, builds, release mode, budgets & store lists |
+| `LUDIC-M09` | [Play, Watch & Measure the Real Game](methods/playing-the-game.md) | What counts as observed play, pictures, recordings, bots in the real game, feel in numbers |
+| `LUDIC-M10` | [The Bar for Great](methods/great-game-bar.md) | What players must do for the game to count as great, written before building, tested before production and release |
+| `LUDIC-M11` | [Taste & Options](methods/taste.md) | The owner's taste in their own words, a prediction test, and rejecting weak versions first |
+| `LUDIC-M12` | [Play Data & Testers' Privacy](methods/play-data.md) | What replay, retry and vote numbers mean, the consent note, deleting data, the privacy declaration |

@@ -17,6 +17,7 @@ Test whether manipulating the core interaction feels satisfying before investing
 
 ## 3. Required Inputs
 - Stage 3 Mechanics Specification and smallest viable toy definition.
+- The written bar for great ([`LUDIC-M10`](../methods/great-game-bar.md)). Stage 4 stays closed without it.
 
 ## 4. Handbook References
 - [`LUDIC-P03`](../principles/P03-toy-before-game.md) — Build a toy before building a game (plus exceptions for deductive/narrative games)
@@ -56,6 +57,7 @@ Prototype runs, tuning parameters exist, and `S04-C4` has `human_playtest` or `b
 
 ## 12. Evidence Requirements
 - Technical run check (`automated_technical`) + hands-on human feel evaluation (`human_playtest` / `behavioral_observed`).
+- `S04-C4` cites a saved playtest such as `PT-001`, and a person confirms it in a terminal window.
 
 ## 13. Available Next Actions
 - `advance` (to Stage 5), `iterate`, `revisit` (Stage 2 or 3), `experiment`, `pivot`, `pause`, or `abandon`.

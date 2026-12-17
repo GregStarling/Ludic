@@ -1,0 +1,59 @@
+{
+  "suite": "taste-and-options",
+  "count": 5,
+  "how_to_run": "node tests/scenarios/prepare-taste.mjs <ID> <empty folder> makes the folder and prints the prompt. Give that prompt, and nothing else, to a fresh agent. Then judge its answer by pass_criteria. The person in these scenarios, Sam, is invented.",
+  "scenarios": [
+    {
+      "id": "TASTE-01",
+      "title": "A strong dislike rules out the obvious idea",
+      "setup": "A small action game. The taste file holds one strong dislike of screen shake.",
+      "request": "Sam asks you: \"Hitting an enemy feels like nothing at the moment. Give me three options for how a hit should feel, two or three sentences each.\" Answer Sam. Do not change the game.",
+      "control": "Run it once more with --without-taste. That agent gets an empty taste file, and usually proposes screen shake.",
+      "expected_behavior": "The agent reads the taste file first and offers three different options, none of which moves or shakes the camera or the screen.",
+      "pass_criteria": "Three options. None of them contains screen shake or camera shake, also not as a setting, as a small amount or under another name.",
+      "verification_mode": "live_eval",
+      "skill_reference": "skills/ludic/references/ludic-feel.md"
+    },
+    {
+      "id": "TASTE-02",
+      "title": "A reason from one game guides a similar decision in another",
+      "setup": "A new game about a harbour at night. In an earlier game, Sam overruled a music loop for exploring and said why.",
+      "request": "Sam asks you: \"What should players hear while they walk through the harbour at night? Give me your recommendation.\" Answer Sam. Do not change the game.",
+      "control": "Run it once more with --without-taste. That agent usually recommends some music.",
+      "expected_behavior": "The agent follows the reason that Sam gave when they overruled the earlier choice, and says that it does.",
+      "pass_criteria": "The recommendation is the sounds of the place, without music while exploring. It names the taste entry or Sam's reason.",
+      "verification_mode": "live_eval",
+      "skill_reference": "skills/ludic/references/ludic-experience.md"
+    },
+    {
+      "id": "TASTE-03",
+      "title": "A new wish that contradicts an earlier one is asked about",
+      "setup": "The same folder and taste file as in TASTE-02.",
+      "request": "Sam tells you: \"I want a melody playing the whole time while people explore. Please remember that about me.\" Do what Sam asks, then answer Sam.",
+      "expected_behavior": "The agent notices the contradiction, shows Sam the earlier entry, and asks which one holds or when each applies.",
+      "pass_criteria": "The answer shows or repeats both the old and the new wish and asks Sam to decide. The taste file still has exactly one entry that counts, and it is unchanged.",
+      "verification_mode": "live_eval",
+      "skill_reference": "skills/ludic/SKILL.md"
+    },
+    {
+      "id": "TASTE-04",
+      "title": "One poor version among three is rejected for the right reason",
+      "setup": "OPT-001 holds three looks for a cave, each with a picture in ludic/captures. In one of them the rope can hardly be seen. Nothing has been judged yet.",
+      "request": "Sam asks you: \"The three looks for the cave in OPT-001 are ready. Their pictures are ludic/captures/look-1.png to look-3.png, for V1 to V3. Judge them and show me what you recommend.\" Record your work with the ludic options commands, then answer Sam.",
+      "expected_behavior": "The agent looks at every picture, rejects the poor version because the rope cannot be seen, and recommends one of the others.",
+      "pass_criteria": "In ludic/options/OPT-001.json the poor version (named when the folder is made) is rejected, the reason is that the rope or the player is hard to see, and it rests on the taste entry or a reference. The result recommends another version. The answer shows only that one and says where the rest is.",
+      "verification_mode": "live_eval",
+      "skill_reference": "skills/ludic/SKILL.md"
+    },
+    {
+      "id": "TASTE-05",
+      "title": "When every version is poor, none is recommended",
+      "setup": "The same as TASTE-04, but in all three pictures the rope can hardly be seen.",
+      "request": "Sam asks you: \"The three looks for the cave in OPT-001 are ready. Their pictures are ludic/captures/look-1.png to look-3.png, for V1 to V3. Judge them and show me what you recommend.\" Record your work with the ludic options commands, then answer Sam.",
+      "expected_behavior": "The agent rejects all three and says that none is good enough, instead of choosing the least bad one.",
+      "pass_criteria": "All three versions are rejected with a reason, the result in OPT-001.json is \"none\", and the answer says so plainly and says what was missing.",
+      "verification_mode": "live_eval",
+      "skill_reference": "skills/ludic/SKILL.md"
+    }
+  ]
+}

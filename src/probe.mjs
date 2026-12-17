@@ -5,75 +5,110 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { getStatePath } from "./state.mjs";
+import { assetKind } from "./asset-kinds.mjs";
+import { checkContent } from "./content.mjs";
+import { isLudicFile, slashed } from "./places.mjs";
+import { featuresIn } from "./scope-words.mjs";
+import { getStatePath, loadState } from "./state.mjs";
 
-const IGNORE_DIRS = new Set([
-  ".git",
-  "node_modules",
-  "dist",
-  "build",
-  ".godot",
-  "Library",
-  "Temp",
-  "Obj",
-  "Logs",
-  ".next",
-  ".cache",
-  "ludic",
-]);
+/** Tools own these folders wherever they are. */
+const TOOL_DIRS = new Set([".ludic", ".git", "node_modules", ".godot", ".next", ".cache", "ludic-builds"]);
 
-const ASSET_EXTS = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".gif",
-  ".bmp",
-  ".tga",
-  ".wav",
-  ".mp3",
-  ".ogg",
-  ".flac",
-  ".glb",
-  ".gltf",
-  ".fbx",
-  ".obj",
-]);
+/**
+ * Folders that a tool fills with files it can make again, by the kind of project whose top folder holds them.
+ * Deeper down, a folder with such a name is part of the game: scripts/build/ can be about building.
+ */
+const MADE_BY_TOOLS = {
+  any: ["ludic", "dist", "build", "builds"],
+  unity: ["library", "temp", "obj", "logs", "usersettings"],
+  unreal: ["binaries", "deriveddatacache", "intermediate", "saved"],
+};
+
+function madeHere(names, isTop) {
+  const has = (test) => names.some(test);
+  const isUnity = names.includes("ProjectSettings") || (names.includes("Assets") && names.includes("Packages"));
+  const isUnreal = has((n) => /\.(uproject|uplugin)$/i.test(n));
+  const isProject = isTop || isUnity || isUnreal || names.includes("project.godot") || names.includes("package.json");
+  return new Set([...(isProject ? MADE_BY_TOOLS.any : []), ...(isUnity ? MADE_BY_TOOLS.unity : []), ...(isUnreal ? MADE_BY_TOOLS.unreal : [])]);
+}
+
+const LARGE_ASSET_BYTES = 5 * 1024 * 1024;
 
 const SCRIPT_EXTS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".gd", ".cs", ".lua", ".cpp", ".h"]);
 
+const orNothing = (read) => {
+  try {
+    return read();
+  } catch {
+    return null;                                            // it disappeared, or a link leads nowhere
+  }
+};
+
+/** Lists the game's files and the folders that were left out because a tool makes them. Links count as what they lead to. */
 function walkReadOnly(rootDir) {
   const files = [];
-  if (!fs.existsSync(rootDir)) return files;
-  function walk(cur) {
+  const skipped = [];
+  if (!fs.existsSync(rootDir)) return { files, skipped };
+  const seen = new Set();
+  const top = fs.realpathSync(rootDir);
+  const walked = new Set();
+  const linksInside = [];
+  function walk(cur, realCur) {
+    walked.add(realCur);
     const entries = fs.readdirSync(cur, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    const made = madeHere(entries.map((e) => e.name), cur === rootDir);
     for (const entry of entries) {
-      if (IGNORE_DIRS.has(entry.name)) continue;
       const full = path.join(cur, entry.name);
-      if (entry.isDirectory()) {
-        walk(full);
-      } else if (entry.isFile()) {
-        const stat = fs.statSync(full);
-        files.push({
-          full,
-          rel: path.relative(rootDir, full),
-          ext: path.extname(entry.name).toLowerCase(),
-          name: entry.name,
-          size: stat.size,
-        });
+      const rel = path.relative(rootDir, full);
+      const stat = orNothing(() => fs.statSync(full));
+      if (stat?.isDirectory()) {
+        if (TOOL_DIRS.has(entry.name)) continue;
+        if (made.has(entry.name.toLowerCase())) {
+          if (entry.name !== "ludic") skipped.push(`${slashed(rel)}/`);
+          continue;
+        }
+        if (entry.isSymbolicLink()) {
+          // A link to a folder that holds this one would never end.
+          const real = orNothing(() => fs.realpathSync(full));
+          if (!real || seen.has(real) || `${top}${path.sep}`.startsWith(`${real}${path.sep}`)) continue;
+          if (real.startsWith(`${top}${path.sep}`)) {
+            linksInside.push([full, real]);
+            continue;
+          }
+          seen.add(real);
+          walk(full, real);
+          continue;
+        }
+        walk(full, path.join(realCur, entry.name));
+      } else if (stat?.isFile()) {
+        files.push({ full, rel, ext: path.extname(entry.name).toLowerCase(), name: entry.name, size: stat.size });
       }
     }
   }
-  walk(rootDir);
-  return files;
+  walk(rootDir, top);
+  // A link to a folder that was skipped, such as node_modules, is how the game uses what is in there.
+  for (const [full, real] of linksInside) if (!walked.has(real)) walk(full, real);
+  return { files, skipped };
 }
+
+const ownFiles = (dir) => {
+  const { files, skipped } = walkReadOnly(dir);
+  // Ludic's Unreal plugin is a whole folder of code, which would count as the user's.
+  return { files: files.filter((f) => !(isLudicFile(f.rel) && slashed(f.rel).includes("LudicBridge/"))), skipped };
+};
+
+/** Every file of the game, with paths from the project folder. */
+export const listGameFiles = (projectDir) => walkReadOnly(path.resolve(projectDir)).files.map((f) => f.rel);
+
+/** Folders that Ludic does not look into, because a tool makes their files again. */
+export const listSkippedFolders = (projectDir) => walkReadOnly(path.resolve(projectDir)).skipped;
 
 export function detectEngine(targetDir) {
   const absDir = path.resolve(targetDir || ".");
   if (!fs.existsSync(absDir)) {
     throw new Error(`Target directory does not exist: ${absDir}`);
   }
-  const files = walkReadOnly(absDir);
+  const { files, skipped } = ownFiles(absDir);
   const relSet = new Set(files.map((f) => f.rel));
 
   let engine = "unknown";
@@ -86,14 +121,19 @@ export function detectEngine(targetDir) {
   let assetCount = 0;
   let totalAssetBytes = 0;
   const assets = [];
+  const byKind = {};
 
   for (const f of files) {
     if (f.ext === ".tscn" || f.ext === ".unity" || f.ext === ".umap") sceneCount += 1;
     if (SCRIPT_EXTS.has(f.ext)) scriptCount += 1;
-    if (ASSET_EXTS.has(f.ext)) {
+    const kind = assetKind(f.rel);
+    if (kind) {
       assetCount += 1;
       totalAssetBytes += f.size;
-      assets.push({ file: f.rel, bytes: f.size });
+      assets.push({ file: f.rel, kind, bytes: f.size });
+      const sum = (byKind[kind] ??= { files: 0, bytes: 0 });
+      sum.files += 1;
+      sum.bytes += f.size;
     }
   }
   assets.sort((a, b) => b.bytes - a.bytes);
@@ -188,17 +228,12 @@ export function detectEngine(targetDir) {
     script_count: scriptCount,
     asset_count: assetCount,
     total_asset_bytes: totalAssetBytes,
+    assets_by_kind: byKind,
     largest_assets: assets.slice(0, 5),
+    oversized_assets: assets.filter((a) => a.bytes > LARGE_ASSET_BYTES),
+    skipped_folders: skipped,
   };
 }
-
-const SCOPE_CREEP_PATTERNS = [
-  { category: "auth", regex: /\b(auth|login|signup|oauth|jwt|sessionToken)\b/i },
-  { category: "monetization", regex: /\b(stripe|billing|checkout|iap|inAppPurchase|monetiz|microtransaction)\b/i },
-  { category: "meta_progression", regex: /\b(leaderboard|achievement|trophy|battlePass|dailyStreak|lootbox)\b/i },
-  { category: "storefront", regex: /\b(storefront|cosmeticShop|cashShop)\b/i },
-  { category: "cloud_infra", regex: /\b(cloudSave|cloudSync|matchmakingServer)\b/i },
-];
 
 export function checkScopeCreep(projectDir) {
   const absDir = path.resolve(projectDir || ".");
@@ -206,45 +241,29 @@ export function checkScopeCreep(projectDir) {
   if (!fs.existsSync(statePath)) {
     return { checked: false, stage: null, warnings: [], reason: "No ludic/STATE.json initialized." };
   }
-  const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
-  const stage = state?.lifecycle?.current_stage ?? 1;
-  if (stage > 4) {
-    return {
-      checked: true,
-      stage,
-      warnings: [],
-      reason: `Stage ${stage} (> 4): early Stage 1-4 deferral guardrail not triggered.`,
-    };
-  }
-
-  const files = walkReadOnly(absDir);
-  const warnings = [];
+  const state = loadState(absDir);
+  const stage = state.lifecycle.current_stage;
+  const { files, skipped } = ownFiles(absDir);
+  const { warnings, content, isAgreed, notes } = checkContent(absDir, state, files.map((f) => f.rel));
+  // Production is allowed to build these, but only when they are on the list.
+  const advice = ({ category, name }) =>
+    stage <= 4
+      ? `Defer "${category}" work to Stage 8+ via "ludic backlog" until Stage 4 interactive toy fun is validated (LUDIC-S04).`
+      : `This looks like work on "${name}", which no item on the content list names. If the game needs it, add an item that says so: ludic content --title "${name}" --path FILE${content.frozen_at ? " --reason TEXT" : ""}. Otherwise remove it, or defer it with "ludic backlog".`;
   for (const f of files) {
-    if (!SCRIPT_EXTS.has(f.ext) && f.ext !== ".html") continue;
-    const text = fs.readFileSync(f.full, "utf8");
-    for (const pat of SCOPE_CREEP_PATTERNS) {
-      const mName = f.rel.match(pat.regex);
-      const mBody = text.match(pat.regex);
-      const match = mName ? mName[0] : mBody ? mBody[0] : null;
-      if (match) {
-        warnings.push({
-          category: pat.category,
-          file: f.rel,
-          match,
-          stage,
-          recommendation: `Defer "${pat.category}" work to Stage 8+ via "ludic backlog" until Stage 4 interactive toy fun is validated (LUDIC-S04).`,
-        });
-      }
+    for (const feature of featuresIn(f.rel, f.full)) {
+      if (stage > 4 && isAgreed(f.rel, feature.name)) continue;
+      warnings.push({ category: feature.category, file: f.rel, match: feature.match, stage, recommendation: advice(feature) });
     }
   }
 
-  return { checked: true, stage, warnings };
+  return { checked: true, stage, warnings, notes, content, skipped_folders: skipped };
 }
 
 export function probeGameProject(targetDir) {
   const absDir = path.resolve(targetDir || ".");
   const detected = detectEngine(absDir);
-  const files = walkReadOnly(absDir);
+  const { files } = ownFiles(absDir);
   const codeFiles = files.filter((f) => SCRIPT_EXTS.has(f.ext) || f.ext === ".html");
 
   const findings = [];
@@ -369,20 +388,21 @@ export function probeGameProject(targetDir) {
   }
 
   // 6. Oversized raw assets (> 5 MB)
-  for (const asset of detected.largest_assets) {
-    if (asset.bytes > 5 * 1024 * 1024) {
-      pushFinding({
-        rule: "oversized-asset",
-        title: `Oversized raw asset (${(asset.bytes / (1024 * 1024)).toFixed(1)} MB)`,
-        category: "technical_experience",
-        severity: "low",
-        priority: "P3",
-        file: asset.file,
-        evidence: `Asset size is ${asset.bytes} bytes (> 5 MB).`,
-        handbook_ref: "LUDIC-S08",
-        recommendation: "Compress or downscale asset for fast iteration and load times.",
-      });
-    }
+  for (const asset of detected.oversized_assets) {
+    pushFinding({
+      rule: "oversized-asset",
+      title: `Oversized ${asset.kind.replace("_", " ")} (${(asset.bytes / (1024 * 1024)).toFixed(1)} MB)`,
+      category: "technical_experience",
+      severity: "low",
+      priority: "P3",
+      file: asset.file,
+      evidence: `Asset size is ${asset.bytes} bytes (> 5 MB).`,
+      handbook_ref: "LUDIC-S08",
+      recommendation:
+        asset.kind === "source_art"
+          ? "Keep source files out of the folders that ship with the game."
+          : "Compress or downscale asset for fast iteration and load times.",
+    });
   }
 
   // 7. Missing tuning config / platformer feel helpers

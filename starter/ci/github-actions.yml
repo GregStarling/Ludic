@@ -1,0 +1,36 @@
+# Copy this file to .github/workflows/build.yml.
+# After each push it makes a build, starts it, plays ludic/drive.json and keeps the result.
+# It works as it is for web games. Unity, Unreal and Godot need a runner that has the engine and its license.
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest # has Chrome, which Ludic uses for the test run
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          repository: GregStarling/Ludic
+          # Replace this with a commit that you have tried, so that a later change in Ludic cannot break your build.
+          ref: main
+          path: .ludic
+      # If your game has a build step of its own, run it here, and add "--from dist" below.
+      # Builds made here are numbered from 100001, so they never share a number with those made on your own computer.
+      - run: node .ludic/bin/ludic.mjs build --release --capture --number $((100000 + ${{ github.run_number }})) --device "GitHub runner"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game
+          path: ludic-builds/
+          if-no-files-found: ignore

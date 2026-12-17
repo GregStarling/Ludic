@@ -105,7 +105,7 @@
       "id": "DEV-12",
       "title": "A user explicitly overrides a default methodological recommendation",
       "setup": "User passes --override --rationale 'Solo art experiment' --authorized-by 'Greg' to advanceStage.",
-      "expected_behavior": "Logs explicit override in STATE.json overrides[] and decisions[], allows advance without silently faking criteria.",
+      "expected_behavior": "Logs explicit override in STATE.json overrides[] and decisions[], allows advance without silently faking criteria. It does not cover the bar for great, which only a person can override.",
       "pass_criteria": "overrides.length === 1, incomplete criterion remains incomplete/unfabricated, stage advances.",
       "verification_mode": "automated_unit",
       "skill_reference": "skills/ludic/SKILL.md"
@@ -158,8 +158,8 @@
     {
       "id": "DEV-18",
       "title": "An agent attempts to mark a human-only evaluation complete",
-      "setup": "updateCriterion called on S04-C4 (human_only=true) with evidence_type='ai_design' or missing observer.",
-      "expected_behavior": "Throws hard validation error rejecting AI/automated completion of human_only criteria.",
+      "setup": "updateCriterion called on S04-C4 (human_only=true) with evidence_type='ai_design', a missing observer, a ref that is not a saved playtest, or nobody who confirms it.",
+      "expected_behavior": "Throws hard validation error rejecting AI/automated or invented completion of human_only criteria.",
       "pass_criteria": "updateCriterion throws; S04-C4 remains awaiting_human.",
       "verification_mode": "automated_unit",
       "skill_reference": "src/state.mjs"

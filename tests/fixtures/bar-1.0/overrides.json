@@ -1,0 +1,22 @@
+[
+  {
+    "id": "OVR-1",
+    "date": "2026-12-17T17:24:41.297Z",
+    "stage": 7,
+    "bypassed_criteria": [
+      "bar-returns"
+    ],
+    "rationale": "A gift",
+    "authorized_by": "Maya",
+    "gate": "production",
+    "bar_problems": [
+      "returns:BT-003:running"
+    ],
+    "against": "Return visits: BT-003 is running since 2026-12-17, and its result is not recorded yet",
+    "confirmed": {
+      "name": "Maya",
+      "at": "2026-12-17T17:24:41.295Z",
+      "via": "terminal"
+    }
+  }
+]

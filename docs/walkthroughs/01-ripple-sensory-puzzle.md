@@ -12,6 +12,8 @@
 - **Riskiest Assumption:** Touch-dragging ripples feels deeply satisfying on its own, or is merely pretty wallpaper with shallow mechanics.
 - **Scope Guardrail (`LUDIC-S04`):** Daily challenges, unlockable fish skins, and seasonal ponds deferred immediately to `ludic/BACKLOG.md`.
 
+- **Bar for Great (`LUDIC-M10`):** Written before Stage 4 with `ludic bar-set`: the koi moment above with the words "koi, waves, lift, barrier", a published pond puzzle to hold up against, and 12 players for each part.
+
 ## Stage 4: Interactive Toy & Ludic Lab (`LUDIC-M01`) *(Simulated)*
 Instead of building 20 puzzle levels, the team builds one pond sandbox with zero score UI (`LUDIC-P03`) and tests **Experiment `EXP-001`**:
 - **Variants:**
@@ -19,6 +21,7 @@ Instead of building 20 puzzle levels, the team builds one pond sandbox with zero
   - *Variant B:* Drag velocity shapes directional wave crests with constructive intersection boost.
   - *Variant C:* Hold-and-release charge rings.
 - **Simulated Observation (human_playtest, observer: "Maya", 4 testers):** Testers spent <20 seconds with Variant A, showed mild frustration holding still in Variant C, and spent 4+ minutes voluntarily experimenting with Variant B's colliding wave crests—discovering an unplanned "double-bounce" quirk (`LUDIC-P10` Happy Accident preserved).
+- **What is still open:** Maya's notes are saved as playtest `PT-001`. They show that Variant B holds attention. Whether the interaction is enjoyable without rewards (`S04-C4`) is for a person to say: somebody on the team completes it with `--ref PT-001` and confirms it in a terminal window. Until then it waits.
 
 ## Status View at Stage 4 (`ludic status` output style)
 
@@ -34,6 +37,11 @@ Progress • 2 of 4 criteria satisfied.
 | S04-C2: Key feel and physics/timing parameters exposed | Complete | automated_technical |
 | S04-C3: Interaction models compared in Ludic Lab | In progress | ai_design |
 | S04-C4: Core interaction enjoyable without extrinsic rewards | Awaiting human evaluation | — |
+
+Bar for great • Version 1 (2026-03-02), to hold up against Quiet Pond. "ludic bar" shows all of it.
+Player comparison • not tested yet.
+Return visits • not tested yet.
+Remembered moment • not tested yet.
 
 Biggest unresolved risk • The interaction may be visually appealing but mechanically shallow.
 Recommended next action • Compare Variant B vs. B+double-bounce in silent playtest before adding puzzle goals.

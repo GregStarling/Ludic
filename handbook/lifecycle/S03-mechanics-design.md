@@ -53,6 +53,8 @@ Translate experiential goals into concrete, minimal, interacting rules and desig
 ## 11. Advancement Criteria
 Required Stage 3 criteria complete; Stage 4 toy hypothesis clearly defined.
 
+Entering Stage 4 also needs a written [bar for great](../methods/great-game-bar.md) (`LUDIC-M10`). `ludic bar` shows how to write it.
+
 ## 12. Evidence Requirements
 - Reviewed `ludic/DESIGN.md` with explicit toy experiment spec (`document` / `ai_design` review).
 

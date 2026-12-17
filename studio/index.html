@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>Ludic Studio — Local Game Design Workbench</title>
   <style>
     :root {
@@ -41,8 +42,12 @@
     .bar-bg { height: 8px; background: #1f2937; border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--accent); }
     iframe { width: 100%; height: 460px; border: 1px solid var(--border); border-radius: 8px; background: #020617; }
+    #refused { margin: 12px 24px; padding: 12px; border: 1px solid var(--warn); border-radius: 8px; }
+    #refused ul { margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+    select { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; font: inherit; }
     input[type="text"] { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+      a { color: #a5b4fc; }
   </style>
 </head>
 <body>
@@ -62,6 +67,8 @@
     <button data-tab="matrix">Interaction Matrix</button>
   </nav>
 
+  <div id="notice" role="alert" hidden style="margin:12px 24px;padding:12px;border-radius:8px;background:#7f1d1d;color:#fff"></div>
+  <div id="refused" role="status" hidden></div>
   <main>
     <section id="tab-overview" class="tab active"></section>
     <section id="tab-scorecard" class="tab"></section>
@@ -73,9 +80,54 @@
 
   <script>
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    async function api(url, opts) {
-      const res = await fetch(url, opts);
-      return res.json();
+    const versions = {};
+    let projectId = null;
+    function showNotice(text) {
+      const notice = document.getElementById("notice");
+      notice.hidden = !text;
+      notice.textContent = text;
+    }
+
+    /** Returns the reply, or throws an Error that says what went wrong. */
+    async function api(url, body) {
+      const file = url.replace("/promote", "");
+      let res;
+      try {
+        const session = sessionStorage.getItem("ludic");
+        const access = session ? { "X-Ludic-Token": session } : {};
+        res = await fetch(url, !body ? { headers: access } : {
+          method: "POST",
+          headers: { ...access, "Content-Type": "application/json", ...(projectId ? { "X-Ludic-Project": projectId } : {}), ...(versions[file] ? { "If-Match": versions[file] } : {}) },
+          body: JSON.stringify(body),
+        });
+      } catch {
+        throw new Error("Studio is not answering. Check that it is still running in your terminal.");
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      if (res.headers.get("ETag")) versions[file] = res.headers.get("ETag");
+      return data;
+    }
+
+    /** Sends a change. Returns false, and tells the user why, when it was not made. */
+    async function send(url, body) {
+      try {
+        await api(url, body);
+        showNotice("");
+        return true;
+      } catch (error) {
+        showNotice(error.message);
+        return false;
+      }
+    }
+
+    /** Fills a tab, or shows in that tab why it could not be filled. */
+    async function fill(tabs, load) {
+      try {
+        return await load();
+      } catch (error) {
+        for (const tab of tabs) document.getElementById(`tab-${tab}`).innerHTML = `<div class="panel"><h2>This could not be shown</h2><p>${esc(error.message)}</p></div>`;
+      }
     }
 
     document.getElementById("tabs-nav").addEventListener("click", (e) => {
@@ -88,6 +140,7 @@
     async function loadOverviewAndScorecard() {
       const data = await api("/api/state");
       document.getElementById("project-meta").textContent = data.project_dir;
+      projectId = data.project_id;
 
       const ov = document.getElementById("tab-overview");
       if (!data.initialized) {
@@ -101,7 +154,7 @@
             <div class="panel">
               <div class="badge">${esc(st.project.workflow_scale)}</div>
               <h2 style="margin:8px 0 4px">${esc(st.project.name)}</h2>
-              <p class="mono">Stage ${cur} of 9 • ${esc(curStage.name)}</p>
+              <p class="mono">Stage ${esc(cur)} of 9 • ${esc(curStage.name)}</p>
               <p><strong>Riskiest Assumption:</strong> ${esc(st.handoff.riskiest_assumption)}</p>
               <p><strong>Next Action:</strong> ${esc(st.handoff.recommended_next_action)}</p>
             </div>
@@ -111,13 +164,14 @@
                 <tr><th>Stage</th><th>Status</th><th>Criteria</th></tr>
                 ${Object.values(st.stages).map((s) => {
                   const done = s.criteria.filter((c) => ["complete", "waived", "inapplicable"].includes(c.status)).length;
-                  return `<tr><td>${s.stage}. ${esc(s.name)}</td><td><span class="badge">${esc(s.status)}</span></td><td>${done}/${s.criteria.length}</td></tr>`;
+                  return `<tr><td>${esc(s.stage)}. ${esc(s.name)}</td><td><span class="badge">${esc(s.status)}</span></td><td>${done}/${s.criteria.length}</td></tr>`;
                 }).join("")}
               </table>
             </div>
           </div>
+          ${data.bar.length ? `<div class="panel"><h3>Is it great?</h3>${data.bar.map((l) => `<p>${esc(l)}</p>`).join("")}<p style="color:var(--muted)">Only players can answer this. A person confirms results with "ludic bar" in a terminal.</p></div>` : ""}
           <div class="panel">
-            <h3>Stage ${cur} Criteria (${esc(curStage.name)})</h3>
+            <h3>Stage ${esc(cur)} Criteria (${esc(curStage.name)})</h3>
             <table>
               <tr><th>ID</th><th>Criterion</th><th>Status</th><th>Human Only</th><th>Evidence</th></tr>
               ${curStage.criteria.map((c) => `
@@ -140,16 +194,17 @@
         const evalRes = data.scorecard;
         sc.innerHTML = `
           <div class="panel">
-            <h2>${esc(evalRes.title || "Scorecard")} — ${evalRes.normalized_score ?? "n/a"}/10</h2>
-            <p>Coverage: <strong>${evalRes.coverage_pct ?? "n/a"}%</strong> • Recommendation: <span class="badge ${evalRes.override_triggered ? "bad" : "ok"}">${esc(evalRes.recommendation || "n/a")}</span></p>
+            <h2>${esc(evalRes.title || "Scorecard")} — ${esc(evalRes.normalized_score ?? "n/a")}/10</h2>
+            <p>Coverage: <strong>${esc(evalRes.coverage_pct ?? "n/a")}%</strong> • Recommendation: <span class="badge ${evalRes.override_triggered ? "bad" : "ok"}">${esc(evalRes.recommendation || "n/a")}</span></p>
+            ${evalRes.human_share_pct === undefined ? "" : `<p>How much of this score rests on what people did: <strong>${esc(evalRes.human_share_pct)}%</strong>. Below ${esc(evalRes.min_human_share_pct)}%, the highest recommendation is withheld.</p>`}
             ${(evalRes.override_reasons || []).map((r) => `<p class="badge bad">${esc(r)}</p>`).join(" ")}
             <table>
               <tr><th>Dimension</th><th>Weight</th><th>Score</th><th>Track</th></tr>
               ${(evalRes.scored_dimensions || []).map((d) => `
                 <tr>
                   <td>${esc(d.label)}</td>
-                  <td>${d.weight}%</td>
-                  <td style="width:220px"><div class="bar-bg"><div class="bar-fill" style="width:${(d.score / 10) * 100}%"></div></div> ${d.score}/10</td>
+                  <td>${esc(d.weight)}%</td>
+                  <td style="width:220px"><div class="bar-bg"><div class="bar-fill" style="width:${(Number(d.score) / 10) * 100}%"></div></div> ${esc(d.score)}/10</td>
                   <td class="mono">${esc(d.evidence_track)}</td>
                 </tr>`).join("")}
             </table>
@@ -159,71 +214,172 @@
       return data;
     }
 
-    async function loadLab(hasWebEntry) {
+    /** Unknown is not 0%: play data from older games does not say who started a try. */
+    const replayText = ({ voluntary_replay_rate: rate }) => (rate === null || rate === undefined ? "unknown" : `${Math.round(rate * 100)}%`);
+
+    async function loadLab(gamePort) {
+      const gameUrl = `http://${location.hostname}:${gamePort}/game/index.html`;
       const data = await api("/api/tuning");
       const el = document.getElementById("tab-lab");
       if (!data.exists) {
-        el.innerHTML = `<div class="panel"><h2>No ludic.tuning.json found</h2><p>Initialize declarative feel parameters and A/B/C presets right now:</p><button class="btn" id="init-tuning-btn">Create Action Tuning Config</button></div>`;
+        el.innerHTML = `<div class="panel"><h2>No ludic.tuning.json found</h2><p>Initialize declarative feel parameters and A/B/C presets right now:</p><button class="btn" id="init-tuning-btn">Create a tuning file</button></div>`;
         document.getElementById("init-tuning-btn").onclick = async () => {
-          await api("/api/tuning", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ init: true, genre: "action" }) });
-          loadLab(hasWebEntry);
+          if (await send("/api/tuning", { init: true })) loadLab(gamePort);
         };
         return;
       }
 
       const cfg = data.config;
       const variants = Object.keys(cfg.variants || {});
+      const nameOf = (v) => (v === "default" ? "the defaults" : `variant ${v}`);
+      let editing = cfg.active_variant;
+      const overrides = () => (editing === "default" ? {} : cfg.variants[editing]);
+      const valueOf = (key) => overrides()[key] ?? cfg.params[key].default;
+      const sourceOf = (key) => (editing === "default" ? "" : key in overrides() ? `own value of ${editing}` : "from the defaults");
+
       el.innerHTML = `
         <div class="grid">
-          <div class="panel">
-            <h3>Parameters (${esc(cfg.game)} • active: <span class="badge">${esc(cfg.active_variant)}</span>)</h3>
-            <div id="tuning-sliders">
-              ${Object.entries(cfg.params).map(([k, def]) => `
-                <div style="margin-bottom:10px">
-                  <div style="display:flex;justify-content:space-between">
-                    <span>${esc(def.label)}</span>
-                    <span class="mono" id="val-${esc(k)}">${def.default} ${esc(def.unit || "")}</span>
-                  </div>
-                  <input type="range" data-param="${esc(k)}" min="${def.min}" max="${def.max}" step="${def.step}" value="${def.default}" style="width:100%" />
-                </div>`).join("")}
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-              <button class="btn" id="save-tuning-btn">Save Defaults</button>
-              ${variants.map((v) => `<button class="btn secondary promote-btn" data-variant="${esc(v)}">Promote Variant ${esc(v)}</button>`).join("")}
-            </div>
-          </div>
+          <div class="panel" id="tuning-panel"></div>
           <div class="panel">
             <h3>Variant Diffs vs. Default</h3>
-            ${variants.map((v) => `
-              <div style="margin-bottom:10px">
-                <strong>Variant ${esc(v)}</strong>
-                <div class="mono">${(data.diffs[v]?.changes || []).map((c) => `${esc(c.key)}: ${c.from} → ${c.to}`).join(" | ") || "Matches default"}</div>
-              </div>`).join("")}
-            ${hasWebEntry ? `<h3 style="margin-top:14px">Live Playable Toy</h3><iframe src="/game/index.html"></iframe>` : ""}
+            <div id="variant-diffs"></div>
+            ${gamePort ? `<h3 style="margin-top:14px">Live Playable Toy</h3><iframe src="${gameUrl}" allow="autoplay; fullscreen; gamepad"></iframe><p><a href="${gameUrl}" target="_blank" rel="noopener">Open the game in its own tab</a></p>` : ""}
+            <div id="running-games" style="margin-top:14px"></div>
           </div>
         </div>
       `;
 
-      el.querySelectorAll("input[data-param]").forEach((inp) => {
-        inp.addEventListener("input", (e) => {
-          const k = e.target.dataset.param;
-          const v = Number(e.target.value);
-          cfg.params[k].default = v;
-          document.getElementById(`val-${k}`).textContent = `${v} ${cfg.params[k].unit || ""}`;
+      function showDiffs(diffs) {
+        document.getElementById("variant-diffs").innerHTML = variants.map((v) => `
+          <div style="margin-bottom:10px">
+            <strong>Variant ${esc(v)}</strong>
+            <div class="mono">${(diffs[v]?.changes || []).map((c) => `${esc(c.key)}: ${esc(c.from)} → ${esc(c.to)}`).join(" | ") || "Matches default"}</div>
+          </div>`).join("");
+      }
+
+      /** Saves one change after another. A running game takes the values over by itself; one that cannot is started again. */
+      let saving = Promise.resolve();
+      const save = () => (saving = saving.then(async () => {
+        if (!(await send("/api/tuning", cfg))) return false;
+        const frame = el.querySelector("iframe");
+        if (frame && !(await api("/api/games")).some((g) => g.follows_file)) frame.src = gameUrl;
+        await fill(["lab"], async () => showDiffs((await api("/api/tuning")).diffs));
+        return true;
+      }));
+
+      function showSliders() {
+        const inUse = cfg.active_variant;
+        const panel = document.getElementById("tuning-panel");
+        panel.innerHTML = `
+          <h3>Parameters (${esc(cfg.game)})</h3>
+          <p><label>Editing: <select id="edit-variant">${["default", ...variants].map((v) => `<option value="${esc(v)}" ${v === editing ? "selected" : ""}>${v === "default" ? "Defaults" : `Variant ${esc(v)}`}${v === inUse ? " (used by the game)" : ""}</option>`).join("")}</select></label></p>
+          ${editing === inUse
+            ? `<p>The game uses ${esc(nameOf(inUse))}. Moving a slider saves the new value${gamePort ? ", and the running game uses it at once" : ""}.</p>`
+            : `<p class="badge warn" style="display:block;border-radius:6px">The game uses ${esc(nameOf(inUse))}, so ${editing === "default" ? `a change here only shows in it where ${esc(nameOf(inUse))} has no value of its own` : "what you change here does not show in it yet"}.</p><p><button class="btn" id="use-variant-btn">Use ${esc(nameOf(editing))} in the game</button></p>`}
+          ${editing === "default" ? "" : `<p style="color:var(--muted)">Moving a value that comes from the defaults gives ${esc(nameOf(editing))} its own.</p>`}
+          <div id="tuning-sliders">
+            ${Object.entries(cfg.params).map(([k, def]) => `
+              <div style="margin-bottom:10px">
+                <div style="display:flex;justify-content:space-between">
+                  <span>${esc(def.label)} <small id="own-${esc(k)}" style="color:var(--muted)">${sourceOf(k)}</small></span>
+                  <span class="mono" id="val-${esc(k)}">${esc(valueOf(k))} ${esc(def.unit || "")}</span>
+                </div>
+                <input type="range" data-param="${esc(k)}" aria-label="${esc(def.label)}" min="${esc(def.min)}" max="${esc(def.max)}" step="${esc(def.step)}" value="${esc(valueOf(k))}" style="width:100%" />
+              </div>`).join("")}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn" id="save-tuning-btn">Save</button>
+            ${variants.map((v) => `<button class="btn secondary promote-btn" data-variant="${esc(v)}">Make variant ${esc(v)} the new defaults</button>`).join("")}
+          </div>
+        `;
+
+        document.getElementById("edit-variant").onchange = (e) => {
+          editing = e.target.value;
+          showSliders();
+        };
+        panel.querySelectorAll("input[data-param]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            const k = inp.dataset.param;
+            const v = Number(inp.value);
+            if (editing === "default") cfg.params[k].default = v;
+            else {
+              cfg.variants[editing][k] = v;
+              document.getElementById(`own-${k}`).textContent = sourceOf(k);
+            }
+            document.getElementById(`val-${k}`).textContent = `${v} ${cfg.params[k].unit || ""}`;
+          });
+          inp.addEventListener("change", save);
         });
-      });
+        document.getElementById("save-tuning-btn").onclick = save;
+        const use = document.getElementById("use-variant-btn");
+        if (use) {
+          use.onclick = async () => {
+            cfg.active_variant = editing;
+            if (!(await save())) cfg.active_variant = inUse;
+            showSliders();
+          };
+        }
+        panel.querySelectorAll(".promote-btn").forEach((btn) => {
+          btn.onclick = async () => {
+            await saving;
+            if (await send("/api/tuning/promote", { variant: btn.dataset.variant })) loadLab(gamePort);
+          };
+        });
+      }
 
-      document.getElementById("save-tuning-btn").onclick = async () => {
-        await api("/api/tuning", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
-        loadLab(hasWebEntry);
-      };
+      showDiffs(data.diffs);
+      showSliders();
+      showGames();
+    }
 
-      el.querySelectorAll(".promote-btn").forEach((btn) => {
-        btn.onclick = async () => {
-          await api("/api/tuning/promote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ variant: btn.dataset.variant }) });
-          loadLab(hasWebEntry);
+    /** The games that are running now, and what can be done with them. */
+    async function showGames() {
+      const box = document.getElementById("running-games");
+      if (!box) return;
+      const games = await api("/api/games").catch(() => []);
+      const html = games.length ? `<h3>Running games</h3>${games.map((g) => {
+        const { variant = "?", paused, can_drive } = g.status ?? {};
+        const act = (what, text) => `<button class="btn secondary" data-game="${esc(g.session_id)}" data-do="${what}">${text}</button>`;
+        return `<div style="margin-bottom:10px"><p><span class="badge">${esc(g.source)}</span> ${/^#/.test(variant) ? "Blind test is running" : `Plays ${esc(nameOfVariant(variant))}`}${paused ? ", paused" : ""}</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${can_drive ? act(paused ? "resume" : "pause", paused ? "Go on" : "Pause") + act("step", "One step") + act("reset", "Restart level") : ""}${act("snapshot", "Take a picture")}</div></div>`;
+      }).join("")}<p style="color:var(--muted)">After "One step" or "Restart level", the session counts as played by a program.</p>` : "";
+      if (box.dataset.shown === html) return;
+      box.dataset.shown = html;
+      box.innerHTML = html;
+      box.querySelectorAll("button[data-do]").forEach((b) => {
+        b.onclick = async () => {
+          const reply = await send("/api/order", { session_id: b.dataset.game, order: { do: b.dataset.do } });
+          if (reply && !reply.ok) showNotice(reply.error);
+          if (b.dataset.do === "snapshot") setTimeout(loadMoments, 500);
+          showGames();
         };
       });
+    }
+    const nameOfVariant = (v) => (v === "default" ? "the defaults" : `variant ${v}`);
+
+    async function loadMoments() {
+      const box = document.getElementById("moments");
+      if (!box) return;
+      const found = await api("/api/moments").catch(() => []);
+      const html = found.length ? found.map((c) => `
+        <figure style="margin:0;width:220px">
+          ${c.picture ? `<a href="/api/moments/${esc(c.picture.split("/").slice(-2).join("/"))}" target="_blank" rel="noopener"><img loading="lazy" alt="${esc(c.label)} after ${Math.round(c.t_ms / 1000)} s" src="/api/moments/${esc(c.picture.split("/").slice(-2).join("/"))}" style="width:100%;border-radius:6px;border:1px solid var(--border)"></a>` : `<p>${esc(c.no_picture)}</p>`}
+          <figcaption class="mono">${esc(c.label)} at ${(c.t_ms / 1000).toFixed(1)} s <span class="badge">${esc(c.source)}</span><details><summary>State</summary>${esc(JSON.stringify(c.state))}</details></figcaption>
+        </figure>`).join("") : "<p>None yet. A game that runs through Studio saves one at each win, failure and hesitation.</p>";
+      if (box.dataset.shown !== html) box.innerHTML = html;
+      box.dataset.shown = html;
+    }
+
+    /** Files that the game asked for and Studio refused, so that a game that breaks is easy to understand. */
+    async function showRefusedFiles() {
+      const files = await api("/api/refused-files").catch(() => null);
+      if (!files) return;
+      const box = document.getElementById("refused");
+      const html = files.length ? `<strong>The game asked for files that Studio did not give it:</strong><ul>${files.map((f) => `<li><span class="mono">${esc(f.file)}</span><br>${esc(f.reason)}</li>`).join("")}</ul>` : "";
+      if (box.dataset.shown === html) return;
+      box.dataset.shown = html;
+      box.innerHTML = html;
+      box.hidden = !html;
     }
 
     async function loadPlaytests() {
@@ -232,11 +388,18 @@
       const live = data.live_analysis;
       el.innerHTML = `
         <div class="panel">
-          <h3>Live Runtime Telemetry Buffer</h3>
+          <h3>Live Runtime Telemetry Buffer${live ? ` <span class="badge ${data.live_bundle.source === "human" ? "ok" : "warn"}">${esc(data.live_bundle.source)}</span>` : ""}</h3>
+          ${live && data.live_bundle.source === "unverified" ? `<p>Nobody has confirmed that a person is playing, so this does not count as a human playtest yet. Ask the player to press "Who is playing?" in the game.</p>` : ""}
+          ${data.kept_after_refusal.map((k) => `<p class="badge bad">A player chose not to be recorded, but their session ${esc(k.session_id)} is in ${esc(k.playtest)} already. To delete it there, follow "Deleting" in handbook/methods/play-data.md.</p>`).join("")}
+          ${data.save_problem ? `<p class="badge bad">Live play data could not be saved to disk: ${esc(data.save_problem)}</p>` : ""}
+          ${data.refused_games.map((o) => `<p class="badge warn">Play data from ${esc(o)} was refused. If it is your game, restart Studio with --game-origin ${esc(o)}</p>`).join("")}
           ${live ? `
-            <p>Sessions: <strong>${live.session_count}</strong> • Attempts: <strong>${live.total_attempts}</strong> • Voluntary Replay: <strong>${Math.round(live.voluntary_replay_rate * 100)}%</strong> • Median Retry: <strong>${live.median_time_to_retry_ms ?? "n/a"} ms</strong> • Hesitations: <strong>${live.hesitation_count}</strong></p>
-            ${live.blind_ab_summary.total_votes ? `<p>Blind A/B Winner: <span class="badge ok">${esc(live.blind_ab_summary.winner)}</span> (${live.blind_ab_summary.win_pct}%)</p>` : ""}
-          ` : `<p>No live events buffered yet. Run your game with <code>bridgeUrl: window.location.origin</code> or upload a playtest bundle below.</p>`}
+            <p>Sessions: <strong>${live.session_count}</strong> • Attempts: <strong>${live.total_attempts}</strong> • Chose to play again: <strong>${replayText(live)}</strong> • Median Retry: <strong>${live.median_time_to_retry_ms ?? "n/a"} ms</strong> • Hesitations: <strong>${live.hesitation_count}</strong></p>
+            ${live.performance ? `<p>Frames: 95 of 100 within <strong>${live.performance.p95_ms ?? "n/a"} ms</strong>, worst <strong>${live.performance.worst_moment?.ms ?? "n/a"} ms</strong> • Errors: <strong>${live.performance.errors}</strong>${live.performance.different_errors.length ? ` (${esc(live.performance.different_errors[0].message)}, ${esc(live.performance.different_errors[0].where)})` : ""}</p>` : ""}
+            <p><a download="live-playtest.json" href="${URL.createObjectURL(new Blob([JSON.stringify(data.live_bundle)], { type: "application/json" }))}">Download this play data</a></p>
+            ${(live.blind_ab_summary.pairs ?? []).map((p) => `<p>Blind test ${esc(p.variants.join(" against "))}: ${p.votes} vote${p.votes === 1 ? "" : "s"} (${esc(p.variants.map((v) => `${v} ${p.counts[v]}`).join(", "))}). ${p.winner ? `<span class="badge ok">${esc(p.winner)} won</span>` : `No winner${p.more_votes_needed === null ? "" : `. At least ${p.more_votes_needed} more needed, if all agree`}.`}</p>`).join("")}
+          ` : `<p>No live events buffered yet. Open your game through Studio, or upload a playtest bundle below.</p>`}
+          ${data.earlier_bundles.map((b) => `<p>From before Studio was started, with play that was not read in yet: ${b.sessions.length} ${esc(b.source)} session${b.sessions.length === 1 ? "" : "s"}. <a download="earlier-${esc(b.source)}-playtest.json" href="${URL.createObjectURL(new Blob([JSON.stringify(b)], { type: "application/json" }))}">Download</a></p>`).join("")}
           <div style="margin-top:10px">
             <label>Ingest Playtest Bundle (.json): <input type="file" id="bundle-upload" accept=".json" /></label>
           </div>
@@ -245,21 +408,40 @@
           <h3>Archived Playtest Bundles (${data.archived.length})</h3>
           ${data.archived.length ? `<table><tr><th>File</th><th>Source</th><th>Sessions</th><th>Median Retry</th><th>Voluntary Replay</th></tr>${data.archived.map((a) => `
             <tr>
-              <td class="mono">${esc(a.file)}</td>
+              <td class="mono">${esc(a.file)}${a.error ? `<br>This file could not be read: ${esc(a.error)}` : ""}</td>
               <td><span class="badge ${a.analysis?.human_eligible ? "ok" : "warn"}">${esc(a.analysis?.source || "?")}</span></td>
-              <td>${a.analysis?.session_count ?? "—"}</td>
-              <td>${a.analysis?.median_time_to_retry_ms ?? "—"} ms</td>
-              <td>${a.analysis ? Math.round(a.analysis.voluntary_replay_rate * 100) + "%" : "—"}</td>
+              <td>${esc(a.analysis?.session_count ?? "—")}</td>
+              <td>${esc(a.analysis?.median_time_to_retry_ms ?? "—")} ms</td>
+              <td>${a.analysis ? replayText(a.analysis) : "—"}</td>
             </tr>`).join("")}</table>` : `<p>No archived bundles in <code>ludic/playtests/</code> yet.</p>`}
         </div>
       `;
 
+      el.insertAdjacentHTML("beforeend", `<div class="panel"><h3>Moments</h3><div id="moments" style="display:flex;gap:14px;flex-wrap:wrap"></div></div>`);
+      loadMoments();
+
       document.getElementById("bundle-upload").addEventListener("change", async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const bundle = JSON.parse(await file.text());
-        await api("/api/playtests/ingest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bundle }) });
-        loadPlaytests();
+        if (file.size > data.max_upload_bytes) {
+          showNotice(`${file.name} is ${Math.ceil(file.size / 1048576)} MB. The limit is ${data.max_upload_bytes / 1048576} MB, so nothing was saved. Use "ludic playtest-ingest" for larger files.`);
+          return;
+        }
+        let bundle;
+        try {
+          bundle = JSON.parse(await file.text());
+        } catch {
+          showNotice(`${file.name} is not a JSON file, so nothing was saved.`);
+          return;
+        }
+        try {
+          const result = await api("/api/playtests/ingest", { bundle });
+          await loadPlaytests();
+          // Reading the same session in twice would count it twice.
+          showNotice(result.warning ?? "");
+        } catch (error) {
+          showNotice(error.message);
+        }
       });
     }
 
@@ -329,20 +511,28 @@
           }
         };
         document.getElementById("save-matrix-btn").onclick = async () => {
-          await api("/api/matrix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mechanics: mechs, cells }) });
+          await send("/api/matrix", { mechanics: mechs, cells });
         };
       }
       renderMatrix();
     }
 
     (async () => {
-      const stateData = await loadOverviewAndScorecard();
+      // Remove anything a game from an older Studio left behind at this address.
+      try {
+        for (const worker of await navigator.serviceWorker.getRegistrations()) await worker.unregister();
+      } catch {
+        // The browser does not allow service workers here, so there are none.
+      }
+      const stateData = await fill(["overview", "scorecard"], loadOverviewAndScorecard);
       await Promise.all([
-        loadLab(stateData.has_web_entry),
-        loadPlaytests(),
-        loadProbe(),
-        loadMatrix(),
+        fill(["lab"], () => loadLab(stateData?.has_web_entry && stateData.game_port)),
+        fill(["playtests"], loadPlaytests),
+        fill(["probe"], loadProbe),
+        fill(["matrix"], loadMatrix),
       ]);
+      showRefusedFiles();
+      setInterval(() => document.hidden || (showRefusedFiles(), showGames(), loadMoments()), 2000);
     })();
   </script>
 </body>

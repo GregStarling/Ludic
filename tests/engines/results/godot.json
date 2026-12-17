@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "engine": "Godot 4.8.stable.official.6b1d9928d",
+  "blender": "Blender 5.2.1 LTS",
+  "platform": "darwin-arm64",
+  "tested_at": "2026-12-17T21:10:29.683Z",
+  "checks": {
+    "models: static model with rotated parts": [],
+    "models: rigged model with two animations": [],
+    "models: pictures with the same name": [],
+    "models: the test notices Blender's usual export settings": [],
+    "1. attempts say why they started, and only a new press after the start is the first action": [],
+    "2. tuning changes are recorded once, and only real ones": [],
+    "3. testers get a code, the note and visits, and no name": [],
+    "4. nothing is lost when Studio restarts, and Studio gets the last words when the game closes": [],
+    "4. infinity, NaN and objects in plain fields neither stop the sending nor break the file": [],
+    "5. wins, failures and hesitations save their state, and say why there is no picture": [],
+    "6. a person's recording replays the same, also with a key held and 2 pressed, and differs on B": [],
+    "6. record, replay and compare from the command line": [],
+    "drive: until end ends at a failure or a win": [],
+    "drive: the same file twice ends in the same state": [],
+    "variants match the tuning file, and an unknown one is refused": [],
+    "keys 2 and 1 switch variants": [],
+    "input moves the player": [],
+    "play data names the source, engine and tuning": [],
+    "errors are in the saved play data": [],
+    "a frame of 200 ms is in the saved play data": [],
+    "drive: 60 steps are one second of the game": [],
+    "drive: pause, resume, run until and reset": [],
+    "5. with a window, the moments have pictures": [],
+    "a driven run with a window is a bot's from its first event": [],
+    "3. outside the editor nothing is kept before the answer, and a refusal is deleted here and in Studio": [],
+    "no other errors in Godot": []
+  },
+  "not_tested": [
+    "finished builds, because Godot's export templates are not installed"
+  ]
+}

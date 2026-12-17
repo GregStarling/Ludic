@@ -2,6 +2,7 @@
 
 - **Date:**
 - **Observer:**
+- **Tester ID (never a name):**
 - **Tester Profile (anonymized):**
 - **Build / Variant:**
 - **Coaching Needed?** `None` | `Minimal (specify)`

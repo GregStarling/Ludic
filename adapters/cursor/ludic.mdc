@@ -10,7 +10,7 @@ alwaysApply: false
 
 When the user asks for Ludic (`"Run Ludic: ..."`, `/ludic`, `"audit my game"`, `"why isn't my game fun"`):
 
-1. Read `.agents/skills/ludic/SKILL.md` (or `<ludic-repo>/skills/ludic/SKILL.md`) and follow its progressive-disclosure routing.
-2. Read only the single matching playbook in `references/` and the relevant `handbook/` entries.
-3. Run deterministic state/scorecard checks via `node <ludic-repo>/bin/ludic.mjs` when available.
+1. Read `.agents/skills/ludic/SKILL.md` and follow its progressive-disclosure routing.
+2. Read only the single matching playbook in `references/` and the relevant entries in `.ludic/handbook/`.
+3. Run deterministic state/scorecard checks via `node .ludic/bin/ludic.mjs`.
 4. Keep standalone audits strictly read-only with respect to game code and saves, and never fabricate human playtest evidence.

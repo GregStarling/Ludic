@@ -25,6 +25,7 @@ Test the game honestly against representative uninitiated players before committ
 - [`LUDIC-M02`](../methods/ludic-scorecard.md) — Ludic Scorecard
 - [`LUDIC-M03`](../methods/ludic-critic.md) — Ludic Critic
 - [`LUDIC-F06`](../frameworks/playtesting-and-empiricism.md) — Empirical playtesting
+- [`LUDIC-M10`](../methods/great-game-bar.md) — The bar for great: player comparison, return visits, remembered moment
 
 ## 5. Responsibilities (Human vs. AI)
 - **Human:** Recruits representative testers, conducts silent observations, records honest outcomes (even when painful).
@@ -53,8 +54,13 @@ Test the game honestly against representative uninitiated players before committ
 ## 11. Advancement Criteria
 All required criteria verified with **genuine human evidence** and no unresolved P0 Scorecard critical weaknesses.
 
+The content list must also name at least one thing that the game will contain, because entering Stage 8 freezes it (see [`LUDIC-S08`](S08-production.md)).
+
+Entering Stage 8 also needs a recorded pass for every part of the [bar for great](../methods/great-game-bar.md). Start its tests early with `ludic bar-test`, because return visits take days. No score can replace them.
+
 ## 12. Evidence Requirements
 - `human_playtest` / `behavioral_observed` records + Critic & Scorecard output.
+- `S07-C2` and `S07-C4` each cite a saved playtest such as `PT-001`, and a person confirms them. `S07-C4` names the scorecard as well.
 
 ## 13. Available Next Actions
 - `advance` (to Stage 8), `iterate`, `revisit` (often Stage 3–6), `experiment`, `pivot`, `pause`, or `abandon`.

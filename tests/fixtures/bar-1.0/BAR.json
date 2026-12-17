@@ -1,0 +1,374 @@
+{
+  "schema_version": "1.0.0",
+  "versions": [
+    {
+      "version": 1,
+      "written_at": "2026-12-17T17:24:40.546Z",
+      "stage": 7,
+      "reason": "First version",
+      "audience": "People who play one short puzzle in the evening",
+      "peak": "Two waves meet and lift the sleeping koi over the barrier",
+      "words": [
+        "koi",
+        "waves",
+        "lift",
+        "barrier"
+      ],
+      "against": "Quiet Pond",
+      "rewards": "none",
+      "parts": {
+        "comparison": {
+          "players": 8,
+          "minutes": 15,
+          "pass": 5,
+          "stop": 2
+        },
+        "returns": {
+          "players": 8,
+          "days": 7,
+          "pass": 3,
+          "stop": 1
+        },
+        "moment": {
+          "players": 8,
+          "pass": 4,
+          "stop": 1
+        }
+      },
+      "digest": "55ff61e31e16f155cc09f92fef2245bb2a6a08ed0f0b73743eaadda60f8acfe5"
+    }
+  ],
+  "tests": [
+    {
+      "id": "BT-001",
+      "part": "comparison",
+      "bar_version": 1,
+      "started_at": "2026-12-17T17:24:40.589Z",
+      "build": {
+        "commit": null,
+        "uncommitted_changes": null,
+        "source_tree": null,
+        "source_problem": "the folder is not in a Git repository",
+        "app_version": null,
+        "platform": "darwin-arm64",
+        "ludic_version": "2.0.0",
+        "tuning": null,
+        "recorded_at": "2026-12-17T17:24:40.589Z"
+      },
+      "status": "recorded",
+      "players": [
+        {
+          "id": "P-3PEXSZ",
+          "order": "theirs first",
+          "answer": {
+            "keeps": "ours",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.617Z"
+          }
+        },
+        {
+          "id": "P-RQTQVC",
+          "order": "ours first",
+          "answer": {
+            "keeps": "ours",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.643Z"
+          }
+        },
+        {
+          "id": "P-QJHSMM",
+          "order": "theirs first",
+          "answer": {
+            "keeps": "ours",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.669Z"
+          }
+        },
+        {
+          "id": "P-7Y2AYT",
+          "order": "ours first",
+          "answer": {
+            "keeps": "ours",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.694Z"
+          }
+        },
+        {
+          "id": "P-CM85JV",
+          "order": "ours first",
+          "answer": {
+            "keeps": "ours",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.719Z"
+          }
+        },
+        {
+          "id": "P-KS6TLY",
+          "order": "theirs first",
+          "answer": {
+            "keeps": "theirs",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.748Z"
+          }
+        },
+        {
+          "id": "P-MMKAYM",
+          "order": "ours first",
+          "answer": {
+            "keeps": "theirs",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.776Z"
+          }
+        },
+        {
+          "id": "P-3GRPBQ",
+          "order": "theirs first",
+          "answer": {
+            "keeps": "theirs",
+            "why": "More to find",
+            "knew_published": false,
+            "knows_maker": false,
+            "minutes": {
+              "ours": 15,
+              "theirs": 15
+            },
+            "entered_at": "2026-12-17T17:24:40.810Z"
+          }
+        }
+      ],
+      "result": {
+        "verdict": "pass",
+        "planned": 8,
+        "hits": 5,
+        "players": 8,
+        "range": [
+          0.245,
+          0.915
+        ],
+        "keeps": {
+          "ours": 5,
+          "theirs": 3,
+          "neither": 0
+        },
+        "by_prior_knowledge": {
+          "knew_it": {
+            "hits": 0,
+            "players": 0,
+            "range": [
+              0,
+              1
+            ]
+          },
+          "did_not_know_it": {
+            "hits": 5,
+            "players": 8,
+            "range": [
+              0.245,
+              0.915
+            ]
+          }
+        },
+        "by_order": {
+          "ours_first": {
+            "hits": 3,
+            "players": 4,
+            "range": [
+              0.194,
+              0.994
+            ]
+          },
+          "theirs_first": {
+            "hits": 2,
+            "players": 4,
+            "range": [
+              0.068,
+              0.932
+            ]
+          }
+        },
+        "notes": [],
+        "recorded_at": "2026-12-17T17:24:40.837Z",
+        "confirmed": {
+          "name": "Maya",
+          "at": "2026-12-17T17:24:40.835Z",
+          "via": "terminal"
+        }
+      }
+    },
+    {
+      "id": "BT-002",
+      "part": "moment",
+      "bar_version": 1,
+      "started_at": "2026-12-17T17:24:40.875Z",
+      "build": {
+        "commit": null,
+        "uncommitted_changes": null,
+        "source_tree": null,
+        "source_problem": "the folder is not in a Git repository",
+        "app_version": null,
+        "platform": "darwin-arm64",
+        "ludic_version": "2.0.0",
+        "tuning": null,
+        "recorded_at": "2026-12-17T17:24:40.875Z"
+      },
+      "status": "recorded",
+      "corrections": [],
+      "result": {
+        "verdict": "pass",
+        "planned": 8,
+        "hits": 6,
+        "players": 8,
+        "range": [
+          0.349,
+          0.968
+        ],
+        "classes": {
+          "match": 6,
+          "miss": 2,
+          "unclear": 0
+        },
+        "corrected": 0,
+        "each": [
+          {
+            "player": "P-AAAAAA",
+            "class": "miss",
+            "by_words": "miss",
+            "words_found": []
+          },
+          {
+            "player": "P-BBBBBB",
+            "class": "miss",
+            "by_words": "miss",
+            "words_found": []
+          },
+          {
+            "player": "P-CCCCCC",
+            "class": "match",
+            "by_words": "match",
+            "words_found": [
+              "koi",
+              "barrier"
+            ]
+          },
+          {
+            "player": "P-DDDDDD",
+            "class": "match",
+            "by_words": "match",
+            "words_found": [
+              "koi",
+              "barrier"
+            ]
+          },
+          {
+            "player": "P-EEEEEE",
+            "class": "match",
+            "by_words": "match",
+            "words_found": [
+              "koi",
+              "barrier"
+            ]
+          },
+          {
+            "player": "P-FFFFFF",
+            "class": "match",
+            "by_words": "match",
+            "words_found": [
+              "koi",
+              "barrier"
+            ]
+          },
+          {
+            "player": "P-GGGGGG",
+            "class": "match",
+            "by_words": "match",
+            "words_found": [
+              "koi",
+              "barrier"
+            ]
+          },
+          {
+            "player": "P-HHHHHH",
+            "class": "match",
+            "by_words": "match",
+            "words_found": [
+              "koi",
+              "barrier"
+            ]
+          }
+        ],
+        "left_out": {
+          "answered_before_the_test": 0,
+          "after_the_planned_number": 0
+        },
+        "notes": [],
+        "recorded_at": "2026-12-17T17:24:41.233Z",
+        "confirmed": {
+          "name": "Maya",
+          "at": "2026-12-17T17:24:41.231Z",
+          "via": "terminal"
+        }
+      }
+    },
+    {
+      "id": "BT-003",
+      "part": "returns",
+      "bar_version": 1,
+      "started_at": "2026-12-17T17:24:41.270Z",
+      "build": {
+        "commit": null,
+        "uncommitted_changes": null,
+        "source_tree": null,
+        "source_problem": "the folder is not in a Git repository",
+        "app_version": null,
+        "platform": "darwin-arm64",
+        "ludic_version": "2.0.0",
+        "tuning": null,
+        "recorded_at": "2026-12-17T17:24:41.270Z"
+      },
+      "status": "running",
+      "result": null
+    }
+  ]
+}

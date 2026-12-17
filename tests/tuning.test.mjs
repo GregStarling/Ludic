@@ -41,6 +41,16 @@ test("initTuningConfig creates valid config, preserves existing, and validates b
   }
 });
 
+test("validateTuningConfig rejects names that differ only in capitals", () => {
+  const config = (params, variants) => {
+    const value = { label: "L", group: "G", min: 0, max: 10, step: 1, default: 5 };
+    return { schema_version: "1.0.0", game: "G", active_variant: "default", params: Object.fromEntries(params.map((name) => [name, value])), variants: Object.fromEntries(variants.map((name) => [name, {}])) };
+  };
+  assert.deepEqual(validateTuningConfig(config(["speed", "jump"], ["A", "B", "Default"])).errors, []);
+  assert.match(validateTuningConfig(config(["speed", "Speed"], ["A"])).errors.join(), /Params "speed" and "Speed" differ only in capitals/);
+  assert.match(validateTuningConfig(config(["speed"], ["A", "a"])).errors.join(), /Variants "A" and "a" differ only in capitals/);
+});
+
 test("diffVariants and promoteVariant update defaults and log decision in STATE.json", () => {
   const dir = makeTempDir();
   try {
@@ -50,7 +60,7 @@ test("diffVariants and promoteVariant update defaults and log decision in STATE.
     const { config } = loadTuningConfig(dir);
     const diff = diffVariants(config, "default", "B");
     assert.ok(diff.changed_count > 0);
-    assert.ok(diff.changes.some((c) => c.key === "hitstopMs" && c.to === 70));
+    assert.ok(diff.changes.some((c) => c.key === "hitstopMs" && c.to === 50));
 
     const promo = promoteVariant(dir, "B", {
       rationale: "Players preferred heavier hitstop in blind test",
@@ -58,7 +68,7 @@ test("diffVariants and promoteVariant update defaults and log decision in STATE.
     });
     assert.equal(promo.promoted_variant, "B");
     assert.equal(promo.config.active_variant, "default");
-    assert.equal(promo.config.params.hitstopMs.default, 70);
+    assert.equal(promo.config.params.hitstopMs.default, 50);
 
     const state = loadState(dir);
     assert.equal(state.decisions.length, 1);

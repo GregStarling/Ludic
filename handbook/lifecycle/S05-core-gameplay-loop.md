@@ -24,6 +24,7 @@ Wrap the validated interactive toy in clear goals, constraints, win/fail conditi
 - [`LUDIC-P06`](../principles/P06-emotional-rhythm.md) — Emotional rhythm
 - [`LUDIC-P09`](../principles/P09-overlapping-loops.md) — Overlapping loops
 - [`LUDIC-P12`](../principles/P12-diagnose-before-prescribing.md) — Diagnose before prescribing
+- [`LUDIC-M08`](../methods/build-and-release.md) — First build and drive file
 
 ## 5. Responsibilities (Human vs. AI)
 - **Human:** Evaluates whether goals heighten or smother the toy's joy, and whether testers replay voluntarily.
@@ -42,7 +43,7 @@ Wrap the validated interactive toy in clear goals, constraints, win/fail conditi
 - Compare two objective/constraint framings (e.g., move-limit vs. hazard-pressure) on the same toy mechanics.
 
 ## 9. Allowed and Deferred Work
-- **Allowed:** Objective framing, win/lose triggers, fast restart, placeholder HUD for essential state, sound cues for success/failure.
+- **Allowed:** A first `ludic build` with a drive file that plays one round, so that every later stage has a build that is known to start. Objective framing, win/lose triggers, fast restart, placeholder HUD for essential state, sound cues for success/failure.
 - **Deferred:** Meta-progression economies, full level roster, storefront integration.
 
 ## 10. Common Failure Modes

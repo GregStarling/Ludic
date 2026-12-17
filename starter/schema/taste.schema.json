@@ -1,0 +1,524 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/taste.schema.json",
+  "title": "Ludic Taste File",
+  "description": "One person's taste in games. Private: it lies in their home folder, never in a project.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "entries",
+    "waiting",
+    "tests",
+    "changes",
+    "player_ids"
+  ],
+  "properties": {
+    "about": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "entries": {
+      "description": "Confirmed by the person, or cast as a blind vote.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "waiting": {
+      "description": "Written down by an agent. They do not count until the person confirms them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "tests": {
+      "description": "Prediction tests. The number of pairs and the hits needed are fixed at the start.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "started_at",
+          "agent",
+          "pairs_planned",
+          "hits_needed",
+          "compare",
+          "pairs",
+          "finished_at",
+          "given_up_at",
+          "passed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "started_at": {
+            "$ref": "#/$defs/time"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pairs_planned": {
+            "type": "integer",
+            "minimum": 5
+          },
+          "hits_needed": {
+            "type": "integer"
+          },
+          "luck_allowed": {
+            "type": "number"
+          },
+          "compare": {
+            "type": "boolean"
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "about",
+                "options",
+                "guesses",
+                "pick"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "added_at": {
+                  "$ref": "#/$defs/time"
+                },
+                "about": {
+                  "$ref": "#/$defs/about"
+                },
+                "project": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "text"
+                    ],
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "variant": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "values": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                },
+                "guesses": {
+                  "type": "object",
+                  "properties": {
+                    "with": {
+                      "$ref": "#/$defs/guess"
+                    },
+                    "without": {
+                      "$ref": "#/$defs/guess"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "pick": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "choice",
+                        "via",
+                        "at"
+                      ],
+                      "properties": {
+                        "choice": {
+                          "enum": [
+                            1,
+                            2
+                          ]
+                        },
+                        "via": {
+                          "enum": [
+                            "terminal",
+                            "studio",
+                            "blind vote"
+                          ]
+                        },
+                        "at": {
+                          "$ref": "#/$defs/time"
+                        },
+                        "saved_at": {
+                          "$ref": "#/$defs/time"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "dropped": {
+            "description": "Pairs taken out because the answer was known before the guess. They stay on record and do not count.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "about",
+                "options",
+                "dropped_at",
+                "reason"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "about": {
+                  "$ref": "#/$defs/about"
+                },
+                "options": {
+                  "type": "array"
+                },
+                "dropped_at": {
+                  "$ref": "#/$defs/time"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "entry": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "complete_at": {
+            "description": "When the test first had all its pairs. A vote cast before then does not count as a pick.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/time"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "given_up_at": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "changes": {
+      "description": "Which entries were edited, replaced or removed, and when. Never what they said.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "what",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "what": {
+            "enum": [
+              "edited",
+              "replaced",
+              "removed"
+            ]
+          },
+          "at": {
+            "$ref": "#/$defs/time"
+          },
+          "added_at": {
+            "$ref": "#/$defs/time"
+          },
+          "vote": {
+            "description": "Keeps a removed blind vote from being added again.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    "player_ids": {
+      "description": "The player IDs that the person says are theirs.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "about": {
+      "enum": [
+        "feel",
+        "look",
+        "sound",
+        "pacing",
+        "difficulty",
+        "controls",
+        "camera",
+        "story",
+        "interface",
+        "content",
+        "other"
+      ]
+    },
+    "guess": {
+      "type": "object",
+      "required": [
+        "choice",
+        "at"
+      ],
+      "properties": {
+        "choice": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "agent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "id",
+        "added_at",
+        "kind",
+        "about",
+        "traits",
+        "strength",
+        "words",
+        "when",
+        "offered",
+        "chosen",
+        "from",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^T-[2-9A-HJ-NP-Z]{6}$"
+        },
+        "added_at": {
+          "$ref": "#/$defs/time"
+        },
+        "changed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "kind": {
+          "enum": [
+            "vote",
+            "liked",
+            "disliked",
+            "rejected-build",
+            "overruled"
+          ]
+        },
+        "about": {
+          "$ref": "#/$defs/about"
+        },
+        "traits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "trait",
+              "stance"
+            ],
+            "properties": {
+              "trait": {
+                "type": "string",
+                "minLength": 1
+              },
+              "stance": {
+                "enum": [
+                  "more",
+                  "less",
+                  "like",
+                  "dislike"
+                ]
+              }
+            }
+          }
+        },
+        "strength": {
+          "enum": [
+            "strong",
+            "normal",
+            "slight"
+          ]
+        },
+        "words": {
+          "description": "The person's exact words. Only a blind vote may have none.",
+          "type": "string"
+        },
+        "when": {
+          "description": "The only case in which the entry counts.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offered": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "chosen": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "type": "object",
+          "required": [
+            "project",
+            "build",
+            "values"
+          ],
+          "properties": {
+            "project": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "build": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "session": {
+              "type": "string"
+            },
+            "values": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "chosen",
+                  "other"
+                ],
+                "properties": {
+                  "chosen": {
+                    "type": "number"
+                  },
+                  "other": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "active",
+            "replaced",
+            "waiting"
+          ]
+        },
+        "replaced_by": {
+          "type": "string"
+        },
+        "replaced_at": {
+          "$ref": "#/$defs/time"
+        },
+        "answer": {
+          "description": "Only while waiting: what the person said about a contradiction.",
+          "type": "object"
+        },
+        "confirmed": {
+          "description": "Without this, an entry does not count.",
+          "type": "object",
+          "required": [
+            "at",
+            "via"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "at": {
+              "$ref": "#/$defs/time"
+            },
+            "via": {
+              "enum": [
+                "terminal",
+                "studio",
+                "blind vote"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -17,9 +17,9 @@
 | `/ludic critique` | Run the 8-question independent Ludic Critic review |
 | `/ludic playtest` | Plan a silent playtest or log human observations |
 | `/ludic advance` | Attempt stage transition (blocks if required or `human_only` evidence is missing) |
-| `/ludic revisit` | Return to an earlier stage with a documented reason |
+| `/ludic revisit` | Return to an earlier stage with a documented reason. Criteria there and later are open again |
 | `/ludic resume` | Recover context after an interruption or model change via `HANDOFF.md` & `STATE.json` |
-| `/ludic backlog` | View or add deferred ideas protected from early scope creep |
+| `/ludic backlog` | View, add, promote, cut or finish deferred ideas |
 | `/ludic handoff` | Refresh `HANDOFF.md` for a fresh session |
 | `/ludic audit` or `/ludic audit full` | Run a comprehensive read-only review of an existing game |
 | `/ludic audit quick` | Lightweight review (<= 5 findings, <= 3 improvements, 1 key question) |
@@ -35,6 +35,9 @@
 | `/ludic audit performance` | Focused audit of frame pacing, latency, and stability |
 | `/ludic gaps` | Summarize prioritized findings (`P0`–`P3`, `Experimental`) and missed opportunities |
 | `/ludic improve` | Plan and apply authorized fixes sequentially against a baseline |
+| `/ludic ship` | Prepare a release: build it, check the finished files, and list what the store needs. A person submits |
+| `/ludic bar` | Write the bar for great, test it with players, and see whether the game passed |
+| `/ludic taste` | Show what you like and dislike in games, and record more of it in your own words |
 
 ## Natural-Language Equivalents
 
@@ -47,6 +50,7 @@
 - *"Review this against the Ludic Handbook"* → `/ludic audit`
 - *"Turn these findings into a roadmap"* → `/ludic gaps` roadmap
 - *"Compare this version against the previous audit"* → `/ludic audit regression`
+- *"Get my game ready for Steam"* / *"Ship this game"* → `/ludic ship`
 
 ## Non-Slash Fallback
 
@@ -57,10 +61,56 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | Command | Purpose |
 | :--- | :--- |
 | `ludic probe --dir <game>` | Read-only engine detection and static game-feel/accessibility/scope probes |
-| `ludic scope-check --dir <game>` | Check Stage 1–4 projects for premature production scope creep |
+| `ludic scope-check --dir <game>` | In Stages 1–4, find production work that is too early. In Stages 5–9, find features and files that are not on the content list, and show what is finished and what is left |
+| `ludic content --title TEXT --tier must\|should --path <file or folder>` / `content-update <ID>` | List what the game will contain. Repeat `--path` for several places. Use `--status done` or `--tier cut` later |
+| `ludic content-freeze` | Freeze the list in a project that was already in production. Entering Stage 8 does this by itself |
+| `ludic backlog --title TEXT --priority high\|normal\|low --target-stage N` / `backlog-update <ID> --status promoted\|done\|cut` | Set an idea aside, and later say what became of it. `advance` shows the ideas that were waiting for the new stage |
+| `ludic revisit --stage N --reason TEXT [--keep ID,ID --observer NAME]` | Go back. Finished criteria from that stage on are reopened, and their old evidence is kept as history. Criteria that rested on a test or a playtest then need a new one: a result from `ludic run-check`, or a playtest, experiment, scorecard or audit baseline saved since. Other files and decisions do not count as a test. A design or document may be cited again after somebody has read it again. `--keep` names criteria that a person says still hold |
 | `ludic scaffold --template web-canvas\|godot\|unity` | Generate a Stage 4 interactive toy with fixed timestep, live tuning, and telemetry |
-| `ludic tuning-init` / `tuning-validate` / `tuning-diff` / `tuning-promote` | Manage `ludic/ludic.tuning.json` parameters, A/B variants, and winner promotion |
-| `ludic sim <sim.mjs>` | Run seeded bot personas (`random`, `greedy`, `cautious`, `aggressive`, `noop`) and regression diffs |
+| `ludic scaffold --template unreal-third-person\|unreal-first-person` | Make a 3D Unreal project with live tuning and telemetry from your installed Unreal Engine 5. Finds the engine by itself, or use `--unreal <folder>` or `LUDIC_UNREAL` |
+| `ludic build [--release] [--capture]` | Make a numbered build in `ludic-builds/`, start it and let it play `ludic/drive.json`. Without `--release` it is for testers. `--capture` also measures it. Use `--number` in CI, where the list of earlier builds is missing. Use `--from dist` for a web game with its own build step. Finds Unity, Unreal and Godot by itself, or use `LUDIC_UNITY`, `LUDIC_UNREAL` or `LUDIC_GODOT`. [How it works](../handbook/methods/build-and-release.md#builds) |
+| `ludic perf-check [<capture>] [--baseline <older capture>]` | Compare the newest measured release build with `ludic/BUDGET.json`, or with an older run |
+| `ludic release-check <folder>` | Look in a finished build for tuning controls, other variants and addresses on your own computer |
+| `ludic store-ready --store steam\|itch\|ios\|android\|web` | Write what the store asks for into `ludic/release/`, with the official page and the date it was read. A person submits |
+| `ludic privacy-declare --collects TEXT --sent-to TEXT --delete TEXT` | A person records what the released game collects about players, where it goes and how to delete it, in `ludic/PRIVACY.json`. `release-check` asks for it when a release can send or save player data. [Why](../handbook/methods/play-data.md#testers-privacy) |
+| `ludic build-stamp` | Only for a build that `ludic build` cannot make, such as one for a phone: run it right before, so play data names the game version |
+| `ludic checkpoint --label TEXT` / `checkpoint-list` / `checkpoint-restore <ID>` | Save the whole game, and go back to it. Needs Git, and leaves your branch and staged files alone |
+| `ludic tuning-init` / `tuning-validate` / `tuning-diff` / `tuning-promote` | Manage the parameters, A/B variants and winner promotion in `ludic.tuning.json`. For 3D games in centimetres, use `--genre third-person` or `first-person`. [Where it lives](../handbook/methods/ludic-workbench.md#where-the-tuning-file-lives) depends on the engine |
+| `ludic export-model <file.blend> --target unity\|unreal\|godot\|web --out <folder>` | Export a Blender model with the settings and file type that engine needs. Finds Blender by itself, or use `--blender <path>` or `LUDIC_BLENDER` |
+| `ludic check-model <file> --max-triangles N --max-size METRES --max-texture PIXELS` | Find faults in an `.fbx`, `.glb`, `.gltf` or `.blend` model. The limits are optional. The status is `unchecked`, not `passed`, when Ludic could not read or compare part of it, and for a `.blend` when Blender is missing |
+| `ludic sim <sim.mjs>` | Run seeded bot personas (`random`, `greedy`, `cautious`, `aggressive`, `noop`) and regression diffs. Uses the project's tuning file and active variant, or `--variant B` or `--set jumpVelocity=400` |
 | `ludic playtest-analyze <bundle.json>` / `playtest-ingest` | Analyze behavioral playtest telemetry and archive/ingest human playtest bundles |
+| `ludic playtest-confirm <PT-ID>` | A person who watched confirms a note made with `ludic playtest`. Only then does a scorecard count it as human evidence. [Why](../handbook/methods/ludic-scorecard.md) |
+| `ludic criterion --stage N --id ID --status complete --evidence-type TYPE --summary TEXT --ref FILE\|ID` | Complete a criterion. The ref must be a file in the project or a saved record such as `DEC-001`; separate several with commas |
+| `ludic criterion --stage N --id ID --status waived\|inapplicable --summary REASON --observer NAME` | Leave a criterion out. The name is the person who decided it |
+| `ludic run-check --kind accessibility\|regression -- <command>` | Run your own test command and save a result. `S08-C3`, `S08-C4` and `S09-C3` accept nothing else |
+| `ludic run-check --kind performance\|style\|assets` | Run Ludic's own check and save the result. It counts only when the status is `passed`. `S08-C1` needs `performance`, `S08-C2` needs `style`, and `S09-C3` needs `performance` and `assets` |
+| `ludic style-check [<file or folder>...]` | Compare images, sounds and text sizes with `ludic/STYLE.json`. Name a file to check it before it goes into the game. The status is `unchecked`, not `passed`, when Ludic could not measure everything. [What it covers](../handbook/methods/creative-direction.md#what-a-program-can-check) |
+| `ludic assets-scan` / `asset-record <file>... --source TYPE --license TEXT ...` / `asset-approve <file>... --observer NAME` | Record where each asset came from, who may use it and who approved it. A name can be a pattern such as `"music/**"`. A folder that ends in `/` becomes one record, and parts with their own record keep it. Changing the file or its origin, license or proof removes the approval |
+| `ludic assets-check [--release]` / `credits` | Report missing records, changed files and missing licenses, and name the folders that were skipped. Write the credits, third-party notices and AI disclosure. [How it works](../handbook/methods/creative-direction.md) |
+| `ludic upgrade --dir <game>` | Update whichever Ludic skills are installed and convert older project records, with a backup in `ludic/backups/` |
+| `ludic uninstall [--target <tool>] --dir <game>` | Remove Ludic from one tool, or from every tool it is installed for. Your game and its `ludic/` records stay |
+| `ludic install --target <tool> --mcp --dir <game>` | Also add Ludic's MCP server to each tool's project config, then start it and report how many tools it offers. `upgrade` keeps the entry and `uninstall` removes only Ludic's own. [Details](INSTALL.md#connect-the-mcp-tools) |
+| `ludic play [--steps FILE\|'[...]'] [--set name=number]` | Play the real web game step by step and save a picture and the state after each step. Always counts as play by a bot. [How it works](../handbook/methods/playing-the-game.md) |
+| `ludic play-bots` | Let bots play the real web game. Fails when it reports an error, with the inputs that lead there, or when no bot can win |
+| `ludic feel [--save]` | Measure how the real web game answers to inputs, and fail when that changed since the last `--save` |
+| `ludic replay <recording.json> [--variant B]` | Repeat a recorded run, or see what another variant changes in it |
 | `ludic studio --dir <game> --port 4173` | Launch local Ludic Studio browser dashboard and live telemetry bridge |
+| `ludic studio --game-origin http://localhost:5173` | Also accept play data from a game running on its own address |
+| `ludic studio --serve .ext --serve path` | Also serve a file type, file or folder that Studio refused. Repeat it for each one |
+| `ludic studio --game-port 21000` | Choose the port of the game. Without it, each project gets its own port, and the game keeps its saves |
+| `ludic studio --shared-state` | Allow a `STATE.json` that is a link to a file outside the project |
+| `ludic studio --host 0.0.0.0 --allow-remote` | Let other devices open Studio with a private token. Traffic is not encrypted, so use a trusted network |
+| `ludic taste [--about TOPIC] [--all]` | Print your taste, strongest and newest first, and whether the agent may decide small taste questions. The file is private and covers all your games: `~/.ludic/taste.json`, or the file that `LUDIC_TASTE` names. [How it works](../handbook/methods/taste.md) |
+| `ludic taste-add --kind liked\|disliked\|rejected-build\|overruled ...` / `taste-confirm` / `taste-edit` / `taste-remove` | Save what you said, in your words. What an agent adds counts only after you confirm it in your own terminal. A contradiction stops the saving until you say which one holds |
+| `ludic taste-votes [--me PLAYER_ID]` | Add your blind votes from saved play data. Say once which player ID is yours. An older vote never replaces a newer entry, and only the newest vote about the same two versions counts |
+| `ludic taste-test --pairs N --agent NAME [--compare]` / `taste-pair` / `taste-guess` / `taste-pick` | Test whether an agent can predict your choice. The bar and all pairs are fixed first, and each guess is locked before you pick |
+| `ludic options-new` / `options-add` / `options-look` / `options-reject` / `options-recommend` / `options-choose` / `options` | Keep several versions in `ludic/options/`, with what the agent saw, what it rejected and why. Only one that was looked at can be recommended, or `none`. `options-recommend` prints a short answer to pass on as it is |
 | `ludic mcp` (or `ludic-mcp`) | Run zero-dependency JSON-RPC 2.0 MCP stdio server |
+| `ludic bar` | Show the bar for great, its tests and the next step. [How it works](../handbook/methods/great-game-bar.md) |
+| `ludic bar-set --audience TEXT --peak TEXT --words "a, b, c, d" --against GAME --rewards none\|TEXT --comparison NUMBERS --returns NUMBERS --moment NUMBERS` | Write the bar before Stage 4. Numbers look like `"12 players, 15 minutes, pass 7, stop 3"`. To change it later, give what is new and a `--reason`. Earlier results keep the bar they were made for |
+| `ludic bar-test [comparison\|returns\|moment] [--reason TEXT]` | Start the tests with players. The numbers are fixed from then on. After a change or stop, testing the same game again needs a `--reason`, and a person confirms it |
+| `ludic bar-player <ID> --keeps ours\|theirs\|neither --why TEXT --knew yes\|no --knows-maker no --minutes N` / `bar-player <ID> --class match\|miss\|unclear` | Save one player's answer after the comparison, or correct how an answer about the remembered moment was read |
+| `ludic bar-forget <TESTER-CODE>` | Take a tester's code out of the bar's tests and results, when the tester asked to be deleted. The numbers stay |
+| `ludic bar-result comparison\|returns\|moment` | End a test and record pass, change, stop or inconclusive. A person confirms it in a terminal window |
+| `ludic bar-override --reason TEXT` | A person decides to go on against the bar. The reason stays visible |

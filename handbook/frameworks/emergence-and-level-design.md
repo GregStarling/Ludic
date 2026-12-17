@@ -13,31 +13,29 @@ summary: Designing compact mechanics that combine into rich decisions, distinct 
 
 *Epistemic status: Practitioner heuristic & systems theory.*
 
-Emergence occurs when a small set of consistent rules interact to produce situations and solutions the designer did not explicitly script. Emergence thrives on **shared mediums** (fire, water, momentum, gravity, sightlines, sound propagation) rather than bespoke one-off exceptions.
+A small set of consistent rules produces situations that nobody scripted. Let a new mechanic act through a **shared medium** that others use already (fire, water, momentum, gravity, sightlines, sound), not through a one-off exception.
 
 ## 2. Orthogonal Unit Differentiation (OUD)
 
 *Epistemic status: Practitioner heuristic (Harvey Smith, GDC 2003).*
 
-Rather than creating ten weapons or enemies that differ only by "+10% damage" or "+50 HP" (parametric scaling), give each element a **functionally distinct role**: one pushes enemies back, one creates cover, one breaks shields, one alerts allies. Orthogonal elements multiply tactical decisions without multiplying raw content count.
+Each weapon, enemy or item has a **functionally distinct role**: one pushes back, one creates cover, one breaks shields. If two differ only in numbers ("+10% damage"), give one a role of its own or cut it.
 
 ## 3. Meaningful Choice
 
 *Epistemic status: Practitioner heuristic (Sid Meier / Jesse Schell).*
 
-A choice is meaningful only when:
-1. No single option dominates across all situations (tradeoffs are real).
-2. The player has enough information to anticipate probable consequences.
-3. The outcome visibly alters future state or strategy.
-
-False choices (cosmetic variants or mathematically obvious dominant strategies) add cognitive load with zero depth.
+Repair or remove a choice that fails one of these:
+1. No single option is best in all situations.
+2. The player knows enough to expect the likely consequences.
+3. The outcome visibly changes what comes after.
 
 ## 4. Nintendo's Kishōtenketsu Level Design
 
 *Epistemic status: Practitioner heuristic (Koichi Hayashida, GDC 2012, *Super Mario 3D Land* / *3D World*).*
 
-Introduce and develop a single mechanic across four structural beats without walls of tutorial text:
-1. **Ki (Introduction):** Present the mechanic in a safe, low-penalty space where the player discovers how it behaves.
-2. **Shō (Development):** Escalate slightly—combine with light hazards or timing demands to build confidence.
-3. **Ten (Twist):** Subvert expectations—flip the mechanic's context, combine it with a contrasting element, or invert spatial framing.
-4. **Ketsu (Conclusion):** Deliver a culminating test that lets the mastered skill shine before moving on.
+One mechanic in four beats, without tutorial text. When players fail a level, look for the missing beat before making it easier.
+1. **Ki (Introduction):** The mechanic in a safe place.
+2. **Shō (Development):** With light hazards or timing.
+3. **Ten (Twist):** In a new context, or with a contrasting element.
+4. **Ketsu (Conclusion):** A last test of the skill.

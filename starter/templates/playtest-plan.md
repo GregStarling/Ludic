@@ -3,6 +3,7 @@
 - **Session ID:** `PT-`
 - **Build / Commit:**
 - **Representative Testers Needed:**
+- **Part of the Bar for Great (`LUDIC-M10`):** player comparison | return visits | remembered moment | no <!-- start it with `ludic bar-test` before anyone plays -->
 - **Moderation Rule:** Silent observation (`LUDIC-P11`)—explain controls only if intentional; do not coach during play.
 
 ## Pre-Registered Hypotheses

@@ -17,10 +17,11 @@
     "scorecards",
     "audit_baselines",
     "overrides",
+    "checks",
     "handoff"
   ],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0.0" },
+    "schema_version": { "type": "string", "const": "1.1.0" },
     "ludic_version": { "type": "string" },
     "project": {
       "type": "object",
@@ -111,7 +112,13 @@
                 "observer": { "type": ["string", "null"] },
                 "date": { "type": ["string", "null"] },
                 "summary": { "type": ["string", "null"] },
-                "ref": { "type": ["string", "null"] }
+                "ref": { "type": ["string", "null"], "description": "A file in the project or a record ID; several are separated by commas." },
+                "legacy_unverified": { "type": "boolean", "description": "Completed before evidence was required; must be completed again to advance." },
+                "build": { "type": "object", "description": "The game version this was completed against." },
+                "ref_files": { "type": "object", "description": "A hash of each cited file when it was cited." },
+                "confirmed": { "$ref": "#/$defs/confirmation" },
+                "previous": { "type": "array", "description": "Evidence from before this was reopened by going back a stage." },
+                "reopened": { "type": "object", "description": "When going back last affected this, and how many records of each kind there were. Tests and playtests must be newer records or check results." }
               }
             }
           }
@@ -121,10 +128,61 @@
     "experiments": { "type": "array" },
     "playtests": { "type": "array" },
     "decisions": { "type": "array" },
-    "backlog": { "type": "array" },
+    "backlog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string", "minLength": 1 },
+          "target_stage": { "type": "integer", "minimum": 1, "maximum": 9 },
+          "priority": { "type": "string", "enum": ["high", "normal", "low"] },
+          "status": { "type": "string", "enum": ["deferred", "promoted", "done", "cut"] },
+          "status_reason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "description": "What the game will contain. Frozen when production starts.",
+      "required": ["frozen_at", "items"],
+      "properties": {
+        "frozen_at": { "type": ["string", "null"] },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "tier", "status", "paths"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string", "minLength": 1 },
+              "tier": { "type": "string", "enum": ["must", "should", "cut"] },
+              "status": { "type": "string", "enum": ["planned", "in_progress", "done"] },
+              "paths": { "type": "array", "items": { "type": "string" }, "description": "Files and folders that belong to it." }
+            }
+          }
+        }
+      }
+    },
     "scorecards": { "type": "array" },
     "audit_baselines": { "type": "array" },
-    "overrides": { "type": "array" },
+    "overrides": {
+      "type": "array",
+      "description": "Decisions to go on although something was missing. Those with a gate went against the bar for great, and a person confirmed them.",
+      "items": {
+        "type": "object",
+        "required": ["id", "date", "stage", "bypassed_criteria", "rationale", "authorized_by"],
+        "properties": {
+          "gate": { "type": "string", "enum": ["toy", "production", "release"], "description": "Entering Stage 4, entering Stage 8, or completing S09-C4." },
+          "bar_problems": { "type": "array", "items": { "type": "string" }, "description": "Exactly what it covers. Anything newer blocks again." },
+          "against": { "type": "string", "description": "What the bar said at that moment." },
+          "confirmed": { "$ref": "#/$defs/confirmation" },
+          "digest": { "type": "string", "description": "Bar overrides only. An override without a person's confirmation, or with a digest that does not fit, does not count." }
+        }
+      }
+    },
+    "checks": { "type": "array", "description": "Results written by `ludic run-check`." },
     "handoff": {
       "type": "object",
       "required": ["objective", "riskiest_assumption", "recommended_next_action", "open_questions", "updated_at"],
@@ -137,6 +195,14 @@
         "open_questions": { "type": "array", "items": { "type": "string" } },
         "updated_at": { "type": "string" }
       }
+    }
+  },
+  "$defs": {
+    "confirmation": {
+      "type": "object",
+      "description": "A person said yes to this decision.",
+      "required": ["name", "at", "via"],
+      "properties": { "name": { "type": "string" }, "at": { "type": "string" }, "via": { "type": "string", "enum": ["terminal", "studio"] } }
     }
   }
 }

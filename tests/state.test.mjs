@@ -14,6 +14,7 @@ import {
   addBacklogItem,
   checkDrift,
 } from "../src/state.mjs";
+import { maya, watched } from "./people.mjs";
 
 function makeTempDir(prefix = "ludic-state-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -67,14 +68,19 @@ test("human_only criteria block AI/automated completion and allow verified human
       });
     }, /observer/);
 
-    const { criterion } = updateCriterion(dir, 4, "S04-C4", {
+    const claim = {
       status: "complete",
       evidence_type: "human_playtest",
       observer: "Maya",
       date: "2026-12-16",
       summary: "4 testers played voluntarily for 5 minutes without objectives.",
-    });
+    };
+    assert.throws(() => updateCriterion(dir, 4, "S04-C4", { ...claim, ref: "ludic/PLAYTESTS.md", confirmation: maya() }), /needs a playtest with real people/);
+    const ref = watched(dir);
+    assert.throws(() => updateCriterion(dir, 4, "S04-C4", { ...claim, ref }), /Only a person can do this/);
+    const { criterion } = updateCriterion(dir, 4, "S04-C4", { ...claim, ref, confirmation: maya() });
     assert.equal(criterion.status, "complete");
+    assert.equal(criterion.confirmed.name, "Maya");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -94,6 +100,7 @@ test("advanceStage blocks missing required evidence and supports explicit user o
         evidence_type: "document",
         observer: "Greg",
         summary: "Documented in VISION.md",
+        ref: "ludic/VISION.md",
       });
     }
     const afterAdvance = advanceStage(dir, { reason: "Discovery validated" });

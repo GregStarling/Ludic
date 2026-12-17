@@ -2,6 +2,8 @@
 
 **Use when:** Evaluating whether mechanics remain interesting over time, testing emergence, mitigating dominant strategies, or creating depth without feature bloat.
 
+**Read first:** run `ludic taste` and follow what it prints (`LUDIC-M11`).
+
 ## Procedure
 
 1. Read `handbook/lifecycle/S06-depth-and-mastery.md` (`LUDIC-S06`), `handbook/principles/P04-mechanic-interactions.md` (`LUDIC-P04`), and `handbook/frameworks/emergence-and-level-design.md` (`LUDIC-F05`).

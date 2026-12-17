@@ -8,17 +8,94 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { describeBuild, findOlderEvidence } from "./build-info.mjs";
 import { getLudicVersion, loadState, checkDrift } from "./state.mjs";
 import { checkScopeCreep, probeGameProject } from "./probe.mjs";
-import { evaluateScorecard } from "./scorecard.mjs";
+import { scoreProject } from "./score-project.mjs";
 import { analyzePlaytestBundle, ingestPlaytestBundle } from "./telemetry.mjs";
-import { runSimulation } from "./sim.mjs";
+import { runProjectSimulation } from "./project-sim.mjs";
 import { diffVariants, loadTuningConfig } from "./tuning.mjs";
-import { scaffoldToy } from "./scaffold.mjs";
+import { SCAFFOLD_TEMPLATES, scaffoldToy } from "./scaffold.mjs";
 import { parseFrontmatter } from "./handbook.mjs";
+import { findMomentPicture, listMoments } from "./moments.mjs";
+import { barLines } from "./bar.mjs";
+import { openPlay } from "./play-host.mjs";
+import { checkFeel, playBotsInGame } from "./play-checks.mjs";
+import { describeTaste } from "./taste.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
+
+const NUMBERS = { type: "object", additionalProperties: { type: "number" } };
+const PLAY_STEP = {
+  type: "object",
+  description:
+    'One step: { "frames": 30, "inputs": { "move": 1 } }, or { "until": "end" | "win" | "fail" | { "state": "x", "at_least": 240 }, "max_frames": 600, "inputs": {...} }, or real keys { "keys": ["ArrowRight"], "ms": 500 }. One frame is 1/60 s. The game stands still between steps.',
+  properties: {
+    frames: { type: "integer" },
+    until: { description: "\"end\" (a win or a failure, whichever comes first), \"win\", \"fail\", the name of an event, or { state, equals | at_least | at_most }" },
+    max_frames: { type: "integer" },
+    inputs: NUMBERS,
+    keys: { type: "array", items: { type: "string" } },
+    ms: { type: "number" },
+  },
+};
+
+const PLAY_TOOLS = [
+  {
+    name: "ludic_play_start",
+    description: "Open the project's real web game in a browser that Ludic controls, paused at the start of the level. Returns the actions it knows, its state and a picture. Play by a program always counts as a bot's.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string", description: "Project directory path" },
+        page: { type: "string", description: "The page to open, if it is not index.html, such as dist/index.html" },
+        seed: { type: "integer" },
+        variant: { type: "string" },
+        set: { ...NUMBERS, description: "Values to try, by parameter name" },
+        window: { type: "boolean", description: "Show the browser to the user" },
+      },
+    },
+  },
+  {
+    name: "ludic_play",
+    description: "Play steps in the game that ludic_play_start opened. Returns for each step whether it was reached, the state after it and the events that happened, and one picture of the end.",
+    inputSchema: {
+      type: "object",
+      properties: { steps: { type: "array", items: PLAY_STEP }, look: { type: "boolean", description: "Return a picture after the last step. Default true." } },
+      required: ["steps"],
+    },
+  },
+  { name: "ludic_play_look", description: "See the game as it is now: a picture and its state.", inputSchema: { type: "object", properties: {} } },
+  {
+    name: "ludic_play_change",
+    description: "Change values or the variant in the open game without losing its state, or start the level again. Nothing is saved in the tuning file.",
+    inputSchema: {
+      type: "object",
+      properties: { set: { ...NUMBERS, description: "Values by parameter name" }, variant: { type: "string" }, restart: { type: "boolean" }, seed: { type: "integer" } },
+    },
+  },
+  { name: "ludic_play_events", description: "Read the play data of the open game: attempts, wins, failures, errors, frame times.", inputSchema: { type: "object", properties: { from: { type: "integer", description: "Leave out this many of the first events" } } } },
+  {
+    name: "ludic_moments",
+    description: "List the pictures and states that were saved at wins, failures and hesitations, newest first, from play by people and by programs. Returns the picture of the one you name, or of the newest.",
+    inputSchema: { type: "object", properties: { dir: { type: "string" }, file: { type: "string", description: "The file of a moment from an earlier list" }, limit: { type: "integer", description: "Default 10" } } },
+  },
+  { name: "ludic_play_stop", description: "Close the game that ludic_play_start opened.", inputSchema: { type: "object", properties: {} } },
+  {
+    name: "ludic_play_bots",
+    description: "Let bots play the real web game. Tells whether it can be won, how, and which inputs crash it.",
+    inputSchema: {
+      type: "object",
+      properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, runs: { type: "integer" }, seconds: { type: "number", description: "How long the searching bot may look for a way to win" }, run_seconds: { type: "number", description: "How long one try may last in the game. 60 unless you say otherwise" }, seed: { type: "integer" } },
+    },
+  },
+  {
+    name: "ludic_feel",
+    description: "Measure how the real web game answers to inputs (frames to motion, jump height and time, stopping distance, retry time) and compare that with the saved numbers.",
+    inputSchema: { type: "object", properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, save: { type: "boolean", description: "Keep these numbers as the ones to compare with" } } },
+  },
+];
 
 export const MCP_TOOLS = [
   {
@@ -27,6 +104,14 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: { dir: { type: "string", description: "Project directory path" } },
+    },
+  },
+  {
+    name: "ludic_taste",
+    description: "Read what the owner likes and dislikes in games, in their own words, and whether you may decide small taste questions. Read it before you propose or judge anything. Only the owner can confirm entries, in their terminal.",
+    inputSchema: {
+      type: "object",
+      properties: { about: { type: "string", description: "Only this topic, such as feel, look, sound" }, all: { type: "boolean" } },
     },
   },
   {
@@ -40,7 +125,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_scope_check",
-    description: "Check an early-stage (Stages 1-4) Ludic project for premature production scope creep.",
+    description: "Find scope creep: production work that is too early (Stages 1-4), and features or files that are not on the content list (Stages 5-9), with finished and remaining content.",
     inputSchema: {
       type: "object",
       properties: { dir: { type: "string", description: "Project directory path" } },
@@ -49,10 +134,14 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_evaluate_scorecard",
-    description: "Deterministically evaluate a 10-dimension Ludic Scorecard JSON payload.",
+    description: "Evaluate a 10-dimension Ludic Scorecard, and save the result in the project records when dir is a Ludic project.",
     inputSchema: {
       type: "object",
-      properties: { scorecard: { type: "object", description: "Ludic scorecard payload" } },
+      properties: {
+        scorecard: { type: "object", description: "Ludic scorecard payload" },
+        dir: { type: "string", description: "Project directory path, so the result names the game version" },
+        save: { type: "boolean", description: "False only shows the score, as an audit should. Default: true" },
+      },
       required: ["scorecard"],
     },
   },
@@ -88,6 +177,10 @@ export const MCP_TOOLS = [
       type: "object",
       properties: {
         module_path: { type: "string" },
+        dir: { type: "string", description: "Project whose tuning file to use. Default: the one the module is in." },
+        variant: { type: "string", description: "Tuning variant to play. Default: the active one." },
+        set: { type: "object", description: "Tuning values to change for this run only, such as {\"jumpVelocity\": 400}." },
+        timeout_seconds: { type: "number", description: "Stop the simulation after this long. Default 60." },
         runs_per_persona: { type: "number" },
         max_steps: { type: "number" },
         seed: { type: "number" },
@@ -111,12 +204,12 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_scaffold_toy",
-    description: "Create a Stage 4 greybox interactive toy starter (web-canvas, godot, or unity).",
+    description: "Create a Stage 4 greybox interactive toy starter. The Unreal ones are 3D and need Unreal Engine 5 on this computer.",
     inputSchema: {
       type: "object",
       properties: {
         dir: { type: "string" },
-        template: { type: "string", enum: ["web-canvas", "godot", "unity"] },
+        template: { type: "string", enum: SCAFFOLD_TEMPLATES },
         name: { type: "string" },
         force: { type: "boolean" },
       },
@@ -135,6 +228,7 @@ export const MCP_TOOLS = [
       },
     },
   },
+  ...PLAY_TOOLS,
 ];
 
 function indexHandbookEntries(repoRoot = REPO_ROOT) {
@@ -165,6 +259,96 @@ function indexHandbookEntries(repoRoot = REPO_ROOT) {
   return entries;
 }
 
+/** The game that an agent is playing. One at a time, and closed when nobody used it for a while. */
+const IDLE_MS = 15 * 60_000;
+let open = null;
+
+async function closePlay() {
+  const host = open?.host;
+  clearTimeout(open?.timer);
+  open = null;
+  await host?.close();
+}
+
+function inPlay() {
+  if (!open) throw new Error("No game is open. Call ludic_play_start first.");
+  clearTimeout(open.timer);
+  open.timer = setTimeout(closePlay, IDLE_MS);
+  open.timer.unref();
+  return open.host;
+}
+
+/** A result with a picture, which the agent sees as an image and not as text. */
+const withPicture = (data, seen) => ({ data: seen ? { ...data, picture: seen.picture } : data, image: seen ? { type: "image", data: seen.data, mimeType: seen.mimeType } : null });
+
+let playQueue = Promise.resolve();
+/** One after another, because all of them use the same game. */
+function inTurn(work) {
+  const done = playQueue.then(work);
+  playQueue = done.catch(() => {});
+  return done;
+}
+
+const playTool = (name, args, dir) => inTurn(() => runPlayTool(name, args, dir));
+
+async function runPlayTool(name, args, dir) {
+  if (name === "ludic_play_start") {
+    await closePlay();
+    const host = await openPlay(dir, { page: args.page, seed: args.seed, variant: args.variant, values: args.set, window: args.window === true });
+    open = { host, timer: null };
+    inPlay();
+    return withPicture({ ...(await host.describe()), errors: host.errors() }, await host.look("start"));
+  }
+  if (name === "ludic_play_stop") {
+    let lost = null;
+    try {
+      await open?.host.settle();
+    } catch (err) {
+      lost = `The last play data may be missing: ${err.message}`;
+    } finally {
+      await closePlay();
+    }
+    return withPicture({ closed: true, ...(lost ? { note: lost } : {}) });
+  }
+  if (name === "ludic_play_bots") return withPicture(await playBotsInGame(dir, { ...args, values: args.set }));
+  if (name === "ludic_feel") return withPicture(await checkFeel(dir, { page: args.page, variant: args.variant, values: args.set, save: args.save === true }));
+  if (name === "ludic_moments") {
+    const all = listMoments(dir);
+    const chosen = args.file ? all.find((m) => m.file === args.file) : all[0];
+    if (args.file && !chosen) throw new Error(`There is no moment ${args.file}. Call ludic_moments without a file to see them.`);
+    const picture = chosen?.picture ? findMomentPicture(dir, chosen.picture.replace(/^ludic\/moments\//, "")) : null;
+    const kind = { ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
+    return withPicture(
+      { shown: chosen ?? null, moments: all.slice(0, Math.max(1, args.limit ?? 10)).map(({ file, source, t_ms, label, variant }) => ({ file, source, t_ms, label, variant })), total: all.length },
+      picture ? { data: fs.readFileSync(picture).toString("base64"), mimeType: kind[path.extname(picture)], picture: chosen.picture } : null,
+    );
+  }
+  const host = inPlay();
+  if (name === "ludic_play_look") {
+    const seen = await host.look();
+    return withPicture({ state: seen.state, errors: host.errors() }, seen);
+  }
+  if (name === "ludic_play_events") return withPicture({ events: await host.events(args.from ?? 0) });
+  if (name === "ludic_play_change") {
+    const changed = await host.change({ variant: args.variant, values: args.set });
+    if (args.restart) await host.reset(args.seed);
+    return withPicture({ ...changed, state: (await host.describe()).state });
+  }
+  if (!Array.isArray(args.steps) || !args.steps.length) throw new Error("steps must be a list with at least one step.");
+  const from = (await host.describe()).events ?? 0;
+  const lostBefore = await host.picturesLost();
+  const steps = [];
+  for (const step of args.steps) {
+    steps.push(await host.play(step));
+    if (steps.at(-1).reached === false) break;
+  }
+  await host.settle();
+  const lost = (await host.picturesLost()) - lostBefore;
+  return withPicture({ steps, events: await host.events(from), errors: host.errors(), ...(lost ? { pictures_lost: lost } : {}) }, args.look === false ? null : await host.look("play"));
+}
+
+const PLAY_NAMES = new Set(PLAY_TOOLS.map((t) => t.name));
+
 async function executeTool(name, args = {}, context = {}) {
   const repoRoot = context.repoRoot || REPO_ROOT;
   const defaultDir = context.projectDir || process.cwd();
@@ -174,7 +358,10 @@ async function executeTool(name, args = {}, context = {}) {
       const dir = args.dir || defaultDir;
       const state = loadState(dir);
       const drift = checkDrift(dir);
-      return { state, drift };
+      return { state, drift, older_evidence: findOlderEvidence(dir, state), bar: barLines(dir, state) };
+    }
+    case "ludic_taste": {
+      return describeTaste({ about: args.about, all: args.all === true });
     }
     case "ludic_probe": {
       return probeGameProject(args.dir || defaultDir);
@@ -183,7 +370,7 @@ async function executeTool(name, args = {}, context = {}) {
       return checkScopeCreep(args.dir || defaultDir);
     }
     case "ludic_evaluate_scorecard": {
-      return evaluateScorecard(args.scorecard);
+      return scoreProject(args.dir || defaultDir, args.scorecard, { save: args.save !== false });
     }
     case "ludic_analyze_playtest": {
       let bundle = args.bundle;
@@ -199,12 +386,15 @@ async function executeTool(name, args = {}, context = {}) {
       });
     }
     case "ludic_run_sim": {
-      return runSimulation({
-        modulePath: args.module_path,
+      return runProjectSimulation(args.module_path, {
+        projectDir: args.dir,
+        variant: args.variant,
+        set: args.set,
         runsPerPersona: args.runs_per_persona ?? 50,
         maxSteps: args.max_steps ?? 500,
         seed: args.seed ?? 42,
         personas: args.personas,
+        timeoutMs: args.timeout_seconds === undefined ? undefined : args.timeout_seconds * 1000,
       });
     }
     case "ludic_tuning_diff": {
@@ -296,6 +486,10 @@ export async function handleMcpRequest(msg, context = {}) {
         const toolName = msg.params?.name;
         const toolArgs = msg.params?.arguments || {};
         try {
+          if (PLAY_NAMES.has(toolName)) {
+            const { data, image } = await playTool(toolName, toolArgs, toolArgs.dir || context.projectDir || process.cwd());
+            return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(data, null, 2) }, ...(image ? [image] : [])], structuredContent: data } };
+          }
           const out = await executeTool(toolName, toolArgs, context);
           return {
             jsonrpc: "2.0",
@@ -402,5 +596,6 @@ export function startMcpStdioServer(context = {}) {
     }
   });
 
+  rl.on("close", () => inTurn(closePlay));
   return rl;
 }

@@ -38,6 +38,8 @@ Define the emotional and experiential target so every mechanical and aesthetic d
 ## 7. Expected Artifacts
 - Experience Brief ([template](../../starter/templates/experience-brief.md)) and Emotional Pacing Plan ([template](../../starter/templates/emotional-pacing.md)) captured in `ludic/VISION.md`.
 
+- [The bar for great](../methods/great-game-bar.md) (`LUDIC-M10`): who the game is for, its peak moment, the published game it must hold up against, and the player results that count. It can wait until Stage 3, but not longer.
+
 ## 8. Recommended Experiments
 - Mood/tone contrast test: write two conflicting 1-paragraph session descriptions and pick which better honors the pillars.
 

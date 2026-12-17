@@ -2,6 +2,8 @@
 
 **Use when:** Running `/ludic experiment`, disproving or validating a risky assumption, or comparing variants without cloning the project.
 
+**Read first:** run `ludic taste` and follow what it prints (`LUDIC-M11`).
+
 ## Procedure
 
 1. Read `handbook/methods/ludic-lab.md` (`LUDIC-M01`).

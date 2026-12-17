@@ -2,6 +2,8 @@
 
 **Use when:** Defining target player feelings, peak experience moments, design pillars, player fantasy, or explicit non-goals.
 
+**Read first:** run `ludic taste` and follow what it prints (`LUDIC-M11`).
+
 ## Procedure
 
 1. Read `handbook/lifecycle/S02-experience-design.md` (`LUDIC-S02`), `handbook/principles/P01-peak-experience.md` (`LUDIC-P01`), and `handbook/principles/P07-design-for-a-feeling.md` (`LUDIC-P07`).
@@ -9,4 +11,6 @@
 3. **Emotional translation:** For each intended emotion (e.g., curiosity, dread, flow, cozy calm, strategic tension), name concrete mechanical rules, pacing valleys (`LUDIC-P06`), and sensory cues that enforce it—and flag contradictions.
 4. **Sharpen pillars & non-goals:** Limit pillars to 3–5 concrete statements that actually rule *out* tempting features. Record explicit **Non-Goals** in `ludic/VISION.md`.
 5. **Accessibility intent:** Check `handbook/frameworks/accessibility-inclusive.md` (`LUDIC-F07`) for early input/clarity assumptions that affect experience design.
-6. Update `ludic/VISION.md` and mark `S02-C1`..`S02-C3` in `ludic/STATE.json` once confirmed by the user.
+6. **Direction:** Read `handbook/methods/creative-direction.md` (`LUDIC-M07`), then fill in `ludic/ART.md`, `AUDIO.md`, `UI.md` and `STYLE.json` with the user, starting from the agreed feelings. Propose choices and let the user decide. Leave `null` where nobody has decided.
+7. **Bar for great:** Read `handbook/methods/great-game-bar.md` (`LUDIC-M10`) and write the bar with the user through `ludic bar-set`, at the latest in Stage 3. The user decides the opponent and the numbers. Say what the numbers can show, as the command prints it.
+8. Update `ludic/VISION.md` and complete `S02-C1`..`S02-C3` with `ludic criterion` (evidence type, summary, `--ref ludic/VISION.md`) once confirmed by the user.

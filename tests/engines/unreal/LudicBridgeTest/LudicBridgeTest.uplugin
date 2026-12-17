@@ -1,0 +1,10 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Ludic Bridge Test",
+	"Description": "Plays a game by itself so Ludic's own tests can check LudicBridge. Not for games.",
+	"EnabledByDefault": true,
+	"Modules": [ { "Name": "LudicBridgeTest", "Type": "Runtime", "LoadingPhase": "Default" } ],
+	"Plugins": [ { "Name": "LudicBridge", "Enabled": true } ]
+}

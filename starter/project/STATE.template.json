@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0.0",
-  "ludic_version": "1.0.0",
+  "schema_version": "1.1.0",
+  "ludic_version": "2.0.0",
   "project": {
     "name": "Example Game",
     "slug": "example-game",
@@ -32,9 +32,11 @@
   "playtests": [],
   "decisions": [],
   "backlog": [],
+  "content": { "frozen_at": null, "items": [] },
   "scorecards": [],
   "audit_baselines": [],
   "overrides": [],
+  "checks": [],
   "handoff": {
     "objective": "Clarify concept, target audience, motivations, constraints, and test the riskiest assumption cheaply.",
     "riskiest_assumption": "Unidentified — define before building.",

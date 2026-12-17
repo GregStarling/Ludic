@@ -10,7 +10,7 @@ Or via CLI in any directory (safe & idempotent; never overwrites existing files)
 ```bash
 node /path/to/Ludic/bin/ludic.mjs init --dir /path/to/my-game --name "Ripple" --genre puzzle
 ```
-This creates a self-contained `ludic/` folder containing `STATE.json` (authoritative mutable state), `VISION.md`, `DESIGN.md`, `DECISIONS.md`, `EXPERIMENTS.md`, `PLAYTESTS.md`, plus generated views (`PROGRESS.md`, `HANDOFF.md`, `BACKLOG.md`).
+This creates a self-contained `ludic/` folder containing `STATE.json` (authoritative mutable state), `VISION.md`, `DESIGN.md`, `ART.md`, `AUDIO.md`, `UI.md`, `STYLE.json`, `DECISIONS.md`, `EXPERIMENTS.md`, `PLAYTESTS.md`, plus generated views (`PROGRESS.md`, `HANDOFF.md`, `BACKLOG.md`, `CONTENT.md`).
 
 For a 48-hour jam or tiny experiment, pass `--scale lightweight`.
 
@@ -31,6 +31,14 @@ When you want ongoing lifecycle tracking for an existing project, place it at it
 node /path/to/Ludic/bin/ludic.mjs adopt --dir /path/to/existing-game --stage 5 --name "Existing Game"
 ```
 
-## 4. Learn Without AI
+## 4. Build, Measure and Release (`/ludic ship`)
+
+From the first prototype on, one command builds the game, starts the result and plays it:
+```bash
+node /path/to/Ludic/bin/ludic.mjs build --dir /path/to/my-game
+```
+When the game is nearly done, ask *"Get my game ready for itch.io."* Ludic makes a release without its own controls, checks its speed against your limits, and writes the list of what the store asks for. A person uploads and submits. See [Build, measure and release](../handbook/methods/build-and-release.md).
+
+## 5. Learn Without AI
 
 Open [handbook/INDEX.md](../handbook/INDEX.md) or browse [adapters/standalone/README.md](../adapters/standalone/README.md).

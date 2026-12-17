@@ -11,17 +11,17 @@ summary: Removing unintentional barriers using Game Accessibility Guidelines, Xb
 
 *Epistemic status: Practitioner standards (Game Accessibility Guidelines, Microsoft Xbox Accessibility Guidelines, AbleGamers APX).*
 
-Accessibility is not a late-stage compliance checkbox—decisions made in Stage 3 (input model, timing windows, contrast, text size, audio cues) determine how cleanly a game can welcome diverse players without breaking its core challenge.
+Decide this in Stage 3. The input model, timing windows, contrast, text size and audio cues chosen there decide who can play.
 
-## Three Complementary References
+## Which Reference Answers Which Question
 
-1. **Game Accessibility Guidelines ([gameaccessibilityguidelines.com](https://gameaccessibilityguidelines.com/)):** Organizes practical steps into **Basic**, **Intermediate**, and **Advanced** tiers across Motor, Cognitive, Vision, Hearing, and Speech.
-2. **Xbox Accessibility Guidelines (XAGs):** Concrete, testable engineering targets (minimum readable font scales, color-contrast ratios, full control remapping, subtitle formatting, toggle vs. hold options, haptic intensity controls).
-3. **AbleGamers APX ([accessible.games](https://accessible.games/)):** Separates **Access** (can the player perceive state and physically execute inputs?) from **Challenge** (cognitive/skill puzzles intended by the designer).
+1. **Game Accessibility Guidelines ([gameaccessibilityguidelines.com](https://gameaccessibilityguidelines.com/)):** *What first?* **Basic**, **Intermediate** and **Advanced** steps for Motor, Cognitive, Vision, Hearing and Speech.
+2. **Xbox Accessibility Guidelines (XAGs):** *Good enough?* Testable targets for text size, contrast, remapping, subtitles, toggle or hold, and haptics.
+3. **AbleGamers APX ([accessible.games](https://accessible.games/)):** *Is this barrier intended?* Separates **Access** (perceiving the state, carrying out the input) from **Challenge** (the difficulty the designer meant).
 
-## High-Leverage Baseline Practices
+## Baseline for Every Game
 
-- **Redundant signaling:** Never rely on color alone or audio alone for critical gameplay state (pair color + shape/icon + sound/caption).
-- **Input flexibility:** Support full remapping, hold-to-toggle options, and sensitivity tuning.
-- **Readable defaults:** Legible UI typography, high-contrast interactive elements, and optional screen-shake / motion reduction.
-- **Separate difficulty from access:** Allow players to tune timing forgiveness or input assistance without insulting or spoiling the core experience.
+- **Redundant signaling:** Never show critical state by color alone or sound alone.
+- **Input flexibility:** Full remapping, hold-to-toggle, sensitivity.
+- **Readable defaults:** Legible text, high contrast on interactive elements, less shake and motion as an option.
+- **Separate difficulty from access:** Let players change timing forgiveness or input assistance without a penalty or a comment.

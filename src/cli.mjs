@@ -1,0 +1,1001 @@
+/**
+ * Ludic CLI — Deterministic state, scorecard, audit, handbook verification, and installer tooling.
+ * Usage: ludic <command> [options]
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describePlayedNow, findOlderEvidence, renderOlderEvidence, writeStamp } from "./build-info.mjs";
+import { listCheckpoints, restoreCheckpoint, saveCheckpoint } from "./checkpoint.mjs";
+import {
+  initProject,
+  adoptProject,
+  loadState,
+  getStatePath,
+  askAboutCriterion,
+  updateCriterion,
+  advanceStage,
+  revisitStage,
+  addExperiment,
+  addDecision,
+  addPlaytest,
+  confirmPlaytest,
+  updateHandoff,
+  checkDrift,
+  getLudicVersion,
+  upgradeProject,
+} from "./state.mjs";
+import { withProjectLock } from "./store.mjs";
+import { runCheck } from "./evidence.mjs";
+import { buildGame } from "./build.mjs";
+import { checkPerformance } from "./perf.mjs";
+import { checkRelease } from "./release-check.mjs";
+import { askPerson } from "./person.mjs";
+import { checkPrivacyAnswers, declarePrivacy, privacyQuestion } from "./privacy.mjs";
+import { addBacklogItem, dueBacklog, titleOf, updateBacklogItem } from "./backlog.mjs";
+import { RECORD_FIELDS, approveAsset, checkAssets, recordAsset, scanAssets, writeCredits } from "./assets.mjs";
+import { addContentItem, freezeContent, updateContentItem } from "./content.mjs";
+import { renderStatusView, renderAllViews } from "./render.mjs";
+import { scoreProject } from "./score-project.mjs";
+import {
+  askAboutAnswer,
+  askAboutBar,
+  askAboutOverride,
+  askAboutResult,
+  askAboutTests,
+  barLines,
+  changedLine,
+  correctAnswer,
+  describeBar,
+  explainNumbers,
+  mentionUncounted,
+  overrideBar,
+  readBar,
+  recordPlayer,
+  recordResult,
+  forgetPlayer,
+  renderBar,
+  renderNext,
+  startTests,
+  writeBar,
+} from "./bar.mjs";
+import { validateAuditReport, diffAudits } from "./audit.mjs";
+import { verifyHandbookRepo } from "./handbook.mjs";
+import { checkInstallOptions, findInstalledTargets, installLudic, uninstallLudic } from "./install.mjs";
+import { measureContextCosts } from "./context-cost.mjs";
+import { checkScopeCreep, listGameFiles, probeGameProject } from "./probe.mjs";
+import { scaffoldToy } from "./scaffold.mjs";
+import {
+  diffVariants,
+  initTuningConfig,
+  loadTuningConfig,
+  promoteVariant,
+  validateTuningConfig,
+} from "./tuning.mjs";
+import { checkBlend, exportModel } from "./blender.mjs";
+import { checkModel } from "./models.mjs";
+import { runProjectSimulation } from "./project-sim.mjs";
+import { compareSimBaseline } from "./sim.mjs";
+import { analyzePlaytestBundle, ingestPlaytestBundle } from "./telemetry.mjs";
+import { createStudioServer } from "./studio.mjs";
+import { playSteps } from "./play-host.mjs";
+import { checkFeel, playBotsInGame, replayInGame } from "./play-checks.mjs";
+import { startMcpStdioServer } from "./mcp.mjs";
+import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
+import { STORES, prepareStore } from "./stores.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+
+const SWITCHES = new Set(["all", "allow-remote", "capture", "compare", "contradicts-ai", "force", "give-up", "help", "json", "mcp", "no-save", "override", "reject", "release", "save", "shared-state", "version", "window"]);
+const REPEATABLE = new Set(["game-origin", "path", "serve"]);
+
+/** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
+function reportMcp(results) {
+  const shown = new Set();
+  for (const { target, mcp, mcp_hint: hint } of results) {
+    if (hint) console.error(hint);
+    if (!mcp) continue;
+    if (mcp.add_yourself) {
+      if (!shown.has("user")) {
+        shown.add("user");
+        console.error(mcp.check.ok ? `MCP: the server answered and offers ${mcp.check.tools} tools.` : `MCP: the server did not answer. ${mcp.check.reason}`);
+      }
+      console.error(`MCP for ${target}: Ludic does not edit files in your home folder. ${mcp.add_yourself}`);
+      continue;
+    }
+    if (!shown.has(mcp.file)) {
+      shown.add(mcp.file);
+      if (mcp.status === "left_alone") console.error(`MCP: ${mcp.reason}`);
+      else if (mcp.check.ok) console.error(`MCP: ${mcp.status} ${mcp.file}. The server answered and offers ${mcp.check.tools} tools.`);
+      else console.error(`MCP: ${mcp.status} ${mcp.file}, but the server did not answer. ${mcp.check.reason}`);
+    }
+    console.error(`  ${target}: ${mcp.next_step}${mcp.unconfirmed ? ` ${mcp.unconfirmed}` : ""}`);
+  }
+}
+
+function parseArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--") {
+      return { positional, flags, rest: argv.slice(i + 1) };
+    }
+    if (arg.startsWith("--")) {
+      const key = arg.slice(2);
+      const next = argv[i + 1];
+      if (SWITCHES.has(key)) {
+        flags[key] = next !== "false";
+        if (next === "true" || next === "false") i += 1;
+        continue;
+      }
+      if (!next || next.startsWith("--")) {
+        throw new Error(`--${key} needs a value.`);
+      }
+      if (REPEATABLE.has(key)) {
+        (flags[key] ??= []).push(next);
+        i += 1;
+        continue;
+      }
+      if (key in flags) throw new Error(`--${key} was given twice. ${key === "set" ? "Put all values in one, for example --set a=1,b=2." : "Give it once."}`);
+      flags[key] = next;
+      i += 1;
+    } else {
+      positional.push(arg);
+    }
+  }
+  return { positional, flags, rest: [] };
+}
+
+function readValues(text) {
+  const set = {};
+  for (const pair of text ? text.split(",") : []) {
+    const [key, value] = pair.split("=");
+    if (!value || !Number.isFinite(Number(value))) throw new Error(`--set needs name=number, for example --set jumpVelocity=400,gravity=1200. "${pair}" is not that.`);
+    set[key.trim()] = Number(value);
+  }
+  return set;
+}
+
+const playOptions = (flags) => ({
+  page: flags.page,
+  variant: flags.variant,
+  values: flags.set ? readValues(flags.set) : undefined,
+  window: Boolean(flags.window),
+  serve: flags.serve,
+});
+
+/** Prints a result and ends with an error code when it did not pass. */
+function finish(result, out) {
+  const text = JSON.stringify(result, null, 2);
+  if (out) fs.writeFileSync(path.resolve(out), `${text}\n`, "utf8");
+  console.log(text);
+  if (!result.passed) process.exitCode = 1;
+}
+
+const HELP = `Ludic v${getLudicVersion()} (https://ludic.design)
+
+Usage: ludic <command> [options]
+
+Project Lifecycle & State:
+  init [--dir .] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale lightweight|standard|full]
+  adopt [--dir .] [--stage 1..9] [--reason TEXT] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale ...]
+  status [--dir .] [--json]
+  render [--dir .]
+  check [--dir .]
+  criterion --stage N --id ID --status STATUS [--evidence-type TYPE] [--observer NAME] [--summary TEXT] [--ref FILE|ID] [--date YYYY-MM-DD] [--dir .]
+      Completing one needs --evidence-type, --summary and a --ref to a project file or record ID.
+      One about people needs a playtest such as PT-001 as its --ref, and a person who confirms it in a terminal window.
+  run-check --kind accessibility|regression [--timeout SECONDS] [--dir .] -- <command>
+      Runs your test command and saves a result that production criteria can cite.
+  run-check --kind performance|style|assets [--dir .]
+      Runs Ludic's own check and saves the result. S08-C1 needs performance, S08-C2 style, and S09-C3 performance and assets.
+  advance [--dir .] [--reason TEXT] [--override --rationale TEXT --authorized-by NAME]
+  revisit --stage N --reason TEXT [--keep ID,ID --observer NAME] [--dir .]
+  experiment --hypothesis TEXT [--assumption TEXT] [--outcome TEXT] [--decision TEXT] [--learning TEXT] [--dir .]
+  decision --title TEXT --decision TEXT [--rationale TEXT] [--status TEXT] [--dir .]
+  playtest --observer NAME --findings TEXT [--hypothesis TEXT] [--testers N] [--contradicts-ai] [--dir .]
+  backlog --title TEXT [--priority high|normal|low] [--category CAT] [--target-stage N] [--rationale TEXT] [--dir .]
+  backlog-update <ID> [--status promoted|done|cut|deferred] [--reason TEXT] [--priority P] [--title TEXT] [--target-stage N] [--category CAT] [--rationale TEXT] [--dir .]
+  content --title TEXT [--tier must|should] [--status planned|in_progress|done] [--path FILE_OR_FOLDER]... [--reason TEXT] [--dir .]
+  content-update <ID> [--status planned|in_progress|done] [--tier must|should|cut] [--title TEXT] [--path FILE_OR_FOLDER]... [--reason TEXT] [--dir .]
+  content-freeze [--reason TEXT] [--dir .]
+  playtest-confirm <PT-ID> [--dir .]
+      A person who watched confirms a note made with "ludic playtest". Only then does a scorecard count it as human evidence.
+
+Bar for Great (what players must do for this game to count as great):
+  bar [--json] [--dir .]
+      Shows the bar, the tests and the next step. Start here.
+  bar-set --audience TEXT --peak TEXT --words "a, b, c, d" --against GAME --rewards none|TEXT --comparison NUMBERS
+      [--returns NUMBERS] --moment NUMBERS [--reason TEXT] [--dir .]
+      Writes it before Stage 4. NUMBERS look like "12 players, 15 minutes, pass 7, stop 3". To change it, give what is new and a --reason.
+  bar-test [comparison|returns|moment] [--reason TEXT] [--dir .]
+      Starts the tests with players. From then on, their numbers are fixed. Testing the same game again
+      after a change or stop needs a --reason, and a person confirms it.
+  bar-player <ID> --keeps ours|theirs|neither --why TEXT --knew yes|no --knows-maker yes|no --minutes N [--reason TEXT] [--dir .]
+  bar-player <ID> --class match|miss|unclear [--dir .]
+      Saves what a player said after the comparison, or lets a person correct how an answer about the moment was read.
+  bar-result comparison|returns|moment [--dir .]
+  bar-forget <TESTER-CODE> [--dir .]
+      Ends a test and records pass, change, stop or inconclusive. A person confirms it.
+  bar-override --reason TEXT [--dir .]
+      A person decides to go on against the bar. The reason stays visible.
+
+Art, Audio & Asset Records:
+  style-check [<file or folder>...] [--dir .]
+      Compare images, sounds and text sizes with ludic/STYLE.json. Lists what a person has to look at as "unchecked".
+  assets-scan [--dir .]
+  asset-record <file, folder/ or pattern>... --source made|generated|bought|downloaded|commissioned [--author NAME] [--license TEXT]
+      [--license-file FILE] [--proof TEXT] [--tool NAME --model NAME --prompt TEXT --seed N] [--human-edits TEXT] [--notes TEXT] [--dir .]
+      A folder with / at the end becomes one record. Changing the file or its origin, license or proof removes the approval.
+  asset-approve <file or pattern>... --observer NAME [--reason TEXT] [--reject] [--dir .]
+  assets-check [--release] [--dir .]
+  credits [--dir .]
+  handoff [--objective TEXT] [--risk TEXT] [--hypothesis TEXT] [--next TEXT] [--dir .]
+
+Evaluation & Audits:
+  scorecard <scorecard.json> [--no-save] [--dir .]
+      Scores it, and saves the result in the project records so that Studio shows it.
+  audit-validate <audit.json>
+  audit-diff <baseline.json> <current.json> [--json]
+  probe [--dir .] [--json]
+  scope-check [--dir .] [--json]
+
+Workbench (Runtime, Lab, Sim, Telemetry & Studio):
+  scaffold [--template web-canvas|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
+  build-stamp [--dir .]
+      Only for builds that "ludic build" cannot make. Run it right before, so their play data names the game version.
+  checkpoint --label TEXT [--dir .]
+  checkpoint-list [--dir .]
+  checkpoint-restore <ID> [--dir .]
+  export-model <file.blend> --target unity|unreal|godot|web --out <folder|file> [--blender PATH]
+  check-model <file.fbx|.glb|.gltf|.blend> [--target unity] [--max-triangles N] [--max-size METRES] [--max-texture PIXELS] [--blender PATH]
+  tuning-init [--genre action|general|puzzle|strategy|third-person|first-person] [--name "..."] [--dir .] [--force]
+  tuning-validate [<ludic.tuning.json>] [--dir .]
+  tuning-diff --a <variantA> --b <variantB> [<ludic.tuning.json>] [--dir .]
+  tuning-promote --variant <name> [--rationale TEXT] [--experiment ID] [--dir .]
+  sim <sim-module.mjs> [--variant NAME] [--set name=number,...] [--runs 50] [--max-steps 500] [--seed 42] [--timeout 60] [--baseline <file.json>] [--out <file.json>] [--dir .] [--json]
+  playtest-analyze <bundle.json> [--json]
+  playtest-ingest <bundle.json> [--observer NAME] [--hypothesis TEXT] [--contradicts-ai] [--dir .]
+  studio [--dir .] [--port 4173] [--game-port N] [--game-origin URL] [--serve .ext] [--serve path] [--shared-state] [--host 127.0.0.1 [--allow-remote]]
+  mcp [--dir .]
+
+Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts as play by a bot):
+  play [--steps FILE|'[...]'] [--look each|last|none] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Plays steps like those in ludic/drive.json and saves a picture and the state after each. Without steps it only looks.
+  play-bots [--policies random,search] [--runs 30] [--seconds 20] [--run-seconds 60] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Bots play the game itself. Fails when none can win or the game reports an error.
+  feel [--save] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Measures how the game answers to inputs. Fails when that changed since the last --save.
+  replay <recording.json> [--variant NAME] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Plays a recording again. With --variant it says when and how the run would differ.
+Taste & Options (your taste file is ~/.ludic/taste.json, or the file that LUDIC_TASTE names):
+  taste [--about TOPIC] [--budget TOKENS] [--all] [--json]
+      What the person likes and dislikes, and whether the agent may decide small taste questions. Read it first.
+  taste-add --kind liked|disliked|rejected-build|overruled --about TOPIC --words TEXT [--more QUALITY,...] [--less QUALITY,...]
+      [--like QUALITY,...] [--dislike QUALITY,...] [--strength strong|normal|slight] [--when TEXT] [--offered TEXT --chosen TEXT]
+      [--build NAME] [--chosen-variant NAME --other-variant NAME] [--against ID,...] [--holds new|each] [--old-when TEXT] [--dir .]
+      The words are the person's own. It counts only after they confirm it. A contradiction stops it until they say which holds.
+  taste-confirm [<ID>] [--holds new|each] [--when TEXT] [--old-when TEXT] [--against ID,...]
+  taste-edit <ID> [--words TEXT] [--about TOPIC] [--strength S] [--when TEXT|always] [--more Q] [--less Q] [--like Q] [--dislike Q] [--holds new|each] [--old-when TEXT] [--against ID,...]
+  taste-remove <ID>
+      Only the person can confirm, edit, remove and pick, in their own terminal.
+  taste-votes [<bundle.json>] [--me PLAYER_ID] [--about TOPIC] [--holds new|each] [--when TEXT] [--old-when TEXT] [--dir .]
+  taste-test [--pairs N --agent NAME [--compare]] [--give-up]
+      Fixes the number of pairs and the hits needed. Add all pairs before the person picks. Without options it shows the open test and all results so far.
+  taste-pair --about TOPIC --a TEXT --b TEXT [--variant-a NAME --variant-b NAME] [--drop PAIR] [--dir .]
+  taste-guess <PAIR> --choice 1|2 [--run with|without] [--agent NAME]
+  taste-pick <PAIR> --choice 1|2
+  options [<OPT-ID>] [--all] [--json] [--dir .]
+  options-new --question TEXT --about TOPIC [--at-least 3] [--dir .]
+  options-add <OPT-ID> --name TEXT --idea TEXT [--variant NAME] [--set name=number,...] [--path FILE]... [--dir .]
+  options-look <OPT-ID> <VERSION> --saw TEXT --ref PICTURE|CAPTURE|PLAYTEST|BUILD [--dir .]
+  options-reject <OPT-ID> <VERSION> --reason TEXT --because TASTE_ID|HANDBOOK_ID|PICTURE|PLAY_RESULT|REFERENCE [--dir .]
+  options-recommend <OPT-ID> <VERSION>|none --why SENTENCE [--dir .]
+      Prints the short answer for the person: pass it on as it is.
+  options-choose <OPT-ID> <VERSION> [--words TEXT --more Q|--less Q|--like Q|--dislike Q] [--strength S] [--when TEXT] [--holds new|each|both|both,new|both,each] [--old-when TEXT] [--against ID,...] [--dir .]
+      Only the person. Another choice than the recommended one also goes into their taste file.
+
+Builds, Speed & Release:
+  build [--release] [--capture] [--number N] [--from FOLDER] [--device NAME] [--window] [--serve .ext] [--unreal ENGINE_FOLDER] [--dir .]
+      Makes a numbered build in ludic-builds/, starts it and lets it play ludic/drive.json. Without --release it is for testers.
+      --capture also measures it and saves the result in ludic/captures/.
+  perf-check [<capture.json>] [--baseline <older capture.json>] [--dir .]
+      Compares the newest capture with ludic/BUDGET.json, or with an older capture.
+  release-check <folder>
+      Looks in a finished build for tuning controls, other variants and addresses on your computer.
+  store-ready --store steam|itch|ios|android|web [--dir .]
+      Writes what the store asks for into ludic/release/, with the official page behind each entry. A person submits.
+  privacy-declare --collects TEXT --sent-to TEXT --delete TEXT [--dir .]
+      A person records what the released game collects about players, where it goes and how to delete it.
+
+Repository & Installation:
+  verify-handbook [--json]
+  measure-context [--json]
+  install [--target antigravity|claude|codex|cursor|copilot|all] [--scope project|user] [--mcp] [--dir .]
+      --mcp adds Ludic's MCP server to each tool's project config and checks that it answers.
+  upgrade [--target ...] [--scope ...] [--mcp] [--dir .]   (also updates project records, with a backup)
+  uninstall [--target ...] [--scope ...] [--dir .]
+  --version | --help
+`;
+
+/** The options that the help lists for a command. --dir and --json work everywhere. */
+function optionsOf(command) {
+  let current = null;
+  const found = new Set(["dir", "json", "help", "version"]);
+  let isKnown = false;
+  for (const line of HELP.split("\n")) {
+    const start = line.match(/^ {2}([a-z][a-z-]*)(?= |$)/);
+    if (start) current = start[1];
+    if (current !== command) continue;
+    isKnown = true;
+    for (const [, name] of line.matchAll(/--([a-z][a-z-]*)/g)) found.add(name);
+  }
+  return isKnown ? found : null;
+}
+
+function differences(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** A mistyped option would otherwise be ignored without a word. */
+function refuseUnknownOptions(command, flags) {
+  const known = optionsOf(command);
+  const wrong = known && Object.keys(flags).find((name) => !known.has(name));
+  if (!wrong) return;
+  const [closest] = [...known].sort((a, b) => differences(wrong, a) - differences(wrong, b));
+  const hint = differences(wrong, closest) <= 2 ? `Did you mean --${closest}?` : `It knows ${[...known].filter((n) => !["help", "version"].includes(n)).map((n) => `--${n}`).join(", ")}.`;
+  throw new Error(`"ludic ${command}" has no option --${wrong}. ${hint} Nothing was done.`);
+}
+
+function readJsonFile(filePath) {
+  if (!filePath) throw new Error("Say which JSON file to read. See \"ludic help\".");
+  const abs = path.resolve(filePath);
+  if (!fs.existsSync(abs)) {
+    throw new Error(`File not found: ${abs}`);
+  }
+  return JSON.parse(fs.readFileSync(abs, "utf8"));
+}
+
+/** Asks the person at the terminal, when there is something that only a person may decide. */
+const confirm = async (question) => (question ? askPerson(question) : undefined);
+
+/** Says what an existing project still lacks, when it is already past the stage where the bar is written. */
+function mentionMissingBar(dir) {
+  const state = loadState(dir);
+  if (state.lifecycle.current_stage > 3 && !readBar(dir)) console.error(barLines(dir, state)[0]);
+}
+
+async function main() {
+  const { positional, flags, rest } = parseArgs(process.argv.slice(2));
+  const cmd = positional[0];
+
+  if (flags.version || cmd === "version") {
+    console.log(getLudicVersion());
+    return;
+  }
+  if (!cmd || flags.help || cmd === "help") {
+    console.log(HELP);
+    return;
+  }
+
+  refuseUnknownOptions(cmd === "validate" ? "check" : cmd, flags);
+  const dir = flags.dir || process.cwd();
+
+  if (TASTE_COMMANDS.includes(cmd)) {
+    console.log(await runTasteCommand(cmd, { positional, flags, dir, ask: askPerson, hasTerminal: Boolean(process.stdin.isTTY && process.stderr.isTTY) }));
+    return;
+  }
+
+  switch (cmd) {
+    case "init": {
+      const { report } = initProject(dir, {
+        name: flags.name,
+        genre: flags.genre,
+        platform: flags.platform,
+        engine: flags.engine,
+        scale: flags.scale || "standard",
+      });
+      console.log(JSON.stringify(report, null, 2));
+      break;
+    }
+    case "adopt": {
+      const { report } = adoptProject(dir, {
+        stage: Number(flags.stage || 1),
+        name: flags.name,
+        genre: flags.genre,
+        platform: flags.platform,
+        engine: flags.engine,
+        scale: flags.scale || "standard",
+        reason: flags.reason,
+      });
+      console.log(JSON.stringify(report, null, 2));
+      mentionMissingBar(dir);
+      break;
+    }
+    case "status": {
+      const state = loadState(dir);
+      if (flags.json) {
+        console.log(JSON.stringify({ ...state, older_evidence: findOlderEvidence(dir, state) }, null, 2));
+      } else {
+        process.stdout.write(renderStatusView(state, barLines(dir, state)) + renderOlderEvidence(findOlderEvidence(dir, state)));
+      }
+      break;
+    }
+    case "render": {
+      const written = withProjectLock(dir, () => renderAllViews(dir, loadState(dir)));
+      console.log(`Rendered ${written.length} files:\n${written.map((p) => `- ${p}`).join("\n")}`);
+      break;
+    }
+    case "check":
+    case "validate": {
+      const result = checkDrift(dir);
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.initialized || !result.clean) process.exitCode = 1;
+      break;
+    }
+    case "criterion": {
+      if (!flags.stage || !flags.id) throw new Error("Say which criterion, for example: --stage 8 --id S08-C1.");
+      const payload = {
+        status: flags.status,
+        evidence_type: flags["evidence-type"],
+        observer: flags.observer,
+        date: flags.date,
+        summary: flags.summary,
+        ref: flags.ref,
+      };
+      payload.confirmation = await confirm(askAboutCriterion(dir, flags.stage, flags.id, payload));
+      const { criterion } = updateCriterion(dir, flags.stage, flags.id, payload);
+      console.log(JSON.stringify(criterion, null, 2));
+      break;
+    }
+    case "run-check": {
+      const { ref, record } = await runCheck(dir, {
+        kind: flags.kind,
+        command: rest,
+        timeoutMs: flags.timeout === undefined ? undefined : Number(flags.timeout) * 1000,
+      });
+      console.log(JSON.stringify({ ref, ...record }, null, 2));
+      if (!record.passed) process.exitCode = 1;
+      break;
+    }
+    case "build": {
+      const result = await buildGame(dir, {
+        release: Boolean(flags.release),
+        capture: Boolean(flags.capture),
+        from: flags.from,
+        device: flags.device,
+        window: Boolean(flags.window),
+        serve: flags.serve,
+        unreal: flags.unreal,
+        number: flags.number === undefined ? undefined : Number(flags.number),
+        say: (text) => process.stderr.write(`${text}\n`),
+      });
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.passed) process.exitCode = 1;
+      break;
+    }
+    case "perf-check": {
+      const result = checkPerformance(dir, { capture: positional[1], baseline: flags.baseline });
+      console.log(JSON.stringify(result, null, 2));
+      if (result.status !== "passed") process.exitCode = 1;
+      break;
+    }
+    case "release-check": {
+      if (!positional[1]) throw new Error("Name the folder of the finished build, such as ludic-builds/12-ab34cd5/game.");
+      const result = checkRelease(positional[1]);
+      console.log(JSON.stringify(result, null, 2));
+      if (result.status !== "passed") process.exitCode = 1;
+      break;
+    }
+    case "store-ready": {
+      if (!flags.store) throw new Error(`Say which store, for example --store steam. Ludic knows ${STORES.join(", ")}.`);
+      console.log(JSON.stringify(prepareStore(dir, { store: flags.store }), null, 2));
+      break;
+    }
+    case "privacy-declare": {
+      const answers = { collects: flags.collects, sent_to: flags["sent-to"], how_to_delete: flags.delete };
+      checkPrivacyAnswers(answers);
+      const confirmation = await askPerson(privacyQuestion(answers));
+      console.log(JSON.stringify(declarePrivacy(dir, answers, confirmation), null, 2));
+      break;
+    }
+    case "advance": {
+      const state = advanceStage(dir, {
+        reason: flags.reason,
+        override: Boolean(flags.override),
+        rationale: flags.rationale,
+        authorizedBy: flags["authorized-by"] || "user",
+      });
+      console.log(`Advanced to Stage ${state.lifecycle.current_stage}.`);
+      const due = dueBacklog(state);
+      if (due.length) console.log(`Set aside until this stage:\n${due.map((b) => `- ${b.id} (${b.priority || "normal"}) ${titleOf(b)}`).join("\n")}\nDecide about each one with "ludic backlog-update ID": --status promoted, --status cut --reason TEXT, or --target-stage N to set it aside for longer.`);
+      break;
+    }
+    case "revisit": {
+      const keep = (flags.keep || "").split(",").map((id) => id.trim()).filter(Boolean);
+      const state = revisitStage(dir, flags.stage, flags.reason, { keep, observer: flags.observer });
+      console.log(`Revisited Stage ${state.lifecycle.current_stage}.`);
+      console.log(`${state.decisions.at(-1).decision}.`);
+      console.log("Tests and playtests have to happen again. A design or document may be cited again after somebody has read it again.");
+      break;
+    }
+    case "experiment": {
+      const { record } = addExperiment(dir, {
+        hypothesis: flags.hypothesis,
+        assumption: flags.assumption,
+        outcome: flags.outcome,
+        decision: flags.decision,
+        learning: flags.learning,
+      });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "decision": {
+      const { record } = addDecision(dir, {
+        title: flags.title,
+        decision: flags.decision,
+        rationale: flags.rationale,
+        status: flags.status,
+      });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "build-stamp": {
+      console.log(JSON.stringify(writeStamp(dir), null, 2));
+      break;
+    }
+    case "checkpoint": {
+      console.log(JSON.stringify(saveCheckpoint(dir, flags.label), null, 2));
+      break;
+    }
+    case "checkpoint-list": {
+      console.log(JSON.stringify(listCheckpoints(dir), null, 2));
+      break;
+    }
+    case "checkpoint-restore": {
+      if (!positional[1]) throw new Error('checkpoint-restore needs a checkpoint ID. Run "ludic checkpoint-list" to see them.');
+      console.log(JSON.stringify(restoreCheckpoint(dir, positional[1]), null, 2));
+      break;
+    }
+    case "playtest": {
+      const { record } = addPlaytest(dir, {
+        observer: flags.observer,
+        testers: flags.testers ? Number(flags.testers) : 1,
+        hypothesis: flags.hypothesis,
+        findings: flags.findings,
+        contradicts_ai: Boolean(flags["contradicts-ai"]),
+        played: describePlayedNow(dir),
+      });
+      console.log(JSON.stringify(record, null, 2));
+      console.error(`Nobody has confirmed ${record.id} yet, so scorecards do not count it as human evidence. A person who watched confirms it in a terminal with "ludic playtest-confirm ${record.id}".`);
+      break;
+    }
+    case "playtest-confirm": {
+      const id = positional[1];
+      if (!id) throw new Error('Say which playtest, for example "ludic playtest-confirm PT-001".');
+      const pt = loadState(dir).playtests.find((p) => p.id === id);
+      if (!pt) throw new Error(`There is no playtest ${id}.`);
+      const question = [`${id}, watched by ${pt.observer}: ${pt.findings}`, "You confirm that people played and that this note says what they did. Scorecards then count it as human evidence."].join("\n");
+      const { record } = confirmPlaytest(dir, id, await askPerson(question));
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "backlog": {
+      const { record } = addBacklogItem(dir, {
+        title: flags.title,
+        category: flags.category,
+        priority: flags.priority,
+        target_stage: flags["target-stage"] ? Number(flags["target-stage"]) : 8,
+        rationale: flags.rationale,
+      });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "backlog-update": {
+      const { state, record } = updateBacklogItem(dir, positional[1], {
+        title: flags.title,
+        category: flags.category,
+        priority: flags.priority,
+        status: flags.status,
+        target_stage: flags["target-stage"] ? Number(flags["target-stage"]) : undefined,
+        rationale: flags.rationale,
+        reason: flags.reason,
+      });
+      console.log(JSON.stringify(record, null, 2));
+      if (flags.status === "promoted" && state.content?.frozen_at) console.error('The content list is frozen. Add this to it with "ludic content --title TEXT --reason TEXT".');
+      break;
+    }
+    case "content": {
+      const { record } = addContentItem(dir, { title: flags.title, tier: flags.tier, status: flags.status, paths: flags.path, reason: flags.reason });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "content-update": {
+      const { record } = updateContentItem(dir, positional[1], { title: flags.title, tier: flags.tier, status: flags.status, paths: flags.path, reason: flags.reason });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "bar": {
+      const view = describeBar(dir);
+      process.stdout.write(flags.json ? `${JSON.stringify(view, null, 2)}\n` : renderBar(view));
+      break;
+    }
+    case "bar-set": {
+      const input = Object.fromEntries(["audience", "peak", "words", "against", "rewards", "comparison", "returns", "moment", "reason"].map((key) => [key, flags[key]]));
+      const version = writeBar(dir, input, { confirmation: await confirm(askAboutBar(dir, input)) });
+      console.log(flags.json ? JSON.stringify(version, null, 2) : [`Saved version ${version.version} of the bar in ludic/BAR.json.`, "", ...explainNumbers(version), "", '"ludic bar" shows the bar and the next step.'].join("\n"));
+      break;
+    }
+    case "bar-test": {
+      const confirmation = await confirm(askAboutTests(dir, positional[1], flags.reason));
+      const { version, started, not_started: waiting } = startTests(dir, positional[1], { reason: flags.reason, confirmation });
+      if (flags.json) console.log(JSON.stringify({ started, not_started: waiting }, null, 2));
+      else {
+        console.log(`Started ${started.map((t) => `${t.id} (${t.part})`).join(", ")}. Version ${version.version} of the bar judges ${started.length > 1 ? "them" : "it"}, whatever changes later.`);
+        for (const t of started.filter((s) => s.changed_since)) console.log(changedLine(t.changed_since));
+        for (const w of waiting) console.log(`Not started: ${w.part}. ${w.because}`);
+        process.stdout.write(`\n${renderNext(describeBar(dir))}`);
+      }
+      break;
+    }
+    case "bar-player": {
+      const id = positional[1];
+      if (flags.class) {
+        const confirmation = await confirm(askAboutAnswer(dir, id, flags.class));
+        console.log(JSON.stringify(correctAnswer(dir, id, flags.class, { confirmation }), null, 2));
+        break;
+      }
+      const res = recordPlayer(dir, id, { keeps: flags.keeps, why: flags.why, knew: flags.knew, knows_maker: flags["knows-maker"], minutes: flags.minutes, reason: flags.reason });
+      console.log(JSON.stringify(res, null, 2));
+      console.error(res.entered < res.planned ? `${res.entered} of ${res.planned} players have answered.` : "All players have answered. A person records the result with: ludic bar-result comparison");
+      break;
+    }
+    case "bar-forget": {
+      const { code, removed } = forgetPlayer(dir, positional[1]);
+      console.log(removed ? `Took ${code} out of ${removed} place${removed === 1 ? "" : "s"} in ludic/BAR.json. The results keep their numbers.` : `ludic/BAR.json does not hold ${code}.`);
+      break;
+    }
+    case "bar-result": {
+      if (!positional[1]) throw new Error("Say which result: ludic bar-result comparison, returns or moment.");
+      const test = recordResult(dir, positional[1], { confirmation: await confirm(askAboutResult(dir, positional[1])) });
+      console.log(flags.json ? JSON.stringify(test, null, 2) : `Recorded ${test.id}: ${test.summary}.\n"ludic bar" shows the next step.`);
+      break;
+    }
+    case "bar-override": {
+      const record = overrideBar(dir, { reason: flags.reason, confirmation: await confirm(askAboutOverride(dir, flags.reason)) });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "style-check": {
+      const { checkStyle } = await import("./style.mjs");
+      const res = await checkStyle(dir, positional.slice(1));
+      console.log(JSON.stringify(res, null, 2));
+      if (res.status !== "passed") process.exitCode = 1;
+      break;
+    }
+    case "assets-scan": {
+      console.log(JSON.stringify(scanAssets(dir), null, 2));
+      break;
+    }
+    case "asset-record": {
+      const fields = Object.fromEntries(RECORD_FIELDS.map((key) => [key, flags[key.replace("_", "-")]]));
+      const res = recordAsset(dir, positional.slice(1), fields);
+      console.log(JSON.stringify(res, null, 2));
+      if (res.approvals_cleared.length) console.error(`The approval was removed, because the file or the recorded facts changed: ${res.approvals_cleared.join(", ")}. A person has to approve again.`);
+      if (res.rejections_kept.length) console.error(`Still rejected, because the files did not change: ${res.rejections_kept.join(", ")}. Replace them, or let a person approve them.`);
+      if (res.records_kept_inside.length) console.error(`These keep their own records and are not part of the folder's record: ${res.records_kept_inside.join(", ")}.`);
+      if (res.records_still_empty.length) console.error(`Of these, nobody has said yet where they came from: ${res.records_still_empty.join(", ")}. Use "ludic asset-record" with their names.`);
+      break;
+    }
+    case "asset-approve": {
+      const { observer, reason, reject } = flags;
+      console.log(JSON.stringify(approveAsset(dir, positional.slice(1), { observer, reason, reject }), null, 2));
+      break;
+    }
+    case "assets-check": {
+      const res = checkAssets(dir, { release: Boolean(flags.release) });
+      console.log(JSON.stringify(res, null, 2));
+      if (res.status !== "passed") process.exitCode = 1;
+      break;
+    }
+    case "credits": {
+      const res = writeCredits(dir, loadState(dir).project.name);
+      console.log(JSON.stringify(res, null, 2));
+      const files = res.license_files_not_copied.map((f) => f.license_file);
+      if (files.length) console.error(`Not copied into the notices, because it is not plain text: ${files.join(", ")}. Save the license as a .txt file and record that one with --license-file.`);
+      break;
+    }
+    case "content-freeze": {
+      const content = freezeContent(dir, listGameFiles(dir), flags.reason);
+      console.log(`Frozen with ${content.items.length} items. "ludic scope-check" now reports files that none of them covers.`);
+      break;
+    }
+    case "handoff": {
+      const updates = {};
+      if (flags.objective) updates.objective = flags.objective;
+      if (flags.risk) updates.riskiest_assumption = flags.risk;
+      if (flags.hypothesis) updates.current_hypothesis = flags.hypothesis;
+      if (flags.next) updates.recommended_next_action = flags.next;
+      const state = updateHandoff(dir, updates);
+      console.log(JSON.stringify(state.handoff, null, 2));
+      break;
+    }
+    case "scorecard": {
+      const input = readJsonFile(positional[1]);
+      const result = scoreProject(dir, input, { save: !flags["no-save"] });
+      console.log(JSON.stringify(result, null, 2));
+      break;
+    }
+    case "audit-validate": {
+      const report = readJsonFile(positional[1]);
+      const result = validateAuditReport(report);
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.valid) process.exitCode = 1;
+      break;
+    }
+    case "audit-diff": {
+      const baseline = readJsonFile(positional[1]);
+      const current = readJsonFile(positional[2]);
+      const diff = diffAudits(baseline, current);
+      console.log(JSON.stringify(diff, null, 2));
+      break;
+    }
+    case "verify-handbook": {
+      const res = verifyHandbookRepo(REPO_ROOT);
+      console.log(JSON.stringify(res, null, 2));
+      if (!res.valid) process.exitCode = 1;
+      break;
+    }
+    case "measure-context": {
+      const res = measureContextCosts(REPO_ROOT);
+      if (flags.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        console.log(`Methodology: ${res.methodology}\n`);
+        for (const w of res.workflows) {
+          console.log(
+            `- ${w.label}\n  files=${w.stats.file_count} bytes=${w.stats.bytes} words=${w.stats.words} lines=${w.stats.lines} est_tokens(chars/4)=${w.stats.est_tokens_chars4} est_tokens(words*1.3)=${w.stats.est_tokens_words13}`
+          );
+          if (w.stats.missing.length) console.log(`  missing: ${w.stats.missing.join(", ")}`);
+        }
+      }
+      break;
+    }
+    case "install": {
+      const res = installLudic({
+        target: flags.target || "antigravity",
+        scope: flags.scope || "project",
+        projectDir: dir,
+        mcp: flags.mcp,
+      });
+      reportMcp(res);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "upgrade": {
+      if (!fs.existsSync(dir)) throw new Error(`Folder not found: ${path.resolve(dir)}`);
+      const scope = flags.scope || "project";
+      checkInstallOptions({ target: flags.target, scope });
+      const project = upgradeProject(dir);
+      if (project.upgraded) {
+        console.error(`Project records upgraded ${project.from} -> ${project.to}. Backup: ${project.backup}`);
+        for (const step of project.steps) console.error(`- ${step.note}`);
+        if (project.needs_evidence.length) console.error(`- These need evidence added: ${project.needs_evidence.join(", ")}`);
+      } else {
+        console.error(`Project records: ${project.reason}`);
+      }
+      if (fs.existsSync(getStatePath(dir))) mentionMissingBar(dir);
+      const target = flags.target || findInstalledTargets({ scope, projectDir: dir });
+      if (!target.length) console.error('No installed Ludic skill found here. Add one with "ludic install --target <tool>".');
+      const res = target.length ? installLudic({ target, scope, projectDir: dir, mcp: flags.mcp }) : [];
+      reportMcp(res);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "uninstall": {
+      const res = uninstallLudic({ target: flags.target, scope: flags.scope || "project", projectDir: dir });
+      if (!res.length) console.error("No installed Ludic found here, so nothing was removed.");
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "probe": {
+      const res = probeGameProject(dir);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "scope-check": {
+      const res = checkScopeCreep(dir);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "scaffold": {
+      const res = scaffoldToy(dir, {
+        template: flags.template || "web-canvas",
+        name: flags.name || "Ludic Toy",
+        force: Boolean(flags.force),
+        unreal: flags.unreal,
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "export-model": {
+      if (!positional[1]) throw new Error("export-model needs a .blend file.");
+      const res = await exportModel(positional[1], { target: flags.target, out: flags.out, blender: flags.blender });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "check-model": {
+      const file = positional[1];
+      if (!file || !fs.existsSync(file)) throw new Error("check-model needs a model file that exists.");
+      const limit = (name) => {
+        if (flags[name] === undefined) return undefined;
+        const value = Number(flags[name]);
+        if (!(value > 0)) throw new Error(`--${name} must be a number above 0.`);
+        return value;
+      };
+      const limits = {
+        target: flags.target,
+        maxTriangles: limit("max-triangles"),
+        maxSize: limit("max-size"),
+        maxTexture: limit("max-texture"),
+      };
+      const res = /\.blend$/i.test(file) ? await checkBlend(file, { blender: flags.blender, limits }) : checkModel(file, limits);
+      console.log(JSON.stringify(res, null, 2));
+      if (res.status !== "passed") process.exitCode = 1;
+      break;
+    }
+    case "tuning-init": {
+      const res = initTuningConfig(dir, {
+        genre: flags.genre,
+        game: flags.name,
+        overwrite: Boolean(flags.force),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "tuning-validate": {
+      const target = positional[1] || dir;
+      const { path: filePath, config } = loadTuningConfig(target);
+      const res = validateTuningConfig(config);
+      console.log(JSON.stringify({ path: filePath, ...res }, null, 2));
+      if (!res.valid) process.exitCode = 1;
+      break;
+    }
+    case "tuning-diff": {
+      const target = positional[1] || dir;
+      const { config } = loadTuningConfig(target);
+      const diff = diffVariants(config, flags.a || "default", flags.b || "A");
+      console.log(JSON.stringify(diff, null, 2));
+      break;
+    }
+    case "tuning-promote": {
+      const res = promoteVariant(positional[1] || dir, flags.variant, {
+        rationale: flags.rationale,
+        experimentId: flags.experiment,
+      });
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "sim": {
+      const set = readValues(flags.set);
+      if (!positional[1]) throw new Error("sim needs the path of a simulation file, for example sim.mjs");
+      const simRes = await runProjectSimulation(positional[1], {
+        projectDir: flags.dir,
+        variant: flags.variant,
+        set,
+        runsPerPersona: flags.runs ? Number(flags.runs) : 50,
+        maxSteps: flags["max-steps"] ? Number(flags["max-steps"]) : 500,
+        seed: flags.seed ? Number(flags.seed) : 42,
+        timeoutMs: flags.timeout === undefined ? undefined : Number(flags.timeout) * 1000,
+      });
+      let regression = null;
+      if (flags.baseline) {
+        const baseline = readJsonFile(flags.baseline);
+        regression = compareSimBaseline(baseline, simRes);
+      }
+      const payload = regression ? { ...simRes, regression } : simRes;
+      if (flags.out) {
+        fs.writeFileSync(path.resolve(flags.out), JSON.stringify(payload, null, 2) + "\n", "utf8");
+      }
+      console.log(JSON.stringify(payload, null, 2));
+      if (!simRes.passed || (regression && !regression.passed)) {
+        process.exitCode = 1;
+      }
+      break;
+    }
+    case "play": {
+      const given = flags.steps;
+      const steps = given === undefined ? [] : given.trim().startsWith("[") ? JSON.parse(given) : readJsonFile(given);
+      const result = await playSteps(dir, {
+        ...playOptions(flags),
+        steps: Array.isArray(steps) ? steps : steps.steps,
+        seed: flags.seed === undefined ? steps.seed : Number(flags.seed),
+        look: flags.look,
+      });
+      finish(result, flags.out);
+      break;
+    }
+    case "play-bots": {
+      const result = await playBotsInGame(dir, {
+        ...playOptions(flags),
+        runs: flags.runs === undefined ? undefined : Number(flags.runs),
+        seconds: flags.seconds === undefined ? undefined : Number(flags.seconds),
+        run_seconds: flags["run-seconds"] === undefined ? undefined : Number(flags["run-seconds"]),
+        seed: flags.seed === undefined ? undefined : Number(flags.seed),
+        policies: flags.policies?.split(","),
+      });
+      finish(result, flags.out);
+      break;
+    }
+    case "feel": {
+      finish(await checkFeel(dir, { ...playOptions(flags), save: Boolean(flags.save) }), flags.out);
+      break;
+    }
+    case "replay": {
+      if (!positional[1]) throw new Error("replay needs the file of a recording, which you download in the game's overlay (F9).");
+      finish(await replayInGame(dir, positional[1], { ...playOptions(flags), variant: undefined, against: flags.variant }), flags.out);
+      break;
+    }
+    case "playtest-analyze": {
+      const bundle = readJsonFile(positional[1]);
+      const analysis = analyzePlaytestBundle(bundle);
+      console.log(JSON.stringify(analysis, null, 2));
+      break;
+    }
+    case "playtest-ingest": {
+      const res = ingestPlaytestBundle(dir, positional[1], {
+        observer: flags.observer,
+        hypothesis: flags.hypothesis,
+        contradictsAi: Boolean(flags["contradicts-ai"]),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      const hint = res.record && mentionUncounted(dir);
+      if (hint) console.error(hint);
+      break;
+    }
+    case "studio": {
+      const srv = createStudioServer({
+        projectDir: dir,
+        port: flags.port !== undefined ? Number(flags.port) : 4173,
+        host: flags.host || "127.0.0.1",
+        allowRemote: Boolean(flags["allow-remote"]),
+        gamePort: flags["game-port"] !== undefined ? Number(flags["game-port"]) : undefined,
+        gameOrigins: (flags["game-origin"] || []).flatMap((v) => v.split(",")),
+        serve: flags.serve || [],
+        sharedState: Boolean(flags["shared-state"]),
+        onRefusedGame: (origin) =>
+          console.log(`A page at ${origin} tried to send play data and was refused. If it is your game, restart Studio with --game-origin ${origin}`),
+      });
+      const started = await srv.start();
+      console.log(`Ludic Studio running at ${started.openUrls.join(" or ")} (project: ${path.resolve(dir)})`);
+      if (srv.remote) console.log("Anyone with a full address can view and change this project. Traffic is not encrypted, so use a network you trust.");
+      console.log("Press Ctrl+C to stop.");
+      for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, async () => {
+        await srv.stop();
+        process.exit(0);
+      });
+      break;
+    }
+    case "mcp": {
+      startMcpStdioServer({ projectDir: dir });
+      break;
+    }
+    default:
+      console.error(`Unknown command "${cmd}". Run "ludic --help" for usage.`);
+      process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  console.error(`Error: ${err.message}`);
+  process.exitCode = 1;
+});

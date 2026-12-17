@@ -1,8 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
+import { writeFileAtomic } from "./store.mjs";
+import { barLines } from "./bar.mjs";
+import { dueBacklog, sortBacklog, titleOf } from "./backlog.mjs";
 import { getStageDefinition } from "./stages.mjs";
 
+/** Pages made from STATE.json, which people read but do not edit. */
+export const GENERATED_VIEWS = ["PROGRESS.md", "HANDOFF.md", "BACKLOG.md", "CONTENT.md"];
+
 const GENERATED_HEADER = "<!-- Generated deterministically from ludic/STATE.json — do not edit manually; update STATE.json or run `ludic render`. -->\n\n";
+
+/** Text for one table cell. */
+const cell = (text) => String(text ?? "").replace(/\s+/g, " ").replace(/\|/g, "\\|").trim() || "—";
 
 function statusLabel(status) {
   const map = {
@@ -16,14 +25,17 @@ function statusLabel(status) {
   return map[status] || status;
 }
 
-export function renderStatusView(state) {
+/** Criteria finished before evidence was required do not count until evidence is added. Nor do those about people until a person confirms them. */
+const needsEvidence = (c) => c.legacy_unverified || (c.human_only && c.status === "complete" && !c.confirmed);
+const isSatisfied = (c) => !needsEvidence(c) && ["complete", "waived", "inapplicable"].includes(c.status);
+
+/** `bar` holds the lines about the bar for great, from barLines(). */
+export function renderStatusView(state, bar = []) {
   const curNum = state.lifecycle.current_stage;
   const stageDef = getStageDefinition(curNum);
   const stageState = state.stages[String(curNum)];
   const total = stageState.criteria.length;
-  const satisfied = stageState.criteria.filter((c) =>
-    ["complete", "waived", "inapplicable"].includes(c.status)
-  ).length;
+  const satisfied = stageState.criteria.filter(isSatisfied).length;
 
   const lines = [
     `${state.project.name} | Development review`,
@@ -37,15 +49,18 @@ export function renderStatusView(state) {
 
   for (const c of stageState.criteria) {
     const ev = c.evidence_type ? `${c.evidence_type}${c.observer ? ` (${c.observer})` : ""}` : "—";
-    lines.push(`| ${c.id}: ${c.title} | ${statusLabel(c.status)} | ${ev} |`);
+    lines.push(`| ${c.id}: ${c.title} | ${needsEvidence(c) ? "Needs evidence" : statusLabel(c.status)} | ${ev} |`);
   }
 
   lines.push("");
+  if (bar.length) lines.push(...bar, "");
   lines.push(`Biggest unresolved risk • ${state.handoff.riskiest_assumption}`);
   lines.push(`Recommended next action • ${state.handoff.recommended_next_action}`);
 
-  const deferred = state.backlog.filter((b) => b.status === "deferred").map((b) => b.title);
-  lines.push(`Deferred ideas • ${deferred.length ? deferred.join(", ") : "None recorded yet."}`);
+  const due = dueBacklog(state);
+  const later = sortBacklog(state.backlog).filter((b) => b.status === "deferred" && !due.includes(b)).map(titleOf);
+  if (due.length) lines.push(`Set aside until now • ${due.map((b) => `${b.id} ${titleOf(b)}`).join(", ")}`);
+  lines.push(`Deferred ideas • ${later.length ? later.join(", ") : "None recorded yet."}`);
   lines.push(
     `Available actions • ${(state.handoff.available_actions || []).join(", ")}.`
   );
@@ -53,7 +68,7 @@ export function renderStatusView(state) {
   return lines.join("\n") + "\n";
 }
 
-export function renderProgressMarkdown(state) {
+export function renderProgressMarkdown(state, bar) {
   const lines = [
     GENERATED_HEADER + `# ${state.project.name} — Progress`,
     "",
@@ -70,14 +85,14 @@ export function renderProgressMarkdown(state) {
 
   for (let s = 1; s <= 9; s += 1) {
     const st = state.stages[String(s)];
-    const done = st.criteria.filter((c) => ["complete", "waived", "inapplicable"].includes(c.status)).length;
+    const done = st.criteria.filter(isSatisfied).length;
     lines.push(`| ${s} | ${st.name} | ${st.status} | ${done} / ${st.criteria.length} |`);
   }
 
   lines.push("");
   lines.push("## Active Stage Checklist");
   lines.push("");
-  lines.push(renderStatusView(state).trimEnd());
+  lines.push(renderStatusView(state, bar).trimEnd());
 
   if (state.overrides.length > 0) {
     lines.push("");
@@ -91,7 +106,7 @@ export function renderProgressMarkdown(state) {
   return lines.join("\n") + "\n";
 }
 
-export function renderHandoffMarkdown(state) {
+export function renderHandoffMarkdown(state, bar = []) {
   const curNum = state.lifecycle.current_stage;
   const stageDef = getStageDefinition(curNum);
   const recentExps = state.experiments.slice(-3);
@@ -111,6 +126,7 @@ export function renderHandoffMarkdown(state) {
     `- **Current Hypothesis:** ${state.handoff.current_hypothesis}`,
     `- **Recommended Next Action:** ${state.handoff.recommended_next_action}`,
     "",
+    ...(bar.length ? ["## Bar for Great", "", ...bar.map((line) => `- ${line}`), ""] : []),
     "## Open Questions",
     "",
   ];
@@ -124,6 +140,11 @@ export function renderHandoffMarkdown(state) {
   }
 
   lines.push("");
+  const due = dueBacklog(state);
+  if (due.length) {
+    lines.push("## Set Aside Until This Stage", "", "Promote, cut or defer each of these again.", "");
+    lines.push(...due.map((b) => `- **${b.id}** (${b.priority || "normal"}): ${titleOf(b)} — ${b.rationale}`), "");
+  }
   lines.push("## Recent Experiments & Decisions");
   lines.push("");
   if (recentExps.length === 0 && recentDecs.length === 0) {
@@ -146,34 +167,46 @@ export function renderBacklogMarkdown(state) {
     "",
     "Deferred ideas and features saved to protect active stage focus.",
     "",
-    "| ID | Item | Category | Target Stage | Status | Rationale |",
-    "| :--- | :--- | :--- | :--- | :--- | :--- |",
+    "| ID | Item | Priority | Category | Target Stage | Status | Rationale |",
+    "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
   ];
 
   if (state.backlog.length === 0) {
-    lines.push("| — | No deferred items recorded yet | — | — | — | — |");
+    lines.push("| — | No deferred items recorded yet | — | — | — | — | — |");
   } else {
-    for (const b of state.backlog) {
-      lines.push(`| ${b.id} | ${b.title} | ${b.category} | Stage ${b.target_stage} | ${b.status} | ${b.rationale} |`);
+    for (const b of sortBacklog(state.backlog)) {
+      const why = b.status_reason ? `${b.rationale} ${b.status}: ${b.status_reason}` : b.rationale;
+      lines.push(`| ${b.id} | ${cell(titleOf(b))} | ${b.priority || "normal"} | ${cell(b.category)} | Stage ${b.target_stage} | ${b.status} | ${cell(why)} |`);
     }
   }
 
   return lines.join("\n") + "\n";
 }
 
+export function renderContentMarkdown(state) {
+  const { frozen_at, items } = state.content || { frozen_at: null, items: [] };
+  const lines = [
+    GENERATED_HEADER + `# ${state.project.name} — Content List`,
+    "",
+    frozen_at ? `Frozen on ${frozen_at.slice(0, 10)}. Every change of scope since then is in the decisions, with its reason.` : "Not frozen yet. Entering Stage 8 freezes it.",
+    "",
+    "| ID | Item | Tier | Status | Files |",
+    "| :--- | :--- | :--- | :--- | :--- |",
+    ...["must", "should", "cut"].flatMap((tier) => items.filter((item) => item.tier === tier))
+      .map((item) => `| ${item.id} | ${cell(item.title)} | ${item.tier} | ${item.tier === "cut" ? "—" : item.status.replace("_", " ")} | ${cell((item.paths || []).join(", "))} |`),
+  ];
+  if (!items.length) lines.push("| — | Nothing listed yet | — | — | — |");
+  return lines.join("\n") + "\n";
+}
+
 export function renderAllViews(projectDir, state) {
   const ludicDir = path.join(path.resolve(projectDir), "ludic");
   fs.mkdirSync(ludicDir, { recursive: true });
-  const files = [
-    { name: "PROGRESS.md", content: renderProgressMarkdown(state) },
-    { name: "HANDOFF.md", content: renderHandoffMarkdown(state) },
-    { name: "BACKLOG.md", content: renderBacklogMarkdown(state) },
-  ];
-  const written = [];
-  for (const f of files) {
-    const outPath = path.join(ludicDir, f.name);
-    fs.writeFileSync(outPath, f.content, "utf8");
-    written.push(outPath);
-  }
-  return written;
+  const render = [renderProgressMarkdown, renderHandoffMarkdown, renderBacklogMarkdown, renderContentMarkdown];
+  const bar = barLines(projectDir, state);
+  return GENERATED_VIEWS.map((name, i) => {
+    const outPath = path.join(ludicDir, name);
+    writeFileAtomic(outPath, render[i](state, bar));
+    return outPath;
+  });
 }

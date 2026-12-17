@@ -5,7 +5,12 @@
  * - Separates evidence tracks and confidence from numeric scores.
  * - Never counts "untested" as 0; distinguishes "untested" from "inapplicable".
  * - Enforces critical weakness overrides on top-line recommendations.
+ * - Says how much of the score rests on people, and gives no top verdict when that is too little.
  */
+
+/** The share of the scored weight that must rest on human evidence before a game can be called a strong candidate. */
+export const MIN_HUMAN_SHARE_PCT = 50;
+const HUMAN_TRACKS = ["human_playtest", "behavioral_observed"];
 
 export const SCORECARD_DIMENSIONS = [
   { key: "core_interaction", label: "Core interaction", defaultWeight: 20 },
@@ -144,7 +149,12 @@ export function resolveWeights(genrePreset = "general", customWeights = null) {
   return { ...preset };
 }
 
-export function evaluateScorecard(input) {
+/**
+ * `playtests` lists what may be cited as evidence about people: the IDs and bundles of the project's confirmed playtests.
+ * With it, a dimension that claims human evidence counts as such only when its evidence_ref names one. Without it nobody
+ * checked. `unconfirmed` lists the playtest notes that no person confirmed, so the result can name them.
+ */
+export function evaluateScorecard(input, { playtests, unconfirmed = [] } = {}) {
   if (!input || typeof input !== "object") {
     throw new Error("Scorecard input must be an object.");
   }
@@ -162,6 +172,9 @@ export function evaluateScorecard(input) {
   const inapplicableDimensions = [];
   const scoredDimensions = [];
   const contradictions = [];
+  const unbacked = [];
+  const notConfirmed = [];
+  let humanWeight = 0;
 
   const trackStats = Object.fromEntries(
     EVIDENCE_TRACKS.map((t) => [t, { count: 0, weight: 0, weightedSum: 0, average: null }])
@@ -214,6 +227,13 @@ export function evaluateScorecard(input) {
 
     evaluatedWeight += weight;
     weightedSum += entry.score * weight;
+
+    if (HUMAN_TRACKS.includes(entry.evidence_track)) {
+      const cited = String(entry.evidence_ref ?? "").split(",").map((ref) => ref.trim());
+      if (!playtests || cited.some((ref) => playtests.includes(ref))) humanWeight += weight;
+      else if (cited.some((ref) => unconfirmed.includes(ref))) notConfirmed.push(...cited.filter((ref) => unconfirmed.includes(ref)));
+      else unbacked.push(dim.label);
+    }
 
     const track = trackStats[entry.evidence_track];
     track.count += 1;
@@ -268,8 +288,8 @@ export function evaluateScorecard(input) {
     });
   }
 
-  const hasHumanEvidence =
-    trackStats.human_playtest.count > 0 || trackStats.behavioral_observed.count > 0;
+  const hasHumanEvidence = humanWeight > 0;
+  const humanSharePct = evaluatedWeight > 0 ? Number(((humanWeight / evaluatedWeight) * 100).toFixed(1)) : 0;
 
   const overrideReasons = [];
   if (criticalWeaknesses.some((w) => w.severity === "P0")) {
@@ -296,6 +316,21 @@ export function evaluateScorecard(input) {
     caveats.push("Stage 7+ requires human playtest evidence before advancing.");
   }
 
+  if (notConfirmed.length) {
+    const ids = [...new Set(notConfirmed)];
+    caveats.push(`Not counted as human evidence, because nobody confirmed ${ids.join(", ")}. A person who watched confirms a note in a terminal with "ludic playtest-confirm ${ids[0]}".`);
+  }
+  if (unbacked.length) {
+    caveats.push(`Not counted as human evidence, because evidence_ref names no playtest of this project: ${unbacked.join(", ")}.`);
+  } else if (hasHumanEvidence && !playtests) {
+    caveats.push("Nobody checked that the human evidence exists, because this was scored without project records.");
+  }
+  const wouldBeTop = normalizedScore >= 7.5 && coveragePct >= 75;
+  const tooFewPeople = humanSharePct < MIN_HUMAN_SHARE_PCT;
+  if (wouldBeTop && hasHumanEvidence && tooFewPeople) {
+    caveats.push(`The top verdict is withheld: ${humanSharePct}% of the scored weight rests on human evidence, and it takes ${MIN_HUMAN_SHARE_PCT}%.`);
+  }
+
   let recommendation = "INSUFFICIENT_EVIDENCE";
   if (overrideTriggered) {
     recommendation = "REVISE_OR_HOLD";
@@ -303,8 +338,8 @@ export function evaluateScorecard(input) {
     recommendation = "INSUFFICIENT_EVIDENCE";
   } else if (!hasHumanEvidence) {
     recommendation = normalizedScore >= 6.5 ? "PROCEED_TO_HUMAN_VALIDATION" : "ITERATE_BEFORE_VALIDATION";
-  } else if (normalizedScore >= 7.5 && coveragePct >= 75) {
-    recommendation = "STRONG_CANDIDATE";
+  } else if (wouldBeTop) {
+    recommendation = tooFewPeople ? "PROCEED_TO_HUMAN_VALIDATION" : "STRONG_CANDIDATE";
   } else if (normalizedScore >= 5.5) {
     recommendation = "ITERATE_TARGETED_GAPS";
   } else {
@@ -324,6 +359,8 @@ export function evaluateScorecard(input) {
     inapplicable_weight: inapplicableWeight,
     coverage_pct: coveragePct,
     has_human_evidence: hasHumanEvidence,
+    human_share_pct: humanSharePct,
+    min_human_share_pct: MIN_HUMAN_SHARE_PCT,
     evidence_tracks: trackStats,
     contradictions,
     critical_weaknesses: criticalWeaknesses,

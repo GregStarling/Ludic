@@ -13,39 +13,35 @@ summary: Applying SDT, Cognitive Load Theory, and Flow theory—including explic
 
 *Epistemic status: Established research (Ryan, Rigby, & Przybylski, 2006, DOI: 10.1007/s11031-006-9051-8).*
 
-Empirical studies demonstrate that sustained intrinsic enjoyment in games tracks three basic psychological needs:
+Enjoyment of games goes together with three needs. Name the one that a feature serves.
 
-- **Autonomy:** Meaningful choice—acting from volition rather than forced rails or manipulative timers.
-- **Competence:** Feeling capable and seeing skill meaningfully affect outcomes.
-- **Relatedness:** Authentic connection to other players, characters, or a living world.
+- **Autonomy:** Acting by choice, not on rails or under manipulative timers.
+- **Competence:** Seeing one's own skill change the outcome.
+- **Relatedness:** Real connection to other players, characters or a living world.
 
-**Diagnostic signal:** If players comply only because of daily streaks, FOMO timers, or sunk-cost currencies, extrinsic pressure has replaced autonomy.
+**Diagnostic signal:** If players return only for daily streaks, FOMO timers or sunk-cost currencies, pressure has replaced autonomy.
 
 ## 2. Flow Theory — Value and Explicit Limits
 
 *Epistemic status: Established psychology (Csikszentmihalyi, 1990), **contested when treated as a universal game design rule**.*
 
-Flow occurs when perceived challenge matches player skill, goals are clear, and feedback is immediate. Too much challenge causes anxiety; too little causes boredom.
-
-**Where Flow theory fails or misleads:**
-- **Horror and survival games** deliberately create helplessness and spikes of dread that violate smooth flow.
-- **Reflective, tragic, or comedic games** rely on awkward friction, stillness, or narrative disruption.
-- **Strategic/turn-based games** thrive on deliberate cognitive pauses to weigh long-term tradeoffs rather than continuous trance-like absorption.
-- **Recovery beats:** Constant peak intensity causes fatigue; healthy pacing alternates tension with relief ([`LUDIC-P06`](../principles/P06-emotional-rhythm.md)).
+Flow needs challenge that matches skill, clear goals and immediate feedback. Too much challenge causes anxiety, too little boredom. Do not smooth the curve for:
+- **Horror and survival games,** which need helplessness and spikes of dread.
+- **Reflective, tragic, or comedic games,** which rely on friction, stillness or disruption.
+- **Strategic/turn-based games,** which need pauses to weigh tradeoffs.
+- **Recovery beats:** Constant intensity tires, so alternate tension with relief ([`LUDIC-P06`](../principles/P06-emotional-rhythm.md)).
 
 ## 3. Cognitive Load Theory
 
 *Epistemic status: Established educational psychology (Sweller, 1988).*
 
-Working memory is sharply limited. Distinguish three kinds of load:
-- **Intrinsic load:** Complexity inherent to the meaningful decisions of the game.
-- **Extraneous load:** Friction caused by cluttered HUDs, ambiguous icons, unreadable fonts, or inconsistent controls.
-- **Germane load:** Mental effort spent building useful mental models and strategies.
-
-**Ludic rule:** Ruthlessly eliminate **extraneous** cognitive load so players can spend their attention on **intrinsic** and **germane** mastery.
+Working memory is small. When players are overwhelmed, remove **extraneous** load before you simplify the decisions.
+- **Intrinsic load:** Complexity of the game's meaningful decisions.
+- **Extraneous load:** Cluttered HUDs, ambiguous icons, unreadable fonts, inconsistent controls.
+- **Germane load:** Effort spent building useful mental models and strategies.
 
 ## 4. Intrinsic vs. Extrinsic Motivation
 
 *Epistemic status: Established research.*
 
-Intrinsic motivation arises from the activity itself (curiosity, mastery, expression). Extrinsic rewards (XP bars, badges, loot drops) can scaffold onboarding or milestone celebration, **but** when slapped onto weak gameplay, they mask the absence of core fun—and cause rapid churn once rewards plateau.
+Intrinsic motivation comes from the activity itself (curiosity, mastery, expression). Extrinsic rewards (XP bars, badges, loot drops) can support onboarding and milestones, but they hide weak gameplay. Test the core without them first.

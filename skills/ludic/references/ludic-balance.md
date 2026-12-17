@@ -2,6 +2,8 @@
 
 **Use when:** Reviewing or tuning difficulty curves, randomness, risk/reward, retry friction, or progression balance.
 
+**Read first:** run `ludic taste` and follow what it prints (`LUDIC-M11`).
+
 ## Procedure
 
 1. Read `handbook/principles/P05-instructive-failure.md` (`LUDIC-P05`), `handbook/principles/P06-emotional-rhythm.md` (`LUDIC-P06`), and `handbook/principles/P12-diagnose-before-prescribing.md` (`LUDIC-P12`).

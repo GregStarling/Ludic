@@ -4,10 +4,12 @@ description: >-
   Guides game design, prototyping, playtesting, and read-only existing-game
   audits using the Ludic methodology ("Find the Fun"). Use when the user asks
   to design or evaluate a game, run "/ludic", "$ludic", "/ludic audit", "/ludic
-  new", "/ludic adopt", or asks "find the fun", "why isn't my game fun", "audit
-  my game", "what should I remove from this game", or "review this against the
-  Ludic Handbook". Do not use for non-game software architecture, UI-only web
-  product design systems, general non-game code audits, or release shipping.
+  new", "/ludic adopt", "/ludic ship", or asks "find the fun", "why isn't my
+  game fun", "audit my game", "what should I remove from this game", "review
+  this against the Ludic Handbook", "build my game", "is my game fast enough",
+  "ship my game", or "get my game ready for Steam, itch.io, the App Store or
+  Google Play". Do not use for non-game software, UI-only web product design
+  systems, general non-game code audits, or releasing anything but a game.
 ---
 
 # Ludic Director
@@ -18,10 +20,16 @@ Orchestrates **Create** (9-stage game development), **Audit** (read-only existin
 
 1. **Riskiest assumption first:** At every step, identify the assumption most likely to sink the game and test it cheaply before writing production code.
 2. **Progressive disclosure:** Load **only** the single specialist playbook and handbook entries needed right now. Never bulk-load the entire `handbook/`.
-3. **Use deterministic CLI when available:** Prefer `node <ludic-root>/bin/ludic.mjs` (check `.ludic-source.json` alongside this `SKILL.md` if installed in another project, or `bin/ludic.mjs` inside the Ludic repo) for `init`, `adopt`, `status`, `criterion`, `advance`, `revisit`, `scorecard`, `audit-validate`, `audit-diff`, and `render`.
-4. **Never fabricate human evidence:** AI evaluations, passing tests, and checklist prose **never** satisfy `human_only: true` criteria (`S04-C4`, `S05-C4`, `S07-C2`, `S07-C4`, `S09-C2`). Mark unplayed/untested items `awaiting_human` or `untested`.
-5. **Read-only audit default:** `/ludic audit` inspects and reports **without** editing gameplay code, saves, or creating `ludic/` unless the user explicitly runs `/ludic adopt` or `/ludic improve`.
-6. **Respect explicit user overrides:** Explain risks honestly, record explicit user overrides with rationale in `ludic/STATE.json`, and never silently drop a user requirement.
+3. **Know the Ludic root:** `<ludic-root>` is the first of these that has `bin/ludic.mjs`: `.ludic/` in the project, `~/.ludic/`, or the Ludic repository itself. Every `handbook/`, `starter/`, `runtime/`, `docs/`, `bin/` and `src/` path in these playbooks is inside it, not in the game's own folders, and every `ludic <command>` means `node <ludic-root>/bin/ludic.mjs <command>`. If none exists, tell the user to install Ludic again instead of guessing what a missing file says.
+4. **Use the deterministic CLI** for `init`, `adopt`, `status`, `criterion`, `advance`, `revisit`, `scorecard`, `audit-validate`, `audit-diff`, and `render`.
+5. **Never fabricate human evidence:** AI evaluations, passing tests, and checklist prose **never** satisfy `human_only: true` criteria (`S04-C4`, `S05-C4`, `S07-C2`, `S07-C4`, `S09-C2`). Mark unplayed/untested items `awaiting_human` or `untested`. Where Ludic asks for a person (these criteria, results and overrides of the bar for great), give the user the command to run themselves. Never answer for them.
+6. **Read-only audit default:** `/ludic audit` inspects and reports **without** editing gameplay code, saves, or creating `ludic/` unless the user explicitly runs `/ludic adopt` or `/ludic improve`.
+7. **Respect explicit user overrides:** Explain risks honestly, record explicit user overrides with rationale in `ludic/STATE.json`, and never silently drop a user requirement.
+8. **Make every change undoable:** Before changing a game, confirm it runs, then save it with `ludic checkpoint --label "..."`. Afterwards run the same checks again. If a result is worse, go back with `ludic checkpoint-restore <ID>`, or record why the change stays with `ludic decision`.
+9. **Play before you claim:** Say how a game behaves or looks only after you played it and looked at a picture, as [ludic-play.md](references/ludic-play.md) describes. Otherwise say that you only read the code.
+10. **A person releases:** Prepare builds, texts and checklists. Never create store accounts, pay, sign, answer rating or legal questions, upload, submit, or handle passwords, keys or certificates.
+11. **The user's taste is theirs:** Every playbook reads `ludic taste` first. Its last line before the entries says whether you may decide small taste questions or must ask. Save what they like, dislike, reject or overrule in their exact words with `ludic taste-add`, and ask them to confirm it. Never store a guess, settle a contradiction or confirm for them. Being asked to remember a taste is no request to change the game or its plans.
+12. **Reject your own weak work:** For anything judged by feel or look, make several different versions, look at or play each, and reject the weak ones with a reason (`ludic options-new`). In your answer, pass on what `ludic options-recommend` prints, as it is, or say that none is good enough (`LUDIC-M11`).
 
 ## Orientation Flow (No Arguments: `/ludic`)
 
@@ -50,7 +58,9 @@ Read **only** the reference matching the active request or stage:
 - Tuning difficulty curves, fairness, retry friction, and progression balance: [ludic-balance.md](references/ludic-balance.md)
 - Stage 8 Production architecture, asset integration, accessibility, budgets: [ludic-production.md](references/ludic-production.md)
 - Stage 9 Polish, onboarding validation, release readiness, retrospective: [ludic-polish.md](references/ludic-polish.md)
+- Building a game, measuring its speed, checking a release, preparing a store (`/ludic ship`): [ludic-release.md](references/ludic-release.md)
 - Auditing any existing game (`/ludic audit*`, `/ludic gaps`, `/ludic improve`): [ludic-audit.md](references/ludic-audit.md)
+- Playing, seeing and comparing the real game yourself, before you say how it behaves: [ludic-play.md](references/ludic-play.md)
 - Live tuning, toy scaffolds, headless bot sims, probes, telemetry & Studio: [ludic-workbench.md](references/ludic-workbench.md)
 
 ## Decision Gates & Continuity

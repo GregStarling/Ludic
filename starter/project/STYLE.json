@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "feelings": [],
+  "visual": {
+    "palette": null,
+    "palette_tolerance": 6,
+    "palette_coverage": 95,
+    "contrast_pairs": null,
+    "pixel_scale": null,
+    "texels_per_metre": null,
+    "max_image_size": null,
+    "shape_language": null,
+    "line_weight": null,
+    "lighting": null,
+    "animation_style": null,
+    "references": null,
+    "banned_looks": null,
+    "data_textures": ["**/*_normal.*", "**/*_n.*", "**/*_roughness.*", "**/*_metallic.*", "**/*_ao.*", "**/*_orm.*", "**/*_mask.*", "**/*_height.*"]
+  },
+  "audio": {
+    "sound_palette": null,
+    "music_intent": null,
+    "mix_priorities": null,
+    "loudness": null,
+    "max_peak_db": -1,
+    "sample_rates": null
+  },
+  "ui": {
+    "hud_hierarchy": null,
+    "component_states": null,
+    "type_scale": null,
+    "min_text_px": null,
+    "min_contrast": 4.5
+  },
+  "exceptions": []
+}

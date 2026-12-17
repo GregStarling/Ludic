@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "platforms": {
+    "all": {
+      "p95_ms": null,
+      "p99_ms": null,
+      "memory_mb": null,
+      "load_ms": null,
+      "build_mb": null
+    }
+  }
+}

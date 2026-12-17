@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkScopeCreep, detectEngine, probeGameProject } from "../src/probe.mjs";
+import { addContentItem, freezeContent } from "../src/content.mjs";
+import { checkScopeCreep, listGameFiles, detectEngine, probeGameProject } from "../src/probe.mjs";
 import { snapshotDirectoryHashes } from "../src/audit.mjs";
 import { adoptProject, initProject } from "../src/state.mjs";
 
@@ -57,7 +58,7 @@ test("detectEngine identifies Godot and Unity and probe catches missing dt & unc
   }
 });
 
-test("checkScopeCreep warns on Stage <= 4 premature auth/billing and stays quiet at Stage 8", () => {
+test("checkScopeCreep warns on Stage <= 4 premature auth/billing, and at Stage 8 about what is not on the content list", () => {
   const dir = makeTempDir("ludic-scope-");
   try {
     initProject(dir, { name: "Scope Toy" });
@@ -70,8 +71,10 @@ test("checkScopeCreep warns on Stage <= 4 premature auth/billing and stays quiet
     try {
       adoptProject(dir8, { stage: 8, name: "Prod Game" });
       fs.writeFileSync(path.join(dir8, "auth.js"), "export function loginOAuth() {}");
-      const stage8Check = checkScopeCreep(dir8);
-      assert.equal(stage8Check.warnings.length, 0);
+      assert.deepEqual(checkScopeCreep(dir8).warnings.map((w) => w.category), ["no_content_list", "auth"]);
+      addContentItem(dir8, { title: "Sign in", tier: "must", paths: ["auth.js"] });
+      freezeContent(dir8, listGameFiles(dir8));
+      assert.deepEqual(checkScopeCreep(dir8).warnings, []);
     } finally {
       fs.rmSync(dir8, { recursive: true, force: true });
     }

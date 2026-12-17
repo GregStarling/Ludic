@@ -1,13 +1,15 @@
 /**
  * Ludic Studio — Zero-dependency local HTTP bridge & visual workbench server.
- * Default binds strictly to 127.0.0.1 with path-traversal protection on static routes.
+ * See src/studio-guard.mjs for who may connect and which files are served.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { checkDrift, getLudicDir, getStatePath, loadState } from "./state.mjs";
+import { isTesterId, testerIdFor } from "./privacy.mjs";
+import { assertRecordsWritable, checkDrift, getLudicDir, getStatePath, loadState, validateState } from "./state.mjs";
 import { probeGameProject } from "./probe.mjs";
 import {
   diffVariants,
@@ -17,25 +19,54 @@ import {
   resolveTuningPath,
   validateTuningConfig,
 } from "./tuning.mjs";
-import { analyzePlaytestBundle, ingestPlaytestBundle } from "./telemetry.mjs";
+import { cleanPlayedBuild, cleanPlayedTuning, createStamp, stampPath } from "./build-info.mjs";
+import { PLAY_SOURCES, analyzePlaytestBundle, ingestPlaytestBundle, isConfirmed } from "./telemetry.mjs";
+import { listPlaytests } from "./score-project.mjs";
 import { evaluateScorecard } from "./scorecard.mjs";
+import { sha256, withProjectLock, writeJsonAtomic } from "./store.mjs";
+import { barLines } from "./bar.mjs";
+import { createLiveStore, liveDir } from "./live-store.mjs";
+import { findMomentPicture, forgetMoments, listMoments, nameTester, saveMoment } from "./moments.mjs";
+import { createLiveLink } from "./live-link.mjs";
+import { contentRefusal, createGuard, gameFileRefusal, headersFor, parseServeOptions } from "./studio-guard.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const MIME_TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".mjs": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".wav": "audio/wav",
-  ".ogg": "audio/ogg",
-  ".md": "text/markdown; charset=utf-8",
-};
+const MAX_LIVE_BYTES = 32 * 1024 * 1024;
+const MAX_LIVE_SESSIONS = 1_000;
+const MAX_NAME = 200;
+const MAX_TEXT = 10_000;
+const MAX_DEPTH = 50;
+const MAX_SNAPSHOT_BYTES = 4 * 1024 * 1024;
+/** Small objects take far more memory than their text, so each part of the play data counts as at least this much. */
+const PART_BYTES = 64;
+/** Live play data is a little larger as a file, so an upload may be too. */
+const MAX_UPLOAD_BYTES = 2 * MAX_LIVE_BYTES;
+/** Games can set many cookies for this computer's address, and the browser sends all of them to Studio. Chrome keeps about 180 of 4 KB. */
+const MAX_HEADER_BYTES = 1024 * 1024;
+const MAX_REFUSED_FILES = 20;
+/** The same project gets the same game address each time, so the game keeps its saves. */
+const FIRST_GAME_PORT = 20_000;
+const GAME_PORTS = 10_000;
+
+function listen(server, port, host) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      server.removeListener("error", reject);
+      resolve(server.address().port);
+    });
+  });
+}
+
+function close(server) {
+  return new Promise((resolve) => {
+    if (!server.listening) return resolve();
+    server.close(() => resolve());
+    server.closeAllConnections?.();
+  });
+}
 
 function sendJson(res, status, data) {
   const body = JSON.stringify(data, null, 2);
@@ -46,20 +77,44 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+/** Identifies the exact version of a file that a page loaded. */
+function fileVersion(filePath) {
+  return fs.existsSync(filePath) ? `"${sha256(fs.readFileSync(filePath)).slice(0, 32)}"` : '"none"';
+}
+
+function httpError(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+/** Stops a page from replacing changes that were made after it loaded the file. */
+function requireCurrent(req, filePath) {
+  if (req.headers["if-match"] !== fileVersion(filePath)) {
+    throw httpError(409, "This changed somewhere else after the page loaded it, so nothing was saved. Reload to get the latest version.");
+  }
+}
+
+function saveIfCurrent(req, res, filePath, data) {
+  requireCurrent(req, filePath);
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  writeJsonAtomic(filePath, data);
+  res.setHeader("ETag", fileVersion(filePath));
+}
+
 function readBody(req, maxBytes = 2 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
     req.on("data", (chunk) => {
       total += chunk.length;
-      if (total > maxBytes) {
-        reject(new Error("Request body too large."));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
+      // Keep reading a little past the limit, so the page gets an answer and not a dropped connection.
+      if (total > maxBytes * 4) req.destroy(httpError(413, "That is far too large."));
+      else if (total <= maxBytes) chunks.push(chunk);
     });
     req.on("end", () => {
+      if (total > maxBytes) {
+        reject(httpError(413, `That is larger than the limit of ${maxBytes / 1024 / 1024} MB, so nothing was saved.`));
+        return;
+      }
       const raw = Buffer.concat(chunks).toString("utf8");
       if (!raw.trim()) {
         resolve({});
@@ -75,8 +130,18 @@ function readBody(req, maxBytes = 2 * 1024 * 1024) {
   });
 }
 
-function safeServeFromRoot(res, rootDir, rawRelPath, defaultFile = null) {
-  const absRoot = path.resolve(rootDir);
+/** The room that play data takes in memory. Refuses texts that are longer than any real game needs. */
+function sizeOf(value, maxText = MAX_TEXT, depth = 0) {
+  if (depth > MAX_DEPTH) throw httpError(400, "Play data has too many lists or objects inside each other, so it was not saved.");
+  if (typeof value === "string" && value.length > maxText) {
+    throw httpError(400, `Play data holds a text of ${value.length} characters. The limit is ${maxText}, so it was not saved.`);
+  }
+  if (value === null || typeof value !== "object") return PART_BYTES / 4 + Buffer.byteLength(JSON.stringify(value) ?? "");
+  return Object.entries(value).reduce((sum, [key, part]) => sum + (Array.isArray(value) ? 0 : sizeOf(key, maxText)) + sizeOf(part, maxText, depth + 1), PART_BYTES);
+}
+
+function safeServeFromRoot(res, rootDir, rawRelPath, { defaultFile = null, refusalFor = () => null, contentRefusalFor = () => null, onRefused = () => {} } = {}) {
+  const absRoot = fs.realpathSync(rootDir);
   let rel = rawRelPath || "";
   try {
     rel = decodeURIComponent(rel);
@@ -104,94 +169,523 @@ function safeServeFromRoot(res, rootDir, rawRelPath, defaultFile = null) {
     sendJson(res, 404, { error: `File not found: ${targetRel}` });
     return;
   }
-  const ext = path.extname(resolved).toLowerCase();
-  res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
-  fs.createReadStream(resolved).pipe(res);
+  const refuse = (error) => {
+    onRefused(targetRel, error);
+    sendJson(res, 403, { error });
+  };
+  const real = fs.realpathSync.native(resolved);
+  const realRel = path.relative(fs.realpathSync.native(absRoot), real);
+  if (realRel === ".." || realRel.startsWith(".." + path.sep) || path.isAbsolute(realRel)) {
+    refuse("That file is a link to something outside this project.");
+    return;
+  }
+  const refusal = refusalFor(realRel) || refusalFor(path.relative(absRoot, resolved)) || contentRefusalFor(real, realRel);
+  if (refusal) {
+    refuse(refusal);
+    return;
+  }
+  res.writeHead(200, headersFor(real));
+  fs.createReadStream(real).on("error", () => res.destroy()).pipe(res);
 }
 
-export function createStudioServer({ projectDir = ".", port = 4173, host = "127.0.0.1" } = {}) {
+export function createStudioServer({
+  projectDir = ".",
+  port = 4173,
+  gamePort,
+  host = "127.0.0.1",
+  allowRemote = false,
+  gameOrigins = [],
+  serve = [],
+  sharedState = false,
+  keepLive = true,
+  onRefusedGame,
+} = {}) {
+  const listenHost = host === "localhost" ? "127.0.0.1" : host;
+  const guard = createGuard({ host, allowRemote, gameOrigins, onRefusedGame });
   const absProjectDir = path.resolve(projectDir);
-  const liveSessions = new Map();
-  const liveSnapshots = [];
+  const projectId = sha256(absProjectDir).slice(0, 16);
+  // Studio answers one request at a time, so it must not wait long for another process to finish saving.
+  const locked = (fn) =>
+    withProjectLock(absProjectDir, () => {
+      assertRecordsWritable(absProjectDir);
+      return fn();
+    }, { timeoutMs: 1_000 });
+  const alsoServe = parseServeOptions(serve);
 
-  function buildLiveBundle() {
-    return {
-      schema_version: "1.0.0",
-      source: "human",
-      game: path.basename(absProjectDir) || "Ludic Project",
-      sessions: [...liveSessions.values()],
-    };
+  /** A downloaded project could use links to reach your other files, so Studio will not follow them out. */
+  function refuseOutsideLinks() {
+    const root = fs.realpathSync(absProjectDir);
+    const records = getLudicDir(absProjectDir);
+    const used = [records, resolveTuningPath(absProjectDir)];
+    if (fs.existsSync(records)) used.push(...fs.readdirSync(records).map((name) => path.join(records, name)));
+    const archive = path.join(records, "playtests");
+    for (const dir of [archive, liveDir(absProjectDir)]) if (fs.existsSync(dir)) used.push(...fs.readdirSync(dir).map((name) => path.join(dir, name)));
+    for (const file of used) {
+      // Editors leave hidden lock files here, which Studio never opens.
+      if (path.basename(file).startsWith(".")) continue;
+      // A file that does not exist yet would be created wherever its folder really is.
+      let place = file;
+      while (!fs.lstatSync(place, { throwIfNoEntry: false })) place = path.dirname(place);
+      const real = fs.existsSync(place) ? fs.realpathSync(place) : null;
+      if (real && (real === root || real.startsWith(root + path.sep))) continue;
+      if (file === getStatePath(absProjectDir) && real && path.basename(real) === "STATE.json") {
+        if (sharedState) continue;
+        throw new Error(`ludic/STATE.json is a link to ${real}. If you share one record between folders on purpose, restart Studio with --shared-state.`);
+      }
+      throw new Error(`${path.relative(absProjectDir, file)} links outside this project, so Studio will not use it.`);
+    }
   }
+
+  /** The tuning file for a game that is running. Null when there is none, or while it holds a mistake. */
+  let tuningCache = { version: null, file: null };
+  function readTuning() {
+    try {
+      const file = resolveTuningPath(absProjectDir);
+      if (!fs.existsSync(file)) return null;
+      refuseOutsideLinks();
+      const version = fileVersion(file);
+      if (version !== tuningCache.version) {
+        const { config } = loadTuningConfig(file);
+        tuningCache = { version, file: validateTuningConfig(config).valid ? { version, config } : null };
+      }
+      return tuningCache.file;
+    } catch {
+      return null;
+    }
+  }
+  const link = createLiveLink({ readTuning });
+
+  const liveSessions = new Map();
+  let liveBytes = 0;
+  const liveSnapshots = [];
+  /** One session can have parts: what a program played, and what nobody confirmed beside a confirmed person. */
+  const SESSION_KINDS = ["bot", "player", "unconfirmed"];
+  /** Sessions whose player did not want to be recorded. A message that was still on its way must not bring them back. */
+  const forgotten = new Set();
+  let saveProblem = null;
+  /** Sessions whose player refused after the maker had read them into a playtest record. The record keeps them. */
+  const keptAfterRefusal = [];
+  const store = keepLive ? createLiveStore(absProjectDir, {
+    game: path.basename(absProjectDir) || "Ludic Project",
+    check: refuseOutsideLinks,
+    onProblem: (reason) => (saveProblem = reason),
+  }) : null;
+
+  /**
+   * Takes over what an earlier Studio saved: the newest sessions, and at most half of what fits, so there is room for new ones.
+   * They are shown apart, until their game goes on. What is in a playtest record already is not needed here again.
+   */
+  function loadLiveSessions() {
+    if (!store) return;
+    const readIn = readInCounts();
+    try {
+      for (const [key, entry] of store.load(MAX_LIVE_SESSIONS / 2)) {
+        // A record without its archived play data does not say how much it holds, so it holds all that was saved.
+        entry.readIn = Math.min(readIn.get(entry.session.session_id) ?? 0, entry.session.events.length);
+        entry.isEarlier = true;
+        const size = sizeOf(entry.session);
+        if (!PLAY_SOURCES.includes(entry.source) || liveBytes + size > MAX_LIVE_BYTES / 2) continue;
+        if (entry.source === "human" && !isConfirmed(entry.session)) continue;
+        liveBytes += size;
+        liveSessions.set(key, entry);
+      }
+    } catch (err) {
+      saveProblem = err.message;
+    }
+  }
+
+  /** The archived play data in ludic/playtests/, with the record that names each file, if any. */
+  function archivedFiles() {
+    const dir = path.join(getLudicDir(absProjectDir), "playtests");
+    let records = [];
+    try {
+      if (fs.existsSync(getStatePath(absProjectDir))) records = loadState(absProjectDir).playtests;
+    } catch {
+      // Damaged records are reported elsewhere.
+    }
+    const found = [];
+    for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      if (!name.endsWith(".json") || name.startsWith(".")) continue;
+      const file = path.join(dir, name);
+      try {
+        const data = JSON.parse(fs.readFileSync(file, "utf8"));
+        const record = records.find((pt) => pt.bundle && path.resolve(absProjectDir, pt.bundle) === file);
+        if (Array.isArray(data?.bundle?.sessions)) found.push({ file, data, record });
+      } catch {
+        // Shown as unreadable on the Playtests tab.
+      }
+    }
+    return { found, records };
+  }
+
+  /** How many events of each session were read in already. */
+  function readInCounts() {
+    const counts = new Map();
+    const { found, records } = archivedFiles();
+    for (const { data } of found) {
+      for (const s of data.bundle.sessions) if (typeof s?.session_id === "string" && Array.isArray(s.events)) counts.set(s.session_id, Math.max(counts.get(s.session_id) ?? 0, s.events.length));
+    }
+    for (const id of records.flatMap((pt) => pt.session_ids ?? [])) if (!counts.has(id)) counts.set(id, Infinity);
+    return counts;
+  }
+
+  /** Play that was read in is no longer offered as earlier play that waits to be read in. */
+  function markReadIn(bundle) {
+    for (const s of Array.isArray(bundle?.sessions) ? bundle.sessions : []) {
+      if (typeof s?.session_id !== "string" || !Array.isArray(s.events)) continue;
+      for (const kind of SESSION_KINDS) {
+        const entry = liveSessions.get(`${kind}:${s.session_id}`);
+        if (entry) entry.readIn = Math.max(entry.readIn ?? 0, Math.min(s.events.length, entry.session.events.length));
+      }
+    }
+  }
+
+  /**
+   * A refusal also reaches play data that was archived without a record. A record keeps what it counted, and
+   * Studio says so, because only the maker can decide to change a record.
+   */
+  function forgetArchived(sessionId) {
+    const { found } = archivedFiles();
+    for (const { file, data, record } of found) {
+      const sessions = data.bundle.sessions.filter((s) => s?.session_id !== sessionId);
+      if (sessions.length === data.bundle.sessions.length) continue;
+      if (record) {
+        if (!keptAfterRefusal.some((k) => k.session_id === sessionId && k.playtest === record.id)) keptAfterRefusal.push({ session_id: sessionId, playtest: record.id });
+        continue;
+      }
+      refuseOutsideLinks();
+      if (!sessions.length) fs.rmSync(file, { force: true });
+      else {
+        const bundle = { ...data.bundle, sessions };
+        writeJsonAtomic(file, { ...data, bundle, analysis: analyzePlaytestBundle(bundle) });
+      }
+    }
+  }
+
+  function forgetSession(sessionId) {
+    forgotten.add(sessionId);
+    refuseOutsideLinks();
+    for (const kind of SESSION_KINDS) {
+      const key = `${kind}:${sessionId}`;
+      const entry = liveSessions.get(key);
+      if (entry) liveBytes = Math.max(0, liveBytes - sizeOf(entry.session));
+      liveSessions.delete(key);
+      store?.forget(key);
+    }
+    locked(() => forgetMoments(absProjectDir, sessionId));
+    locked(() => forgetArchived(sessionId));
+    for (let i = liveSnapshots.length - 1; i >= 0; i -= 1) if (liveSnapshots[i].session_id === sessionId) liveSnapshots.splice(i, 1);
+  }
+
+  /** Kinds of play are never mixed. Confirmed people are shown first, then unconfirmed play, then bots. */
+  const bundleOf = (source, isEarlier = false) => ({
+    schema_version: "1.2.0",
+    source,
+    game: path.basename(absProjectDir) || "Ludic Project",
+    sessions: [...liveSessions.values()]
+      // Earlier play that was read in completely waits for nothing.
+      .filter((s) => s.source === source && Boolean(s.isEarlier) === isEarlier && (!isEarlier || s.session.events.length > (s.readIn ?? 0)))
+      .map((s) => s.session),
+  });
+
+  const buildLiveBundle = () => PLAY_SOURCES.map((source) => bundleOf(source)).find((b) => b.sessions.length) ?? bundleOf("unverified");
+
+  /** Play from before Studio was started, by source. */
+  const earlierBundles = () => PLAY_SOURCES.map((source) => bundleOf(source, true)).filter((b) => b.sessions.length);
+
+  /** Games with an older Ludic bridge send a name. It is replaced before anything is kept. */
+  const knownIds = new Map();
+  function testerOf(name) {
+    if (!name || isTesterId(name)) return name;
+    if (!knownIds.has(name)) {
+      refuseOutsideLinks();
+      knownIds.set(name, testerIdFor(absProjectDir, name));
+    }
+    return knownIds.get(name);
+  }
+
+  async function receivePlayData(req, res) {
+    const body = await readBody(req);
+    const incoming = [...(body.event === undefined ? [] : [body.event]), ...(Array.isArray(body.events) ? body.events : [])];
+    const isPlain = (v) => v === undefined || v === null || typeof v !== "object";
+    const usable = (e) =>
+      e && typeof e === "object" && !Array.isArray(e) && ["type", "cause", "zone", "state", "chosen_variant"].every((k) => isPlain(e[k]));
+    if (!incoming.every(usable) || !isPlain(body.session_id) || !isPlain(body.tester)) {
+      sendJson(res, 400, { error: "Each event must be an object with plain text or numbers for type, cause, zone, state and chosen_variant." });
+      return;
+    }
+    if ([body.session_id, body.tester, body.tester_confirmed_at].some((v) => String(v ?? "").length > MAX_NAME)) {
+      sendJson(res, 400, { error: `session_id, tester and tester_confirmed_at may have at most ${MAX_NAME} characters, so this play data was not saved.` });
+      return;
+    }
+
+    const sessionId = String(body.session_id || "SES-LIVE");
+    if (body.forget === true) forgetSession(sessionId);
+    if (forgotten.has(sessionId)) {
+      sendJson(res, 200, { ok: true, forgotten: true });
+      return;
+    }
+    // A bot cannot join a person's session.
+    const isBot = body.source === "bot";
+    const isPerson = body.source === "human" && isConfirmed(body);
+    // A name counts only together with a confirmation. Any other is left out.
+    body.tester = isPerson ? testerOf(String(body.tester ?? "")) : isTesterId(body.tester) ? body.tester : undefined;
+    for (const event of incoming) if ("tester" in event) event.tester = isPlain(event.tester) ? testerOf(event.tester && String(event.tester)) : null;
+    let key = `${isBot ? "bot" : "player"}:${sessionId}`;
+    // Once a person is confirmed, play without that confirmation comes from another game.
+    if (!isBot && !isPerson && liveSessions.get(key)?.source === "human") key = `unconfirmed:${sessionId}`;
+    const isNew = !liveSessions.has(key);
+    const from = Number.isInteger(body.from) && body.from >= 0 ? body.from : null;
+    const isKnownAsOther = isNew && SESSION_KINDS.some((kind) => liveSessions.has(`${kind}:${sessionId}`));
+    const entry = liveSessions.get(key) || {
+      source: isBot ? "bot" : "unverified",
+      // What happened before a program took over stays with the player's part of the session.
+      first: isKnownAsOther ? from ?? 0 : 0,
+      session: { session_id: sessionId, tester: body.tester || "live-player", tester_confirmed_at: null, build: null, tuning: [], events: [] },
+    };
+    const { session } = entry;
+    const have = entry.first + session.events.length;
+    // After a restart of Studio, the game sends everything again from the beginning.
+    if (from !== null && from > have) {
+      sendJson(res, 200, { ok: true, have, link: true, snapshot_saved: false });
+      return;
+    }
+    if (from !== null) incoming.splice(0, have - from);
+    const tuning = cleanPlayedTuning([body.tuning].flat());
+    // A game run from its project folder is the one Studio has open, so Studio knows its version.
+    const build = body.build ? cleanPlayedBuild({ ...body.build, stamp: body.build.live === true ? createStamp(absProjectDir) : body.build.stamp }) : session.build;
+
+    // Only the last 30 snapshots are kept, so they do not count toward the total. They hold pictures, which are long texts.
+    if (body.snapshot && sizeOf(body.snapshot, Infinity) > MAX_SNAPSHOT_BYTES) {
+      sendJson(res, 413, { error: "That snapshot is too large, so it was not saved." });
+      return;
+    }
+    const added = (isNew ? sizeOf(session) : 0) + sizeOf(incoming) + sizeOf(tuning) + sizeOf(build) - sizeOf(session.build);
+    if (liveBytes + added > MAX_LIVE_BYTES || (isNew && liveSessions.size >= MAX_LIVE_SESSIONS)) {
+      sendJson(res, 413, { error: "Studio is holding as much live play data as it can. Download it on the Playtests tab, read it in with \"ludic playtest-ingest\", then restart Studio." });
+      return;
+    }
+    liveBytes += added;
+    // A game that only says it is still open does not make earlier play today's.
+    if (incoming.length) delete entry.isEarlier;
+    liveSessions.set(key, entry);
+    if (isPerson) {
+      if (entry.source !== "human") locked(() => nameTester(absProjectDir, sessionId, body.tester));
+      entry.source = "human";
+      Object.assign(session, { tester: body.tester, tester_confirmed_at: body.tester_confirmed_at });
+    }
+    // A game that is still running after Studio was restarted has to say again which version it is.
+    const sendDetails = !build && !session.events.length;
+    session.build = build;
+    session.tuning.push(...tuning);
+    for (const event of incoming) session.events.push(event);
+    store?.save(key, entry);
+    if (body.snapshot && typeof body.snapshot === "object") {
+      const { screenshot_data_url, ...shown } = body.snapshot;
+      try {
+        refuseOutsideLinks();
+        Object.assign(shown, locked(() => saveMoment(absProjectDir, { session_id: sessionId, source: entry.source, tester: isPerson ? body.tester : null }, body.snapshot)));
+      } catch (err) {
+        shown.not_saved = err.message;
+      }
+      liveSnapshots.push(shown);
+      if (liveSnapshots.length > 30) liveSnapshots.shift();
+    }
+    sendJson(res, 200, {
+      ok: true,
+      have: entry.first + session.events.length,
+      link: true,
+      ...(sendDetails ? { send_details: true } : {}),
+      ...(body.snapshot ? { snapshot_saved: true } : {}),
+      session_count: liveSessions.size,
+      buffered_events: [...liveSessions.values()].reduce((s, x) => s + x.session.events.length, 0),
+    });
+  }
+
+  const checkSession = (body) => {
+    if (typeof body.session_id !== "string" || !body.session_id || body.session_id.length > MAX_NAME) throw httpError(400, "session_id must be a text.");
+  };
+
+  /** Keeps a game's question open until Studio has something for it. */
+  async function receiveQuestion(req, res) {
+    const body = await readBody(req);
+    checkSession(body);
+    sizeOf(body);
+    const forget = link.ask(body, (reply) => sendJson(res, 200, reply));
+    res.on("close", forget);
+  }
+
+  /**
+   * Saves values that somebody found with the sliders inside the game. A game's code can do this too, so it can only
+   * give numbers to parameters that exist, within their limits, in a variant that exists.
+   */
+  async function receiveValues(req, res) {
+    const { variant, values } = await readBody(req);
+    refuseOutsideLinks();
+    const saved = locked(() => {
+      const { config, path: filePath } = loadTuningConfig(resolveTuningPath(absProjectDir));
+      if (variant !== "default" && !Object.hasOwn(config.variants ?? {}, String(variant))) throw httpError(400, `There is no variant ${variant}.`);
+      const entries = Object.entries(values && typeof values === "object" ? values : {});
+      if (!entries.length) throw httpError(400, "There are no changed values to save.");
+      for (const [key, value] of entries) {
+        const def = Object.hasOwn(config.params, key) ? config.params[key] : null;
+        if (!def) throw httpError(400, `The tuning file has no parameter ${key}.`);
+        if (!Number.isFinite(value) || value < def.min || value > def.max) throw httpError(400, `${key} must be a number from ${def.min} to ${def.max}.`);
+        if (variant === "default") def.default = value;
+        else config.variants[variant][key] = value;
+      }
+      writeJsonAtomic(filePath, config);
+      return Object.fromEntries(entries);
+    });
+    sendJson(res, 200, { ok: true, variant, saved });
+  }
+
+  /** The three things that a game may send, at its own address and at Studio's. */
+  const fromGame = { "/api/telemetry": receivePlayData, "/api/link": receiveQuestion, "/api/tuning-values": receiveValues };
 
   function loadArchivedPlaytests() {
     const dir = path.join(getLudicDir(absProjectDir), "playtests");
     if (!fs.existsSync(dir)) return [];
     const out = [];
     for (const name of fs.readdirSync(dir).sort().reverse()) {
-      if (!name.endsWith(".json")) continue;
+      // refuseOutsideLinks does not check hidden files, so they are not read here either.
+      if (!name.endsWith(".json") || name.startsWith(".")) continue;
       try {
         const data = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
         out.push({ file: name, analysis: data.analysis || null });
-      } catch {
-        // ignore malformed archive
+      } catch (err) {
+        out.push({ file: name, analysis: null, error: err.message });
       }
     }
     return out;
   }
 
-  const server = http.createServer(async (req, res) => {
-    const origin = req.headers.origin;
-    if (origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
-      res.setHeader("Access-Control-Allow-Origin", origin);
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  /** What the bar for great says now, or nothing for a folder without Ludic's records. */
+  function readBarLines() {
+    try {
+      return barLines(absProjectDir, loadState(absProjectDir));
+    } catch {
+      return [];
     }
-    if (req.method === "OPTIONS") {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
+  }
 
+  /** Reads the records for the Overview tab, or says in plain words what is wrong with them. */
+  function readOverview() {
+    const initialized = fs.existsSync(getStatePath(absProjectDir));
+    const records = getLudicDir(absProjectDir);
+    if (!initialized && ["PROGRESS.md", "HANDOFF.md", "DECISIONS.md"].some((name) => fs.existsSync(path.join(records, name)))) {
+      throw new Error("ludic/STATE.json is missing, but the other project records are there. Restore it from Git or a backup. Running \"ludic init\" would start the records again from stage 1.");
+    }
+    if (!initialized) return { initialized, state: null, drift: { initialized: false, clean: false, issues: [] }, scorecard: null };
+    const state = loadState(absProjectDir);
+    const { valid, errors } = validateState(state);
+    if (!valid) throw new Error(`ludic/STATE.json is damaged: ${errors.join(" ")} Restore it from Git or a backup.`);
+    let scorecard = state.scorecards[state.scorecards.length - 1] || null;
+    try {
+      if (scorecard?.dimensions) scorecard = evaluateScorecard(scorecard, listPlaytests(absProjectDir));
+    } catch {
+      // Show the saved scorecard as it is.
+    }
+    return { initialized, state, drift: checkDrift(absProjectDir), scorecard };
+  }
+
+  function readMatrix(file) {
+    let matrix;
+    try {
+      matrix = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (err) {
+      throw new Error(`ludic/interaction-matrix.json is not valid JSON: ${err.message}`);
+    }
+    return checkMatrix(matrix);
+  }
+
+  function checkMatrix(matrix) {
+    const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    if (!isObject(matrix) || !Array.isArray(matrix.mechanics) || !isObject(matrix.cells)) {
+      throw new Error("ludic/interaction-matrix.json must hold a list named mechanics and an object named cells.");
+    }
+    return matrix;
+  }
+
+  /** Sends the refusal, if there is one. */
+  function isRefused(refusal, res) {
+    if (!refusal) return false;
+    if (refusal.headers) {
+      res.writeHead(refusal.status, refusal.headers);
+      res.end(refusal.body);
+    } else {
+      sendJson(res, refusal.status, { error: refusal.error });
+    }
+    return true;
+  }
+
+  const stampUrl = `/game/${path.relative(absProjectDir, stampPath(absProjectDir)).split(path.sep).join("/")}`;
+  const serveRuntime = (res, rawUrl) => safeServeFromRoot(res, path.join(REPO_ROOT, "runtime", "web"), rawUrl.slice("/runtime/".length));
+
+  /** Files that the game asked for and did not get, to show in Studio. A game can ask for anything, so this is kept short. */
+  const refusedFiles = new Map();
+  const noteRefused = (file, reason) => {
+    if (refusedFiles.size < MAX_REFUSED_FILES) refusedFiles.set(file.slice(0, MAX_NAME), reason.slice(0, 1_000));
+  };
+
+  const gameServer = http.createServer({ maxHeaderSize: MAX_HEADER_BYTES }, async (req, res) => {
+    if (isRefused(guard.checkGame(req, res), res)) return;
+    const rawUrl = req.url.split("?")[0];
+    try {
+      if (req.method === "POST") await fromGame[rawUrl](req, res);
+      else if (rawUrl === stampUrl) sendJson(res, 200, createStamp(absProjectDir));
+      else if (rawUrl.startsWith("/runtime/")) serveRuntime(res, rawUrl);
+      else {
+        safeServeFromRoot(res, absProjectDir, rawUrl.slice("/game/".length), {
+          defaultFile: "index.html",
+          refusalFor: (rel) => gameFileRefusal(rel, alsoServe),
+          contentRefusalFor: (file, rel) => contentRefusal(file, rel.split(path.sep).join("/"), alsoServe),
+          onRefused: noteRefused,
+        });
+      }
+    } catch (err) {
+      sendJson(res, err.status || 400, { error: err.message });
+    }
+  });
+
+  const server = http.createServer({ maxHeaderSize: MAX_HEADER_BYTES }, async (req, res) => {
+    if (isRefused(guard.check(req, res), res)) return;
     const rawUrl = (req.url || "/").split("?")[0];
 
     try {
+      const knownAs = req.headers["x-ludic-project"];
+      if (knownAs && knownAs !== projectId) {
+        throw httpError(409, "Studio now shows another project, so nothing was saved. Reload this page.");
+      }
       // Static routes
       if (req.method === "GET" && (rawUrl === "/" || rawUrl === "/index.html")) {
         safeServeFromRoot(res, path.join(REPO_ROOT, "studio"), "index.html");
         return;
       }
       if (req.method === "GET" && rawUrl.startsWith("/runtime/")) {
-        safeServeFromRoot(res, path.join(REPO_ROOT, "runtime", "web"), rawUrl.slice("/runtime/".length));
+        serveRuntime(res, rawUrl);
         return;
       }
       if (req.method === "GET" && rawUrl.startsWith("/game/")) {
-        safeServeFromRoot(res, absProjectDir, rawUrl.slice("/game/".length), "index.html");
+        const { hostname } = new URL(`http://${req.headers.host}`);
+        res.writeHead(307, { Location: `http://${hostname}:${guard.ports.game}${req.url}`, "Cache-Control": "no-store" });
+        res.end();
         return;
       }
 
       // API routes
+      if (req.method === "GET" && rawUrl === "/api/refused-files") {
+        sendJson(res, 200, [...refusedFiles].map(([file, reason]) => ({ file, reason })));
+        return;
+      }
+      if (rawUrl.startsWith("/api/")) refuseOutsideLinks();
       if (req.method === "GET" && rawUrl === "/api/state") {
-        const initialized = fs.existsSync(getStatePath(absProjectDir));
-        const state = initialized ? loadState(absProjectDir) : null;
-        const drift = initialized ? checkDrift(absProjectDir) : { initialized: false, clean: false, issues: [] };
-        const latestScorecard =
-          state?.scorecards?.length ? state.scorecards[state.scorecards.length - 1] : null;
-        let scorecardEval = null;
-        if (latestScorecard && latestScorecard.dimensions) {
-          try {
-            scorecardEval = evaluateScorecard(latestScorecard);
-          } catch {
-            scorecardEval = latestScorecard;
-          }
-        } else if (latestScorecard) {
-          scorecardEval = latestScorecard;
-        }
         sendJson(res, 200, {
           project_dir: absProjectDir,
-          initialized,
-          state,
-          drift,
-          scorecard: scorecardEval,
+          project_id: projectId,
+          ...readOverview(),
+          bar: readBarLines(),
+          game_port: guard.ports.game,
           has_web_entry: fs.existsSync(path.join(absProjectDir, "index.html")),
         });
         return;
@@ -204,6 +698,7 @@ export function createStudioServer({ projectDir = ".", port = 4173, host = "127.
 
       if (req.method === "GET" && rawUrl === "/api/tuning") {
         const tuningPath = resolveTuningPath(absProjectDir);
+        res.setHeader("ETag", fileVersion(tuningPath));
         if (!fs.existsSync(tuningPath)) {
           sendJson(res, 200, { exists: false, path: tuningPath, config: null });
           return;
@@ -221,7 +716,7 @@ export function createStudioServer({ projectDir = ".", port = 4173, host = "127.
       if (req.method === "POST" && rawUrl === "/api/tuning") {
         const body = await readBody(req);
         if (body.init) {
-          const resInit = initTuningConfig(absProjectDir, { genre: body.genre || "action" });
+          const resInit = locked(() => initTuningConfig(absProjectDir, { genre: body.genre }));
           sendJson(res, 200, resInit);
           return;
         }
@@ -231,48 +726,47 @@ export function createStudioServer({ projectDir = ".", port = 4173, host = "127.
           return;
         }
         const tuningPath = resolveTuningPath(absProjectDir);
-        fs.mkdirSync(path.dirname(tuningPath), { recursive: true });
-        fs.writeFileSync(tuningPath, JSON.stringify(body, null, 2) + "\n", "utf8");
+        locked(() => saveIfCurrent(req, res, tuningPath, body));
         sendJson(res, 200, { saved: true, path: tuningPath, config: body });
         return;
       }
 
       if (req.method === "POST" && rawUrl === "/api/tuning/promote") {
         const body = await readBody(req);
-        const result = promoteVariant(absProjectDir, body.variant, {
-          rationale: body.rationale,
-          experimentId: body.experimentId,
+        const result = locked(() => {
+          requireCurrent(req, resolveTuningPath(absProjectDir));
+          return promoteVariant(absProjectDir, body.variant, { rationale: body.rationale, experimentId: body.experimentId });
         });
         sendJson(res, 200, result);
         return;
       }
 
-      if (req.method === "POST" && rawUrl === "/api/telemetry") {
-        const body = await readBody(req);
-        const sessionId = body.session_id || "SES-LIVE";
-        if (!liveSessions.has(sessionId)) {
-          liveSessions.set(sessionId, {
-            session_id: sessionId,
-            tester: body.tester || "live-player",
-            events: [],
-          });
-        }
-        const session = liveSessions.get(sessionId);
-        if (body.event) {
-          session.events.push(body.event);
-        }
-        if (Array.isArray(body.events)) {
-          session.events.push(...body.events);
-        }
-        if (body.snapshot) {
-          liveSnapshots.push(body.snapshot);
-          if (liveSnapshots.length > 30) liveSnapshots.shift();
-        }
-        sendJson(res, 200, {
-          ok: true,
-          session_count: liveSessions.size,
-          buffered_events: [...liveSessions.values()].reduce((s, x) => s + x.events.length, 0),
-        });
+      if (req.method === "POST" && Object.hasOwn(fromGame, rawUrl)) {
+        await fromGame[rawUrl](req, res);
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl === "/api/games") {
+        sendJson(res, 200, link.games());
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/order") {
+        const { session_id, order } = await readBody(req);
+        sendJson(res, 200, await link.order(session_id, order));
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl === "/api/moments") {
+        sendJson(res, 200, listMoments(absProjectDir).slice(0, 60));
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl.startsWith("/api/moments/")) {
+        const file = findMomentPicture(absProjectDir, rawUrl.slice("/api/moments/".length));
+        if (!file) throw httpError(404, "There is no such picture.");
+        res.writeHead(200, { ...headersFor(file), "Cache-Control": "no-store" });
+        fs.createReadStream(file).on("error", () => res.destroy()).pipe(res);
         return;
       }
 
@@ -283,26 +777,35 @@ export function createStudioServer({ projectDir = ".", port = 4173, host = "127.
         sendJson(res, 200, {
           live_bundle: liveBundle,
           live_analysis: liveAnalysis,
+          earlier_bundles: earlierBundles(),
           snapshots: liveSnapshots,
+          save_problem: saveProblem,
+          kept_after_refusal: keptAfterRefusal,
+          refused_games: [...guard.refusedGames],
           archived: loadArchivedPlaytests(),
+          max_upload_bytes: MAX_UPLOAD_BYTES,
         });
         return;
       }
 
       if (req.method === "POST" && rawUrl === "/api/playtests/ingest") {
-        const body = await readBody(req);
+        const body = await readBody(req, MAX_UPLOAD_BYTES);
         const bundle = body.bundle || body;
-        const result = ingestPlaytestBundle(absProjectDir, bundle, {
-          observer: body.observer,
-          hypothesis: body.hypothesis,
-          contradictsAi: body.contradicts_ai,
-        });
+        const result = locked(() =>
+          ingestPlaytestBundle(absProjectDir, bundle, {
+            observer: body.observer,
+            hypothesis: body.hypothesis,
+            contradictsAi: body.contradicts_ai,
+          })
+        );
+        markReadIn(bundle);
         sendJson(res, 200, result);
         return;
       }
 
       if (req.method === "GET" && rawUrl === "/api/matrix") {
         const matrixPath = path.join(getLudicDir(absProjectDir), "interaction-matrix.json");
+        res.setHeader("ETag", fileVersion(matrixPath));
         if (!fs.existsSync(matrixPath)) {
           sendJson(res, 200, {
             mechanics: ["Move", "Jump", "Dash", "Hazard"],
@@ -310,55 +813,66 @@ export function createStudioServer({ projectDir = ".", port = 4173, host = "127.
           });
           return;
         }
-        sendJson(res, 200, JSON.parse(fs.readFileSync(matrixPath, "utf8")));
+        sendJson(res, 200, readMatrix(matrixPath));
         return;
       }
 
       if (req.method === "POST" && rawUrl === "/api/matrix") {
-        const body = await readBody(req);
+        const body = checkMatrix(await readBody(req));
         const matrixPath = path.join(getLudicDir(absProjectDir), "interaction-matrix.json");
-        fs.mkdirSync(path.dirname(matrixPath), { recursive: true });
-        fs.writeFileSync(matrixPath, JSON.stringify(body, null, 2) + "\n", "utf8");
+        locked(() => saveIfCurrent(req, res, matrixPath, body));
         sendJson(res, 200, { saved: true, path: matrixPath });
         return;
       }
 
       sendJson(res, 404, { error: `Unknown endpoint: ${req.method} ${rawUrl}` });
     } catch (err) {
-      sendJson(res, 400, { error: err.message });
+      sendJson(res, err.status || 400, { error: err.message });
     }
   });
 
   let activeUrl = null;
 
+  /** Addresses to give people. 0.0.0.0 means "every network", which is not an address anyone can open. */
+  function openUrls(boundPort) {
+    if (!["0.0.0.0", "::"].includes(listenHost)) return [guard.openUrl(activeUrl)];
+    const addresses = Object.values(os.networkInterfaces()).flat().filter((a) => a.family === "IPv4").map((a) => a.address);
+    return addresses.map((a) => guard.openUrl(`http://${a}:${boundPort}`));
+  }
+
   return {
     server,
+    remote: guard.remote,
     get url() {
       return activeUrl;
     },
-    start() {
-      return new Promise((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(port, host, () => {
-          server.removeListener("error", reject);
-          const addr = server.address();
-          const boundPort = typeof addr === "object" && addr ? addr.port : port;
-          activeUrl = `http://${host}:${boundPort}`;
-          resolve({ port: boundPort, host, url: activeUrl });
+    async start() {
+      loadLiveSessions();
+      const boundPort = await listen(server, port, listenHost);
+      guard.ports.studio = boundPort;
+      const usual = FIRST_GAME_PORT + (parseInt(projectId.slice(0, 8), 16) % GAME_PORTS);
+      try {
+        guard.ports.game = await listen(gameServer, gamePort ?? usual, listenHost).catch((err) => {
+          if (gamePort !== undefined || !["EADDRINUSE", "EACCES"].includes(err.code)) throw err;
+          return listen(gameServer, 0, listenHost);
         });
-      });
+      } catch (err) {
+        await close(server);
+        throw err;
+      }
+      const name = listenHost.includes(":") ? `[${listenHost}]` : listenHost;
+      activeUrl = `http://${name}:${boundPort}`;
+      return { port: boundPort, host, url: activeUrl, gameUrl: `http://${name}:${guard.ports.game}/game/`, openUrls: openUrls(boundPort) };
     },
-    stop() {
-      return new Promise((resolve) => {
-        if (!server.listening) {
-          resolve();
-          return;
-        }
-        server.close(() => resolve());
-        if (typeof server.closeAllConnections === "function") {
-          server.closeAllConnections();
-        }
-      });
+    /** For Ludic itself, when it plays a game in a browser of its own. */
+    games: link.games,
+    order: link.order,
+    liveBundle: buildLiveBundle,
+    earlierBundles,
+    async stop() {
+      link.close();
+      store?.flush();
+      await Promise.all([close(server), close(gameServer)]);
     },
   };
 }

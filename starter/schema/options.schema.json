@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/options.schema.json",
+  "title": "Ludic Options",
+  "description": "Several versions of something judged by feel or look: what was seen, what was rejected and why, and the result. Holds IDs of taste entries, never their words.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "created_at",
+    "question",
+    "about",
+    "at_least",
+    "versions",
+    "result",
+    "choice"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^OPT-\\d+$"
+    },
+    "created_at": {
+      "$ref": "#/$defs/time"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "about": {
+      "enum": [
+        "feel",
+        "look",
+        "sound",
+        "pacing",
+        "difficulty",
+        "controls",
+        "camera",
+        "story",
+        "interface",
+        "content",
+        "other"
+      ]
+    },
+    "at_least": {
+      "description": "How many different versions a recommendation needs.",
+      "type": "integer",
+      "minimum": 2
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "idea",
+          "values",
+          "files",
+          "fingerprint",
+          "looks",
+          "rejected",
+          "earlier_rejections"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^V\\d+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "idea": {
+            "type": "string",
+            "minLength": 1
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "sha256"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "added_at": {
+            "$ref": "#/$defs/time"
+          },
+          "looks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "saw",
+                "ref",
+                "kind",
+                "fingerprint"
+              ],
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/time"
+                },
+                "saw": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "enum": [
+                    "file",
+                    "build",
+                    "record"
+                  ]
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fingerprint": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rejected": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/rejection"
+              }
+            ]
+          },
+          "earlier_rejections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/rejection"
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "version",
+            "why",
+            "at"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "recommended",
+                "none"
+              ]
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "$ref": "#/$defs/time"
+            }
+          }
+        }
+      ]
+    },
+    "choice": {
+      "description": "What the person chose.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "version",
+            "at",
+            "via",
+            "overruled",
+            "taste_entry"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "$ref": "#/$defs/time"
+            },
+            "via": {
+              "enum": [
+                "terminal",
+                "studio"
+              ]
+            },
+            "overruled": {
+              "type": "boolean"
+            },
+            "taste_entry": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "applied_wrongly": {
+              "description": "A taste entry that the person said still holds, but was applied wrongly to this version.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "earlier_choices": {
+      "description": "Choices that the person made before the current one, oldest first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/properties/choice/anyOf/1"
+      }
+    }
+  },
+  "$defs": {
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "rejection": {
+      "type": "object",
+      "required": [
+        "at",
+        "reason",
+        "because"
+      ],
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/time"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "because": {
+          "type": "object",
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "taste",
+                "handbook",
+                "file",
+                "build",
+                "record",
+                "reference"
+              ]
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "named_in": {
+              "type": "string"
+            }
+          }
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "withdrawn_at": {
+          "$ref": "#/$defs/time"
+        },
+        "withdrawn_because": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

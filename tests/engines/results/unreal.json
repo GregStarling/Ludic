@@ -1,0 +1,98 @@
+{
+  "passed": true,
+  "engine": "Unreal Engine 5.8.2",
+  "blender": "Blender 5.2.1 LTS",
+  "platform": "darwin-arm64",
+  "tested_at": "2026-12-17T21:27:09.526Z",
+  "checks": {
+    "static model with rotated parts": [],
+    "pictures with the same name": [],
+    "static model in centimetres with instances, normal map and roughness": [],
+    "shape key": [],
+    "rigged model with two animations": [],
+    "moved, turned and shrunk rig in centimetres with two skins": [],
+    "rig with two top bones": [],
+    "rig that moves itself": [],
+    "a model that cannot be resized is refused": [],
+    "the test notices Blender's usual export settings": []
+  },
+  "usual_export": {
+    "static": {
+      "problems": [
+        "shading is 139.8 degrees off"
+      ]
+    },
+    "rigged": {
+      "bones": [
+        {
+          "name": "Rig",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            100,
+            100,
+            100
+          ],
+          "turn": 0
+        },
+        {
+          "name": "root",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "turn": 90
+        },
+        {
+          "name": "top",
+          "at": [
+            0,
+            0,
+            40
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "turn": 38.21
+        },
+        {
+          "name": "top_end",
+          "at": [
+            20.00001,
+            30.00001,
+            100
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "turn": 0
+        }
+      ],
+      "problems": [
+        "shading is 58.3 degrees off",
+        "extra bones: Rig, top_end",
+        "bones with a scale: Rig 100",
+        "there is no physics asset",
+        "Idle at 0.00 s: a point is Infinity cm off",
+        "Idle at 0.25 s: a point is Infinity cm off",
+        "Idle at 1.00 s: a point is Infinity cm off",
+        "Walk at 0.00 s: a point is Infinity cm off",
+        "Walk at 0.25 s: a point is Infinity cm off",
+        "Walk at 1.50 s: a point is Infinity cm off"
+      ]
+    }
+  }
+}

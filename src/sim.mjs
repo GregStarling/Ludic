@@ -4,8 +4,17 @@
  * to surface crashes, soft-locks, impossible states, and dominant strategies before human playtests.
  */
 
+import { fork } from "node:child_process";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { GROUP_OPTIONS, watchGroup } from "./child-group.mjs";
+import { checkTimeLimit } from "./evidence.mjs";
+
+const WORKER_PATH = fileURLToPath(new URL("./sim-worker.mjs", import.meta.url));
+const DEFAULT_TIME_LIMIT_MS = 60_000;
+const OUTPUT_LIMIT = 4_000;
+const ERROR_LIMIT = 500;
+const OUTPUT_GRACE_MS = 1_000;
 
 export const BOT_PERSONAS = ["random", "greedy", "cautious", "aggressive", "noop"];
 
@@ -97,28 +106,119 @@ function computeShannonEntropy(countsMap, total) {
   return Number(h.toFixed(3));
 }
 
-export async function runSimulation({
-  modulePath,
-  createGameFn,
+/** Node options that change how modules load, which the game may need as well. */
+function loaderArgs() {
+  const kept = [];
+  for (let i = 0; i < process.execArgv.length; i += 1) {
+    const arg = process.execArgv[i];
+    // These belong to this process only: a debugger port, or code and modes to run instead of a file.
+    if (/^(--(inspect|watch|test|check|interactive|input-type)|-[ci]$)/.test(arg)) continue;
+    if (/^(-e|-p|-pe|--eval|--print)$/.test(arg)) i += 1;
+    else if (!/^--(eval|print)=/.test(arg)) kept.push(arg);
+  }
+  return kept;
+}
+
+/** Readable text for anything a game may throw, which need not be an Error. */
+export function describeError(err) {
+  let text;
+  try {
+    text = String(err?.message || err) || "an error without a description";
+  } catch {
+    text = "an error without a description";
+  }
+  return text.length > ERROR_LIMIT ? `${text.slice(0, ERROR_LIMIT)}...` : text;
+}
+
+/** A run without games, or with bots that do not exist, must not look like a pass. */
+function checkOptions({ runsPerPersona = 50, maxSteps = 500, seed = 42, personas = BOT_PERSONAS }) {
+  if (!Number.isInteger(runsPerPersona) || runsPerPersona < 1) throw new Error("The number of runs must be a whole number above 0.");
+  if (!(maxSteps >= 1)) throw new Error("The number of steps must be a number above 0.");
+  if (!Number.isFinite(seed)) throw new Error("The seed must be a number.");
+  if (!Array.isArray(personas) || !personas.length || !personas.every((p) => BOT_PERSONAS.includes(p))) {
+    throw new Error(`Choose one or more bots from: ${BOT_PERSONAS.join(", ")}.`);
+  }
+}
+
+/**
+ * Runs a game module in its own process, so every run uses the code now on disk and a game
+ * that never returns is stopped. Pass createGameFn instead to run in this process.
+ */
+export async function runSimulation({ modulePath, createGameFn, timeoutMs = DEFAULT_TIME_LIMIT_MS, ...options } = {}) {
+  checkOptions(options);
+  if (createGameFn) return simulate({ ...options, createGameFn });
+  if (typeof modulePath !== "string" || !modulePath) throw new Error("A simulation needs the path of a game module.");
+  checkTimeLimit(timeoutMs);
+
+  const child = fork(WORKER_PATH, [], { stdio: ["ignore", "pipe", "pipe", "ipc"], execArgv: loaderArgs(), serialization: "advanced", ...GROUP_OPTIONS });
+  const group = watchGroup(child);
+  const closeOutput = () => {
+    child.stdout.destroy();
+    child.stderr.destroy();
+  };
+  let output = "";
+  const collect = (chunk) => {
+    output = (output + chunk).slice(-OUTPUT_LIMIT);
+  };
+  child.stdout.on("data", collect);
+  child.stderr.on("data", collect);
+
+  let timer;
+  try {
+    const reply = await new Promise((resolve, reject) => {
+      let finished = null;
+      const fail = (why) => reject(new Error(`${why} ${output.trim()}`.trim()));
+      timer = setTimeout(() => {
+        if (finished) resolve(finished);
+        else fail(`The simulation was stopped after ${timeoutMs / 1000} s. The game code may contain an endless loop.`);
+      }, timeoutMs);
+      child.on("message", (message) => {
+        if (message?.ludicReply) finished = message.ludicReply;
+      });
+      child.on("error", reject);
+      // Programs the game left running can hold its output open, so stop them and do not wait for long.
+      child.on("exit", () => {
+        group.stop();
+        setTimeout(closeOutput, OUTPUT_GRACE_MS).unref();
+      });
+      child.on("close", (code, signal) => {
+        if (finished && !code) resolve(finished);
+        else fail(`The game code ended the simulation early (${signal || `exit code ${code}`}).`);
+      });
+      const watchdog = { parentPid: process.pid, ownGroup: GROUP_OPTIONS.detached, timeoutMs };
+      child.send({ modulePath: path.resolve(modulePath), options, watchdog }, (err) => err && reject(err));
+    });
+    if ("error" in reply) throw new Error(reply.error);
+    return output.trim() ? { ...reply.result, game_output: output.trim() } : reply.result;
+  } finally {
+    clearTimeout(timer);
+    group.release();
+    closeOutput();
+  }
+}
+
+export async function simulate({
+  createGameFn: factory,
   runsPerPersona = 50,
   maxSteps = 500,
   seed = 42,
   personas = BOT_PERSONAS,
   config = {},
+  tuning = null,
 } = {}) {
-  let factory = createGameFn;
-  if (!factory) {
-    if (!modulePath) {
-      throw new Error('runSimulation requires either "modulePath" or "createGameFn".');
+  const valuesRead = new Set();
+  /** A fresh copy for each run that notes which values the game reads. */
+  const watchedConfig = () => {
+    const copy = {};
+    for (let [key, value] of Object.entries(config)) {
+      const get = () => {
+        valuesRead.add(key);
+        return value;
+      };
+      Object.defineProperty(copy, key, { enumerable: true, configurable: true, get, set: (next) => (value = next) });
     }
-    const abs = path.resolve(modulePath);
-    const mod = await import(`${pathToFileURL(abs).href}?t=${Date.now()}`);
-    factory = mod.createGame || mod.default?.createGame;
-    if (typeof factory !== "function") {
-      throw new Error(`Simulation module ${abs} must export createGame(seed, config).`);
-    }
-  }
-
+    return copy;
+  };
   const personaReports = {};
   let anyOutcomeWon = false;
 
@@ -139,7 +239,7 @@ export async function runSimulation({
       const rng = createRng(runSeed ^ 0x9e3779b9);
       let steps = 0;
       try {
-        const game = factory(runSeed, config);
+        const game = factory(runSeed, watchedConfig());
         while (!game.isDone() && steps < maxSteps) {
           const legal = typeof game.getLegalActions === "function" ? game.getLegalActions() : ["noop"];
           const action = chooseAction(persona, legal, rng);
@@ -163,7 +263,7 @@ export async function runSimulation({
         }
       } catch (err) {
         crashes += 1;
-        if (!firstCrashError) firstCrashError = err.message;
+        if (!firstCrashError) firstCrashError = describeError(err);
         stepCounts.push(steps);
         scores.push(0);
       }
@@ -263,6 +363,9 @@ export async function runSimulation({
     seed,
     runs_per_persona: runsPerPersona,
     max_steps: maxSteps,
+    tuning: Object.keys(config).length
+      ? { ...tuning, values: config, never_read: Object.keys(config).filter((key) => !valuesRead.has(key)) }
+      : null,
     personas: personaReports,
     red_flags: redFlags,
     passed: !redFlags.some((f) => f.severity === "P0"),

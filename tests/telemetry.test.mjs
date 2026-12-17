@@ -19,28 +19,30 @@ function makeSampleBundle(source = "human") {
       {
         session_id: "SES-1",
         tester: "Maya",
+        tester_confirmed_at: "2026-01-01T00:00:00Z",
         events: [
           { type: "session_start", t_ms: 0 },
-          { type: "attempt_start", t_ms: 100 },
+          { type: "attempt_start", t_ms: 100, reason: "first" },
           { type: "first_action", t_ms: 450 },
           { type: "hesitation", t_ms: 5000, zone: "bridge-gap" },
           { type: "attempt_fail", t_ms: 7000, cause: "pit", x: 310, y: 400 },
-          { type: "attempt_start", t_ms: 7300 },
+          { type: "attempt_start", t_ms: 7300, reason: "player" },
           { type: "first_action", t_ms: 7500 },
           { type: "attempt_win", t_ms: 12000 },
-          { type: "blind_ab_vote", t_ms: 12500, chosen_variant: "A" },
+          { type: "blind_ab_vote", t_ms: 12500, chosen_variant: "A", slot1_variant: "A", slot2_variant: "B", order_source: "crypto" },
           { type: "exit_survey", t_ms: 13000, confusedBy: "none", wouldReplay: true },
         ],
       },
       {
         session_id: "SES-2",
         tester: "Leo",
+        tester_confirmed_at: "2026-01-01T00:05:00Z",
         events: [
           { type: "session_start", t_ms: 0 },
-          { type: "attempt_start", t_ms: 200 },
+          { type: "attempt_start", t_ms: 200, reason: "first" },
           { type: "first_action", t_ms: 800 },
           { type: "attempt_fail", t_ms: 4000, cause: "pit", x: 305, y: 410 },
-          { type: "blind_ab_vote", t_ms: 4500, chosen_variant: "A" },
+          { type: "blind_ab_vote", t_ms: 4500, chosen_variant: "A", slot1_variant: "B", slot2_variant: "A", order_source: "crypto" },
         ],
       },
     ],
@@ -61,8 +63,9 @@ test("analyzePlaytestBundle computes timing, hotspots, replay rate, and blind A/
   assert.equal(analysis.median_time_to_first_action_ms, 350);
   assert.equal(analysis.hesitation_hotspots[0].hotspot, "bridge-gap");
   assert.equal(analysis.death_hotspots[0].count, 2);
-  assert.equal(analysis.blind_ab_summary.winner, "A");
-  assert.equal(analysis.blind_ab_summary.win_pct, 100);
+  // Two votes for A cannot show that A is preferred.
+  assert.equal(analysis.blind_ab_summary.winner, null);
+  assert.equal(analysis.blind_ab_summary.pairs[0].more_votes_needed, 4);
 });
 
 test("ingestPlaytestBundle records human bundles and blocks bot bundles from STATE playtests & human_only gates", () => {

@@ -1,0 +1,60 @@
+{
+  "passed": true,
+  "engine": "Unity 6000.7.0f1",
+  "blender": "Blender 5.2.1 LTS",
+  "platform": "darwin-arm64",
+  "tested_at": "2026-12-17T21:26:38.787Z",
+  "checks": {
+    "static model with rotated parts": [],
+    "rigged model with two animations": [],
+    "pictures with the same name": [],
+    "play data names the player, engine and tuning": [],
+    "a restarted Studio gets the build, the tuning and all play in order": [],
+    "variants match the command line": [],
+    "tuning file moves the model": [],
+    "the test notices Blender's usual export settings": [],
+    "attempts say why they started and with what values": [],
+    "tuning changes are recorded once per drag, and changes in the file too": [],
+    "the tester gets a code, no name, and a visit": [],
+    "play data that Studio missed arrives later, complete and in order": [],
+    "wins, failures and hesitations leave a state, and say why there is no picture": [],
+    "a recording replays the same, and a variant shows where it differs": [],
+    "until \"end\" stops at a win or a failure, and says which": [],
+    "consent: after a refusal, Studio has nothing of the session left": [],
+    "consent: the editor records at once; choosing not to be recorded keeps nothing and asks Studio to delete the session": [],
+    "only a new press counts: a fall while holding left and a restart by the game is one attempt with an action": [],
+    "a restart while recording starts the recording again, and it replays to the same end": [],
+    "pictures wait until Studio saved them, and objects in text fields become text": [],
+    "an error in a driven step comes back in that step, with its place, and in the events": [],
+    "no errors in Unity": [],
+    "build: a release is made, played, measured and clean": [],
+    "build: the build for testers works, and release-check refuses it": [],
+    "drive: the same file twice ends in the same state": [],
+    "drive: 60 steps are one second of the game": [],
+    "build: a fault in the game fails the build and is named": [],
+    "command line: record a drive, replay it, compare it with B": [],
+    "pictures: a build with a window sends the moment of a fall into the pit, with the player in view": [],
+    "a run that Ludic starts sends nothing to a Studio it did not name": [],
+    "consent: a build for testers sends and saves nothing before the tester answers": []
+  },
+  "usual_export": {
+    "scale": {
+      "x": 99.99999237060547,
+      "y": 99.99999237060547,
+      "z": 100
+    },
+    "rotation": {
+      "x": 270,
+      "y": 337.0816955566406,
+      "z": 0
+    },
+    "problems": [
+      "the model has scale 100, 100, 100, not 1",
+      "the model is rotated 270, 337.082, 0",
+      "not at scale 1: Usual_Ship(Clone)",
+      "the objects are Usual_Ship(Clone), SM_Fin, SM_Tip",
+      "SM_Fin is inside \"\", not \"SM_Ship\"",
+      "SM_Fin shows the picture of width none, not 128"
+    ]
+  }
+}

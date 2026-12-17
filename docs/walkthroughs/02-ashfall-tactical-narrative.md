@@ -22,7 +22,7 @@
 - **Silent Human Playtest `PT-003` *(Simulated, observer: "Devon", 5 testers)*:** Four of five testers miss that Flare radius reveals hidden ambush triggers and assume enemy hits are unfair RNG (`clarity: 3.5`, `failure_quality: 3.0`). Two quit after Turn 4.
 - **Ludic Response:**
   1. `ludic scorecard` detects a **>= 3-point human-vs-AI contradiction** on `clarity` (`8.0` AI vs. `3.5` human) and automatically triggers `override_triggered = true` → **`REVISE_OR_HOLD`**.
-  2. `S07-C2` remains blocked from completion.
+  2. The team leaves `S07-C2` and `S07-C4` open. They could cite `PT-003`, but a person has to confirm what happened in it, and what happened is that players did not understand the game. Production stays closed as well, because the player comparison of [the bar for great](../../handbook/methods/great-game-bar.md) (`LUDIC-M10`) has no pass.
   3. Team runs `ludic revisit --stage 3 --reason "Human playtests show threat-line visibility and failure causality fail in Stage 3 Three Cs."`
   4. Root-cause diagnosis (`LUDIC-P12`): not a balance bug—a **camera/UI telegraphing gap**. Adding diegetic sightline previews in Stage 3/5 resolves confusion on the next silent playtest without touching damage tables.
 

@@ -2,15 +2,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildInitialStages, getStageDefinition } from "./stages.mjs";
-import { renderAllViews } from "./render.mjs";
+import { GENERATED_VIEWS, renderAllViews } from "./render.mjs";
+import { barBlocks, barLines, barRecordProblems, explainBlocks, noBarText, readBar } from "./bar.mjs";
+import { contentProblem, emptyContent, freezeWith, frozenFilesProblem } from "./content.mjs";
+import { checkAssets } from "./assets.mjs";
+import { countRecords, evidenceOrigin, evidenceProblems, lacksPerson, tidyRef } from "./evidence.mjs";
+import { listGameFiles } from "./probe.mjs";
+import { requirePerson } from "./person.mjs";
+import { STATE_SCHEMA_VERSION, checkStateFormat, migrateState } from "./migrate.mjs";
+import { sha256, undoOnFailure, withProjectLock, writeFileAtomic, writeJsonAtomic } from "./store.mjs";
+import { notKeptByGit } from "./private-folders.mjs";
+import { tuningPathProblems } from "./tuning-path.mjs";
+import { getLudicVersion } from "./version.mjs";
+
+export { getLudicVersion };
+export { addBacklogItem } from "./backlog.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-export function getLudicVersion() {
-  const versionPath = path.join(REPO_ROOT, "VERSION");
-  return fs.existsSync(versionPath) ? fs.readFileSync(versionPath, "utf8").trim() : "1.0.0";
-}
+/** What each loaded state looked like on disk, so a save can tell if someone else changed it since. */
+const loadedFrom = new WeakMap();
+const SAVE_ATTEMPTS = 5;
+/** Files that a project gets once and that people then write in. */
+const STARTER_FILES = ["VISION.md", "DESIGN.md", "ART.md", "AUDIO.md", "UI.md", "STYLE.json", "BUDGET.json", "DECISIONS.md", "EXPERIMENTS.md", "PLAYTESTS.md"];
 
 export function slugify(text) {
   return String(text || "untitled-game")
@@ -46,7 +61,7 @@ export function createInitialState(options = {}) {
   }
 
   return {
-    schema_version: "1.0.0",
+    schema_version: STATE_SCHEMA_VERSION,
     ludic_version: getLudicVersion(),
     project: {
       name,
@@ -79,9 +94,11 @@ export function createInitialState(options = {}) {
     playtests: [],
     decisions: [],
     backlog: [],
+    content: emptyContent(),
     scorecards: [],
     audit_baselines: [],
     overrides: [],
+    checks: [],
     handoff: {
       objective: stageDef.objective,
       riskiest_assumption: options.riskiest_assumption || "Unidentified — define the riskiest assumption before building.",
@@ -94,26 +111,150 @@ export function createInitialState(options = {}) {
   };
 }
 
+const promotionNote = (projectDir) => path.join(getLudicDir(projectDir), ".promoting.json");
+
+/** A promotion changes two files. This note exists only between the two, so an interruption can be noticed and finished. */
+export function notePromotion(projectDir, note) {
+  if (note) writeJsonAtomic(promotionNote(projectDir), note);
+  else fs.rmSync(promotionNote(projectDir), { force: true });
+}
+
+export function readUnfinishedPromotion(projectDir) {
+  try {
+    return JSON.parse(fs.readFileSync(promotionNote(projectDir), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 export function loadState(projectDir) {
   const statePath = getStatePath(projectDir);
   if (!fs.existsSync(statePath)) {
     throw new Error(`No Ludic STATE.json found at ${statePath}. Run "ludic init" or "ludic adopt" first.`);
   }
   const raw = fs.readFileSync(statePath, "utf8");
-  return JSON.parse(raw);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`${statePath} is not valid JSON (${err.message}). Nothing was changed.`);
+  }
+  const { state, steps } = migrateState(parsed, statePath);
+  loadedFrom.set(state, { hash: sha256(raw), needsUpgrade: steps.length > 0 });
+  return state;
+}
+
+/** Call before changing other files, so a refused command leaves the whole project untouched. */
+export function assertRecordsWritable(projectDir) {
+  if (!fs.existsSync(getStatePath(projectDir))) return;
+  refuseIfOutdated(projectDir, loadState(projectDir));
+  for (const name of ["STATE.json", "BAR.json", ...GENERATED_VIEWS, "DECISIONS.md", "EXPERIMENTS.md", "PLAYTESTS.md"]) {
+    const file = path.join(getLudicDir(projectDir), name);
+    if (!fs.existsSync(file)) continue;
+    try {
+      fs.accessSync(file, fs.constants.W_OK);
+    } catch {
+      throw new Error(`ludic/${name} is read-only. Nothing was changed.`);
+    }
+  }
+}
+
+function refuseIfOutdated(projectDir, state) {
+  if (!loadedFrom.get(state)?.needsUpgrade) return;
+  throw new Error(
+    `This project uses an older Ludic format. Run this first; it saves a backup:\n  ludic upgrade --dir "${path.resolve(projectDir)}"\nNothing was changed.`
+  );
+}
+
+class ChangedSinceRead extends Error {}
+
+/**
+ * Reads, changes and saves the state as one step that no other Ludic process can interrupt.
+ * Other programs do not use the lock, so when one saves in between, this starts again from its version.
+ * The change must therefore only touch the state it is given.
+ */
+export function updateState(projectDir, change) {
+  return withProjectLock(projectDir, () => {
+    for (let attempt = 1; ; attempt += 1) {
+      const state = loadState(projectDir);
+      refuseIfOutdated(projectDir, state);
+      const result = change(state);
+      try {
+        saveState(projectDir, state);
+        return result;
+      } catch (err) {
+        if (!(err instanceof ChangedSinceRead) || attempt === SAVE_ATTEMPTS) throw err;
+      }
+    }
+  });
+}
+
+/** STATE.json and the pages made from it, which must be saved together. */
+export function stateFiles(projectDir) {
+  return ["STATE.json", ...GENERATED_VIEWS].map((name) => path.join(getLudicDir(projectDir), name));
 }
 
 export function saveState(projectDir, state) {
+  return withProjectLock(projectDir, () => writeState(projectDir, state));
+}
+
+function writeState(projectDir, state) {
+  const statePath = getStatePath(projectDir);
+  if (fs.existsSync(statePath)) refuseIfOutdated(projectDir, state);
+  const refuseIfChanged = () => {
+    if (!fs.existsSync(statePath)) return;
+    if (loadedFrom.get(state)?.hash !== sha256(fs.readFileSync(statePath, "utf8"))) {
+      throw new ChangedSinceRead("STATE.json changed after it was read, so nothing was saved. Load it again and retry.");
+    }
+  };
+  refuseIfChanged();
   const validation = validateState(state);
   if (!validation.valid) {
     throw new Error(`Refusing to write invalid STATE.json: ${validation.errors.join("; ")}`);
   }
   state.project.updated_at = new Date().toISOString();
-  const statePath = getStatePath(projectDir);
   fs.mkdirSync(path.dirname(statePath), { recursive: true });
-  fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
-  renderAllViews(projectDir, state);
+  const content = JSON.stringify(state, null, 2) + "\n";
+  undoOnFailure(stateFiles(projectDir), () => {
+    writeFileAtomic(statePath, content, { beforeReplace: refuseIfChanged });
+    renderAllViews(projectDir, state);
+  });
+  loadedFrom.set(state, { hash: sha256(content), needsUpgrade: false });
   return state;
+}
+
+/** Backs up and converts an older STATE.json. Safe to run on a project that is already current. */
+export function upgradeProject(projectDir) {
+  return withProjectLock(projectDir, () => {
+    const statePath = getStatePath(projectDir);
+    if (!fs.existsSync(statePath)) return { upgraded: false, reason: "No Ludic project records here." };
+    const raw = fs.readFileSync(statePath);
+    const before = JSON.parse(raw.toString("utf8"));
+    if (checkStateFormat(before, statePath) === "current") {
+      return { upgraded: false, reason: `Already on format ${STATE_SCHEMA_VERSION}.` };
+    }
+    const { state, steps } = migrateState(before, statePath);
+    state.ludic_version = getLudicVersion();
+    for (const c of Object.values(state.stages).flatMap((s) => s.criteria)) {
+      if (c.status === "complete" && (lacksPerson(c) || evidenceProblems(projectDir, state, c).length)) c.legacy_unverified = true;
+    }
+    const validation = validateState(state);
+    if (!validation.valid) {
+      throw new Error(`Cannot upgrade ${statePath}: ${validation.errors.join("; ")}. Nothing was changed.`);
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const backup = path.join(getLudicDir(projectDir), "backups", `STATE-${before.schema_version}-${stamp}.json`);
+    const added = { created: [], preserved: [] };
+    undoOnFailure([backup, ...stateFiles(projectDir)], () => {
+      fs.mkdirSync(path.dirname(backup), { recursive: true });
+      writeFileAtomic(backup, raw);
+      writeJsonAtomic(statePath, state);
+      renderAllViews(projectDir, state);
+      writeStarterFiles(projectDir, state, added);
+    });
+    const needsEvidence = Object.values(state.stages).flatMap((s) => s.criteria.filter((c) => c.legacy_unverified).map((c) => c.id));
+    return { upgraded: true, from: before.schema_version, to: state.schema_version, backup, steps, added_files: added.created, needs_evidence: needsEvidence };
+  });
 }
 
 export function validateState(state) {
@@ -134,6 +275,7 @@ export function validateState(state) {
     "scorecards",
     "audit_baselines",
     "overrides",
+    "checks",
     "handoff",
   ];
   for (const key of requiredTop) {
@@ -159,6 +301,9 @@ export function validateState(state) {
         continue;
       }
       for (const c of st.criteria || []) {
+        if (c.status === "complete" && !c.legacy_unverified && !(c.evidence_type && c.summary && c.ref)) {
+          errors.push(`Criterion ${c.id} is complete but lacks evidence_type/summary/ref.`);
+        }
         if (c.human_only && c.status === "complete") {
           if (!["human_playtest", "behavioral_observed"].includes(c.evidence_type)) {
             errors.push(`Criterion ${c.id} is human_only but completed with evidence_type="${c.evidence_type}".`);
@@ -190,6 +335,11 @@ function writeStarterDocIfMissing(destPath, templateFile, replacements, report) 
 
 export function initProject(projectDir, options = {}) {
   const absDir = path.resolve(projectDir);
+  fs.mkdirSync(getLudicDir(absDir), { recursive: true });
+  return withProjectLock(absDir, () => createProjectFiles(absDir, options));
+}
+
+function createProjectFiles(absDir, options) {
   const ludicDir = getLudicDir(absDir);
   const statePath = getStatePath(absDir);
 
@@ -202,18 +352,25 @@ export function initProject(projectDir, options = {}) {
     alreadyInitialized: fs.existsSync(statePath),
   };
 
-  fs.mkdirSync(ludicDir, { recursive: true });
-
   let state;
   if (fs.existsSync(statePath)) {
     state = loadState(absDir);
     report.preserved.push(statePath);
   } else {
     state = createInitialState({ ...options, projectDir: absDir });
-    fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+    writeJsonAtomic(statePath, state);
     report.created.push(statePath);
   }
 
+  writeStarterFiles(absDir, state, report);
+
+  const rendered = renderAllViews(absDir, state);
+  report.generated.push(...rendered);
+
+  return { state, report };
+}
+
+function writeStarterFiles(projectDir, state, report) {
   const replacements = {
     GAME_NAME: state.project.name,
     GENRE: state.project.genre,
@@ -223,14 +380,9 @@ export function initProject(projectDir, options = {}) {
     STAGE: String(state.lifecycle.current_stage),
   };
 
-  for (const doc of ["VISION.md", "DESIGN.md", "DECISIONS.md", "EXPERIMENTS.md", "PLAYTESTS.md"]) {
-    writeStarterDocIfMissing(path.join(ludicDir, doc), doc, replacements, report);
+  for (const doc of STARTER_FILES) {
+    writeStarterDocIfMissing(path.join(getLudicDir(projectDir), doc), doc, replacements, report);
   }
-
-  const rendered = renderAllViews(absDir, state);
-  report.generated.push(...rendered);
-
-  return { state, report };
 }
 
 export function adoptProject(projectDir, options = {}) {
@@ -245,7 +397,34 @@ export function adoptProject(projectDir, options = {}) {
 }
 
 export function updateCriterion(projectDir, stageNum, criterionId, payload = {}) {
+  return updateState(projectDir, (state) => {
+    const criterion = changeCriterion(projectDir, state, stageNum, criterionId, payload);
+    return { state, criterion };
+  });
+}
+
+/** Statuses that close a criterion. */
+const CLOSED = ["complete", "waived", "inapplicable"];
+
+/**
+ * What a person has to confirm before this change, or null when nobody has to. Finds every other problem first, so
+ * nobody is asked about something that cannot be saved.
+ */
+export function askAboutCriterion(projectDir, stageNum, criterionId, payload = {}) {
   const state = loadState(projectDir);
+  const criterion = changeCriterion(projectDir, state, stageNum, criterionId, payload, { isPreview: true });
+  if (!criterion.human_only || !CLOSED.includes(criterion.status)) return null;
+  const cited = String(criterion.ref ?? "").split(",").map((r) => r.trim());
+  const playtests = state.playtests.filter((pt) => cited.includes(pt.id) || cited.includes(pt.bundle));
+  return [
+    criterion.status === "complete" ? `Complete ${criterion.id} (${criterion.title})?` : `Mark ${criterion.id} (${criterion.title}) as ${criterion.status}, without testing it with people?`,
+    ...(criterion.status === "complete" ? playtests.map((pt) => `- ${pt.id}, ${pt.date}, ${pt.testers} tester(s), recorded by ${pt.observer}: ${pt.findings}`) : []),
+    `- Summary: ${criterion.summary}`,
+    criterion.status === "complete" ? "By confirming, you say that real people played and that this is what happened." : "By confirming, you decide this yourself.",
+  ].join("\n");
+}
+
+function changeCriterion(projectDir, state, stageNum, criterionId, payload, { isPreview = false } = {}) {
   const stage = state.stages[String(Number(stageNum))];
   if (!stage) {
     throw new Error(`Stage "${stageNum}" not found in STATE.json.`);
@@ -261,11 +440,15 @@ export function updateCriterion(projectDir, stageNum, criterionId, payload = {})
     throw new Error(`Invalid criterion status "${nextStatus}".`);
   }
 
+  if (CLOSED.includes(nextStatus) && stage.stage > state.lifecycle.current_stage) {
+    throw new Error(`Stage ${stage.stage} has not been reached yet. The project is in Stage ${state.lifecycle.current_stage}, so "${criterionId}" cannot be completed or left out. Nothing was changed.`);
+  }
+
   const evidenceType = payload.evidence_type ?? criterion.evidence_type;
   const observer = payload.observer ?? criterion.observer;
   const date = payload.date ?? (nextStatus === "complete" ? new Date().toISOString().slice(0, 10) : criterion.date);
   const summary = payload.summary ?? criterion.summary;
-  const ref = payload.ref ?? criterion.ref;
+  const ref = payload.ref ? tidyRef(projectDir, state, payload.ref) : criterion.ref;
 
   if (criterion.human_only && nextStatus === "complete") {
     if (!["human_playtest", "behavioral_observed"].includes(evidenceType)) {
@@ -280,17 +463,40 @@ export function updateCriterion(projectDir, stageNum, criterionId, payload = {})
     }
   }
 
+  if (nextStatus === "complete") {
+    const problems = evidenceProblems(projectDir, state, { id: criterionId, evidence_type: evidenceType, summary, ref, observer, previous: criterion.previous, reopened: criterion.reopened });
+    if (!problems.length) problems.push(...newAssetProblems(projectDir, criterionId));
+    if (problems.length) {
+      throw new Error(`Cannot complete "${criterionId}": ${problems.join("; ")}.`);
+    }
+  }
+
   if (nextStatus === "waived" || nextStatus === "inapplicable") {
     if (!summary || !String(summary).trim()) {
       throw new Error(`Marking "${criterionId}" as ${nextStatus} requires a rationale summary.`);
     }
+    if (!observer || !String(observer).trim()) {
+      throw new Error(`Marking "${criterionId}" as ${nextStatus} needs the name of the person who decided it: --observer NAME.`);
+    }
+  }
+
+  if (CLOSED.includes(nextStatus) && getStageDefinition(stage.stage).criteria.find((c) => c.id === criterionId)?.needs_bar) {
+    const blocks = barBlocks(projectDir, state, "release");
+    if (blocks.length) throw new Error(explainBlocks("release", blocks));
+  }
+  // Asked last, so a person only sees what can really be saved.
+  const confirmed = criterion.human_only && CLOSED.includes(nextStatus) && !isPreview ? requirePerson(payload.confirmation) : null;
+
+  if (nextStatus === "waived" || nextStatus === "inapplicable") {
     stage.exclusions.push({
       criterion_id: criterionId,
       reason: summary,
-      approved_by: observer || "user",
+      approved_by: observer,
       date: date || new Date().toISOString().slice(0, 10),
     });
   }
+
+  const origin = nextStatus === "complete" ? evidenceOrigin(projectDir, state, ref) : null;
 
   criterion.status = nextStatus;
   criterion.evidence_type = evidenceType;
@@ -298,34 +504,80 @@ export function updateCriterion(projectDir, stageNum, criterionId, payload = {})
   criterion.date = date;
   criterion.summary = summary;
   criterion.ref = ref;
-
-  saveState(projectDir, state);
-  return { state, criterion };
+  delete criterion.legacy_unverified;
+  delete criterion.build;
+  delete criterion.ref_files;
+  delete criterion.confirmed;
+  if (confirmed) criterion.confirmed = confirmed;
+  if (origin) Object.assign(criterion, origin);
+  return criterion;
 }
 
 export function advanceStage(projectDir, options = {}) {
-  const state = loadState(projectDir);
+  return withProjectLock(projectDir, () => {
+    const advance = () => updateState(projectDir, (state) => moveToNextStage(projectDir, state, options));
+    const { lifecycle, content } = loadState(projectDir);
+    // Production starts with the content list and the files that the game has at that moment.
+    return lifecycle.current_stage === 7 && !content?.frozen_at ? freezeWith(projectDir, listGameFiles(projectDir), advance) : advance();
+  });
+}
+
+/** The saved result of the asset check says nothing about a file that was added after it, so Ludic looks again. */
+function newAssetProblems(projectDir, criterionId) {
+  if (criterionId !== "S09-C3") return [];
+  let result;
+  try {
+    result = checkAssets(projectDir, { release: true });
+  } catch (err) {
+    return [`the asset check cannot run now: ${err.message}`];
+  }
+  return result.status === "passed" ? [] : ['the asset check does not pass now; run "ludic assets-check --release" to see why'];
+}
+
+const NEEDS_PERSON = 'a person has to confirm it. Run "ludic criterion" for it again in a terminal window';
+
+/** Required criteria that still block the current stage, each with the reason. */
+function blockingCriteria(projectDir, state, stage) {
+  const blocking = [];
+  for (const c of stage.criteria) {
+    if (!c.required || c.status === "waived" || c.status === "inapplicable") continue;
+    if (c.status !== "complete") {
+      blocking.push({ id: c.id, title: c.title, reason: c.status });
+      continue;
+    }
+    const problems = [...evidenceProblems(projectDir, state, c), ...(lacksPerson(c) ? [NEEDS_PERSON] : []), ...newAssetProblems(projectDir, c.id)];
+    if (problems.length) blocking.push({ id: c.id, title: c.title, reason: problems.join(", ") });
+  }
+  return blocking;
+}
+
+function moveToNextStage(projectDir, state, options) {
   const curNum = state.lifecycle.current_stage;
   if (curNum >= 9) {
     throw new Error("Project is already at Stage 9 (Refinement and release).");
   }
   const curStage = state.stages[String(curNum)];
-  const incompleteRequired = curStage.criteria.filter(
-    (c) => c.required && !["complete", "waived", "inapplicable"].includes(c.status)
-  );
+  const content = contentProblem(state);
+  const incompleteRequired = [...blockingCriteria(projectDir, state, curStage), ...(content ? [content] : [])];
+  const gate = { 3: "toy", 7: "production" }[curNum];
+  const barProblems = gate ? barBlocks(projectDir, state, gate) : [];
 
   if (incompleteRequired.length > 0 && !options.override) {
-    const names = incompleteRequired.map((c) => `${c.id} (${c.title}) [${c.status}]`).join("; ");
+    const names = incompleteRequired.map((c) => `${c.id} (${c.title}) [${c.reason}]`).join("; ");
     throw new Error(
-      `Cannot advance from Stage ${curNum} (${curStage.name}): missing verified evidence for required criteria: ${names}`
+      `Cannot advance from Stage ${curNum} (${curStage.name}): missing verified evidence for required criteria: ${names}${barProblems.length ? `\n${explainBlocks(gate, barProblems)}` : ""}`
     );
   }
 
   const now = new Date().toISOString();
-  if (incompleteRequired.length > 0 && options.override) {
+  if (incompleteRequired.length > 0) {
     if (!options.rationale || !String(options.rationale).trim()) {
       throw new Error("Advancing with --override requires a non-empty rationale.");
     }
+  }
+  // Any program can type --override, so it does not cover the bar for great.
+  if (barProblems.length) throw new Error(`Cannot advance from Stage ${curNum} (${curStage.name}). ${explainBlocks(gate, barProblems)}${options.override ? " --override does not cover it." : ""}`);
+  if (incompleteRequired.length > 0) {
     state.overrides.push({
       id: `OVR-${state.overrides.length + 1}`,
       date: now,
@@ -346,6 +598,7 @@ export function advanceStage(projectDir, options = {}) {
 
   curStage.status = "completed";
   const nextNum = curNum + 1;
+  if (nextNum === 8) (state.content ??= emptyContent()).frozen_at ??= now;
   const nextDef = getStageDefinition(nextNum);
   state.stages[String(nextNum)].status = "in_progress";
   state.lifecycle.current_stage = nextNum;
@@ -360,21 +613,61 @@ export function advanceStage(projectDir, options = {}) {
   state.handoff.objective = nextDef.objective;
   state.handoff.recommended_next_action = `Begin Stage ${nextNum} (${nextDef.name}): ${nextDef.primary_question}`;
   state.handoff.updated_at = now;
-
-  saveState(projectDir, state);
   return state;
 }
 
-export function revisitStage(projectDir, targetStageNum, reason) {
+/**
+ * Goes back to an earlier stage. What was shown there and later may no longer be true, so it has to be shown again.
+ * `keep` lists criteria that a named person says are not affected.
+ */
+export function revisitStage(projectDir, targetStageNum, reason, { keep = [], observer } = {}) {
   if (!reason || !String(reason).trim()) {
     throw new Error("Revisiting an earlier stage requires a non-empty reason.");
   }
   const target = Number(targetStageNum);
   const targetDef = getStageDefinition(target);
-  const state = loadState(projectDir);
+  if (keep.length && !String(observer ?? "").trim()) {
+    throw new Error("Keeping evidence needs the name of the person who decided that it still holds: --observer NAME.");
+  }
+  return updateState(projectDir, (state) => moveBackToStage(state, target, targetDef, reason, keep, observer));
+}
+
+/** Sets criteria back to open, and keeps what they rested on as history. Open ones cannot use older tests either. */
+function reopenFrom(state, target, reason, keep, now) {
+  const reachable = Object.values(state.stages).filter((stage) => stage.stage >= target);
+  const unknown = keep.find((id) => !reachable.some((stage) => stage.criteria.some((c) => c.id === id)));
+  if (unknown) throw new Error(`"${unknown}" is not a criterion of Stage ${target} or a later one. Nothing was changed.`);
+  const reopened = [];
+  const records = countRecords(state);
+  for (const stage of reachable) {
+    for (const c of stage.criteria) {
+      if (keep.includes(c.id)) continue;
+      const wasComplete = c.status === "complete";
+      c.reopened = { at: now, records };
+      if (["waived", "inapplicable"].includes(c.status) || (!wasComplete && !c.ref)) continue;
+      const { id, title, status, required, human_only, previous = [], reopened: _now, ...evidence } = c;
+      for (const key of Object.keys(evidence)) delete c[key];
+      Object.assign(c, {
+        status: human_only ? "awaiting_human" : "pending",
+        evidence_type: null, observer: null, date: null, summary: null, ref: null,
+        previous: [...previous, { ...evidence, reopened_at: now, reopened_because: reason }],
+        reopened: { at: now, records },
+      });
+      if (wasComplete) reopened.push(id);
+    }
+    if (stage.stage > target && ["completed", "in_progress", "revisited"].includes(stage.status)) stage.status = "pending";
+  }
+  return reopened;
+}
+
+function moveBackToStage(state, target, targetDef, reason, keep, observer) {
   const from = state.lifecycle.current_stage;
+  if (target > from) {
+    throw new Error(`Stage ${target} is later than the current stage (${from}). Use "ludic advance" to move forward.`);
+  }
   const now = new Date().toISOString();
 
+  const reopened = reopenFrom(state, target, reason, keep, now);
   state.stages[String(target)].status = "revisited";
   state.lifecycle.current_stage = target;
   state.lifecycle.history.push({
@@ -389,98 +682,137 @@ export function revisitStage(projectDir, targetStageNum, reason) {
     id: `DEC-${state.decisions.length + 1}`,
     date: now.slice(0, 10),
     title: `Revisit Stage ${target} (${targetDef.name}) from Stage ${from}`,
-    decision: `Returned to Stage ${target} (${targetDef.name})`,
+    decision: [
+      `Returned to Stage ${target} (${targetDef.name})`,
+      ...(reopened.length ? [`needs new evidence: ${reopened.join(", ")}`] : []),
+      ...(keep.length ? [`still holds according to ${observer}: ${keep.join(", ")}`] : []),
+    ].join("; "),
     rationale: reason,
     status: "accepted",
   });
   state.handoff.objective = targetDef.objective;
   state.handoff.recommended_next_action = `Address revisit reason in Stage ${target} (${targetDef.name}): ${reason}`;
   state.handoff.updated_at = now;
-
-  saveState(projectDir, state);
   return state;
 }
 
 export function addExperiment(projectDir, exp) {
-  const state = loadState(projectDir);
-  const id = exp.id || `EXP-${String(state.experiments.length + 1).padStart(3, "0")}`;
-  const record = {
-    id,
-    date: exp.date || new Date().toISOString().slice(0, 10),
-    stage: exp.stage ?? state.lifecycle.current_stage,
-    hypothesis: exp.hypothesis || "Unspecified hypothesis",
-    assumption: exp.assumption || "",
-    variants: exp.variants || [],
-    success_criteria: exp.success_criteria || "",
-    outcome: exp.outcome || "planned",
-    decision: exp.decision || "pending",
-    learning: exp.learning || "",
-  };
-  state.experiments.push(record);
-  saveState(projectDir, state);
-  return { state, record };
+  return updateState(projectDir, (state) => {
+    const id = exp.id || `EXP-${String(state.experiments.length + 1).padStart(3, "0")}`;
+    const record = {
+      id,
+      date: exp.date || new Date().toISOString().slice(0, 10),
+      stage: exp.stage ?? state.lifecycle.current_stage,
+      hypothesis: exp.hypothesis || "Unspecified hypothesis",
+      assumption: exp.assumption || "",
+      variants: exp.variants || [],
+      success_criteria: exp.success_criteria || "",
+      outcome: exp.outcome || "planned",
+      decision: exp.decision || "pending",
+      learning: exp.learning || "",
+    };
+    state.experiments.push(record);
+    return { state, record };
+  });
 }
 
 export function addDecision(projectDir, dec) {
-  const state = loadState(projectDir);
-  const id = dec.id || `DEC-${String(state.decisions.length + 1).padStart(3, "0")}`;
-  const record = {
-    id,
-    date: dec.date || new Date().toISOString().slice(0, 10),
-    title: dec.title || "Decision",
-    decision: dec.decision || "",
-    alternatives: dec.alternatives || [],
-    rationale: dec.rationale || "",
-    status: dec.status || "accepted",
-  };
-  state.decisions.push(record);
-  saveState(projectDir, state);
-  return { state, record };
+  return updateState(projectDir, (state) => {
+    const id = dec.id || `DEC-${String(state.decisions.length + 1).padStart(3, "0")}`;
+    const record = {
+      id,
+      date: dec.date || new Date().toISOString().slice(0, 10),
+      title: dec.title || "Decision",
+      decision: dec.decision || "",
+      alternatives: dec.alternatives || [],
+      rationale: dec.rationale || "",
+      status: dec.status || "accepted",
+    };
+    state.decisions.push(record);
+    return { state, record };
+  });
+}
+
+/** Saves an evaluated scorecard, so Studio can show it and a criterion can cite it. */
+export function addScorecard(projectDir, result) {
+  return updateState(projectDir, (state) => {
+    const record = { id: `SC-${String(state.scorecards.length + 1).padStart(3, "0")}`, ...result };
+    state.scorecards.push(record);
+    return { state, record };
+  });
 }
 
 export function addPlaytest(projectDir, pt) {
-  const state = loadState(projectDir);
-  const id = pt.id || `PT-${String(state.playtests.length + 1).padStart(3, "0")}`;
-  const record = {
-    id,
-    date: pt.date || new Date().toISOString().slice(0, 10),
-    stage: pt.stage ?? state.lifecycle.current_stage,
-    observer: pt.observer || "unknown",
-    testers: pt.testers || 1,
-    hypothesis: pt.hypothesis || "",
-    findings: pt.findings || "",
-    contradicts_ai: Boolean(pt.contradicts_ai),
-  };
-  state.playtests.push(record);
-  saveState(projectDir, state);
-  return { state, record };
+  if (![pt.observer, pt.findings].every((text) => String(text ?? "").trim())) {
+    throw new Error("A playtest needs who watched (--observer NAME) and what they saw (--findings TEXT).");
+  }
+  return updateState(projectDir, (state) => {
+    const id = pt.id || `PT-${String(state.playtests.length + 1).padStart(3, "0")}`;
+    const record = {
+      id,
+      date: pt.date || new Date().toISOString().slice(0, 10),
+      stage: pt.stage ?? state.lifecycle.current_stage,
+      observer: pt.observer,
+      testers: pt.testers || 1,
+      hypothesis: pt.hypothesis || "",
+      findings: pt.findings,
+      contradicts_ai: Boolean(pt.contradicts_ai),
+      ...(pt.played ? { played: pt.played } : {}),
+      ...(pt.played_at ? { played_at: pt.played_at } : {}),
+      ...(pt.session_ids?.length ? { session_ids: pt.session_ids } : {}),
+      ...(pt.bundle ? { bundle: pt.bundle } : {}),
+      ...(pt.blind_votes?.length ? { blind_votes: pt.blind_votes } : {}),
+    };
+    state.playtests.push(record);
+    return { state, record };
+  });
 }
 
-export function addBacklogItem(projectDir, item) {
-  const state = loadState(projectDir);
-  const id = item.id || `BL-${String(state.backlog.length + 1).padStart(3, "0")}`;
-  const record = {
-    id,
-    title: item.title,
-    category: item.category || "deferred_feature",
-    target_stage: item.target_stage ?? 8,
-    rationale: item.rationale || "Deferred to protect current stage scope.",
-    status: item.status || "deferred",
-  };
-  state.backlog.push(record);
-  saveState(projectDir, state);
-  return { state, record };
+/** True when a playtest is evidence about people: it holds play data that a person confirmed, or a person confirmed the note. */
+export function isConfirmedPlaytest(pt) {
+  if (pt?.bundle) return true;
+  try {
+    return Boolean(requirePerson(pt?.confirmed));
+  } catch {
+    return false;
+  }
+}
+
+/** A person who watched confirms that a playtest note describes what people did. Only a person can do this. */
+export function confirmPlaytest(projectDir, id, confirmation) {
+  const person = requirePerson(confirmation);
+  return updateState(projectDir, (state) => {
+    const record = state.playtests.find((pt) => pt.id === id);
+    if (!record) throw new Error(`There is no playtest ${id}. The playtests are: ${state.playtests.map((pt) => pt.id).join(", ") || "none"}.`);
+    if (record.bundle) throw new Error(`${id} holds play data that the testers confirmed in the game, so it needs no other confirmation.`);
+    record.confirmed = person;
+    return { state, record };
+  });
+}
+
+/** Remembers a result that run-check wrote, so a file made by hand is not mistaken for one. */
+export function registerCheck(projectDir, { id, kind, passed, digest, started_at }) {
+  return updateState(projectDir, (state) => {
+    state.checks.push({ id, kind, passed, digest, started_at });
+  });
 }
 
 export function updateHandoff(projectDir, updates = {}) {
-  const state = loadState(projectDir);
-  state.handoff = {
-    ...state.handoff,
-    ...updates,
-    updated_at: new Date().toISOString(),
-  };
-  saveState(projectDir, state);
-  return state;
+  return updateState(projectDir, (state) => {
+    state.handoff = { ...state.handoff, ...updates, updated_at: new Date().toISOString() };
+    return state;
+  });
+}
+
+/** Completed criteria that cite a file Git leaves out. They hold on this computer, but would be missing after a clone. */
+function localOnlyEvidence(projectDir, state) {
+  const cited = Object.values(state.stages || {}).flatMap((stage) =>
+    (stage.criteria || []).filter((c) => c.status === "complete").flatMap((c) => Object.keys(c.ref_files || {}).map((ref) => [c.id, ref.replace(/#.*$/, "")]))
+  );
+  const local = new Set(notKeptByGit(projectDir, [...new Set(cited.map(([, ref]) => ref))]));
+  return cited
+    .filter(([, ref]) => local.has(ref))
+    .map(([id, ref]) => `${id} cites ${ref}, which Git leaves out, so it is only on this computer. Cite the playtest record (PT-...) instead, or keep the file with "git add -f ${ref}".`);
 }
 
 export function checkDrift(projectDir) {
@@ -488,13 +820,17 @@ export function checkDrift(projectDir) {
   const ludicDir = getLudicDir(absDir);
   const statePath = getStatePath(absDir);
   if (!fs.existsSync(statePath)) {
-    return { initialized: false, issues: ["ludic/STATE.json does not exist."] };
+    return { initialized: false, issues: ["ludic/STATE.json does not exist.", ...tuningPathProblems(absDir)] };
   }
   const state = loadState(absDir);
   const stateMtime = fs.statSync(statePath).mtimeMs;
   const issues = [];
+  const warnings = [];
+  if (loadedFrom.get(state)?.needsUpgrade) {
+    issues.push('These records use an older Ludic format. Run "ludic upgrade"; it saves a backup first.');
+  }
 
-  for (const genFile of ["PROGRESS.md", "HANDOFF.md", "BACKLOG.md"]) {
+  for (const genFile of GENERATED_VIEWS) {
     const p = path.join(ludicDir, genFile);
     if (!fs.existsSync(p)) {
       issues.push(`Missing generated view: ludic/${genFile} (run "ludic render").`);
@@ -503,21 +839,57 @@ export function checkDrift(projectDir) {
     }
   }
 
-  for (const doc of ["VISION.md", "DESIGN.md", "DECISIONS.md", "EXPERIMENTS.md", "PLAYTESTS.md"]) {
+  for (const doc of STARTER_FILES) {
     const p = path.join(ludicDir, doc);
     if (!fs.existsSync(p)) {
-      issues.push(`Missing starter document: ludic/${doc}.`);
+      issues.push(`Missing starter document: ludic/${doc} (run "ludic init" to add it; it changes no other file).`);
     }
+  }
+
+  issues.push(...tuningPathProblems(absDir));
+  const frozenProblem = frozenFilesProblem(absDir, state);
+  if (frozenProblem) issues.push(frozenProblem);
+  const unfinished = readUnfinishedPromotion(absDir);
+  if (unfinished) {
+    issues.push(`Promoting variant "${unfinished.variant}" was interrupted. Run "ludic tuning-promote --variant ${unfinished.variant}" again to finish it.`);
+  }
+  const playtestsMd = path.join(ludicDir, "PLAYTESTS.md");
+  const written = fs.existsSync(playtestsMd) ? fs.readFileSync(playtestsMd, "utf8") : "";
+  for (const p of state.playtests || []) {
+    // Only bundles get their section from Ludic. People write the others themselves.
+    if (p.bundle && !written.includes(p.bundle)) warnings.push(`${p.id} has no section in ludic/PLAYTESTS.md. Its play data is in ${p.bundle}.`);
   }
 
   const validation = validateState(state);
   if (!validation.valid) {
     issues.push(...validation.errors);
   }
+  warnings.push(...localOnlyEvidence(absDir, state));
+  // Nobody is stopped in the middle of a stage by the bar, so this is a warning and not an issue.
+  try {
+    issues.push(...barRecordProblems(absDir, state));
+    if (!readBar(absDir) && state.lifecycle.current_stage > 3 && noBarText(state) === "not written yet") warnings.push(barLines(absDir, state)[0]);
+    const released = state.stages?.["9"]?.criteria.some((c) => c.id === "S09-C4" && c.status === "complete");
+    const blocks = released ? barBlocks(absDir, state, "release") : [];
+    if (blocks.length) warnings.push(`S09-C4 is marked complete, but: ${explainBlocks("release", blocks)}`);
+  } catch (err) {
+    issues.push(err.message);
+  }
+  for (const stage of Object.values(state.stages || {})) {
+    for (const c of stage.criteria || []) {
+      if (c.status !== "complete") continue;
+      const problems = [...evidenceProblems(absDir, state, c), ...(lacksPerson(c) ? [NEEDS_PERSON] : [])];
+      if (!problems.length) continue;
+      // Finished before this rule existed. Only the present stage has to make up for it.
+      const alreadyPassed = (c.legacy_unverified || lacksPerson(c)) && stage.stage < state.lifecycle.current_stage;
+      (alreadyPassed ? warnings : issues).push(`${c.id} is marked complete, but ${problems.join("; ")}.`);
+    }
+  }
 
   return {
     initialized: true,
     clean: issues.length === 0,
     issues,
+    warnings,
   };
 }

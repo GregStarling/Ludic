@@ -13,17 +13,17 @@ summary: Valve's empirical hypothesis-driven playtesting and critical craft anal
 
 *Epistemic status: Practitioner empiricism (Mike Ambinder, Valve, GDC 2009 & GDC 2011).*
 
-Valve treats **game designs as hypotheses and playtests as experiments**. Key operational practices:
+Valve treats **game designs as hypotheses and playtests as experiments**.
 
-- **Pre-register questions:** Know what assumption a test is evaluating before bringing players in.
-- **Observe behavior over opinion:** Watch *what players actually do* (hesitation, wrong turns, silent frustration, voluntary replays) before asking what they liked. Players accurately report *where* they felt confused or bored, while often misdiagnosing *why* or prescribing weak fixes.
-- **Triangulate signals:** Combine qualitative observation, post-session interviews, and behavioral/telemetry data so each exposes blind spots in the other.
-- **Test early, test often:** Do not wait for polished graphics to observe human comprehension and delight.
+- **Pre-register questions:** Write down the assumption that the test evaluates before players come in.
+- **Observe behavior over opinion:** Watch what players do (hesitation, wrong turns, silent frustration, voluntary replays) before asking what they liked. Believe them about *where* they were confused or bored. Find out *why* yourself, and do not just build the fix they suggest.
+- **Triangulate signals:** Combine observation, interviews and telemetry. Each shows what the others miss.
+- **Test early, test often:** Do not wait for finished graphics.
 
 ## 2. Craft Criticism (Game Maker's Toolkit & GDC Postmortems)
 
 *Epistemic status: Individual opinion & practitioner craft analysis.*
 
-Analysts like Mark Brown (Game Maker's Toolkit) and GDC postmortems sharpen a designer's eye for **why** a mechanic teaches cleanly, why a boss fight feels fair, or why an upgrade tree flattens decisions.
+Mark Brown (Game Maker's Toolkit) and GDC postmortems explain why a technique worked in one game. Take **hypotheses** from them, never proof that *your* game works.
 
-**Boundary:** Craft essays generate **hypotheses**, never proof that *your* game works. Always test whether a borrowed technique fits your game's intended emotion and audience.
+How Ludic counts play data, and how testers' privacy is kept: [`LUDIC-M12`](../methods/play-data.md).

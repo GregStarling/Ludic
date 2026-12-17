@@ -1,5 +1,7 @@
 # Playbook: `ludic-audit` (Existing Game Review & Gap Analysis)
 
+**Read first:** run `ludic taste` and follow what it prints (`LUDIC-M11`).
+
 ## Contents
 
 - [Read-Only Default & Non-Adoption Guarantee](#read-only-default--non-adoption-guarantee)
@@ -18,14 +20,14 @@
 2. **Discover the project:** Inspect repo layout, engine, frameworks, platforms, input methods, docs, and run scripts (optionally run read-only `ludic probe --dir <target>` first). Separate **documented** intent from **inferred** intent. Handle missing or conflicting docs gracefully without an exhausting intake questionnaire.
 3. **Launch and play if feasible** (see below).
 4. **Evaluate against diagnostic areas & Ten-Second Audit (`LUDIC-P02`, `LUDIC-M04`):** Record findings using all required fields from `starter/templates/audit-finding.md` and validate JSON via `ludic audit-validate`.
-5. **Score honestly:** Compute `ludic scorecard` separating evidence tracks, marking unplayed/untested dimensions `untested` (not `0`), and surfacing any P0 critical-weakness overrides.
+5. **Score honestly:** Compute `ludic scorecard FILE --no-save` (an audit changes no project records) separating evidence tracks, marking unplayed/untested dimensions `untested` (not `0`), and surfacing any P0 critical-weakness overrides.
 6. **Honor intentional restraint:** A sound, tight game may deserve minimal changes and strong `Preserve` findings. Never manufacture criticism.
 
 ## Mode Selection
 
 - **Quick (`/ludic audit quick`):** Overall assessment, max 5 findings (only where supported), max 3 improvements, 1 biggest unanswered design question, 1 recommended next action.
 - **Comprehensive (`/ludic audit` or `full`):** All 9 deliverables from `LUDIC-M04` (`starter/templates/audit-report.md`).
-- **Focused (`/ludic audit <topic>`):** Deep dive on `mechanics`, `feel`, `balance`, `progression`, `onboarding`, `visuals`, `accessibility`, or `performance`.
+- **Focused (`/ludic audit <topic>`):** Deep dive on `mechanics`, `feel`, `balance`, `progression`, `onboarding`, `visuals`, `accessibility`, or `performance`. For `performance`, rely on measured numbers: `ludic build --release --capture` and `ludic perf-check` in a copy of an adopted game, or the frame reports in its play files. Without either, say that the speed is unmeasured.
 - **Comparative (`/ludic audit compare`):** Contrast against genre references or earlier builds while protecting distinct identity.
 - **Regression (`/ludic audit regression`):** Run `ludic audit-diff <baseline.json> <current.json>` to report resolved, persisting, regressed, new findings, and preserved strengths.
 
@@ -37,6 +39,6 @@
 ## From Audit to Authorized Implementation
 
 Only when the user explicitly authorizes `/ludic improve` or selects specific findings:
-1. Establish baseline & strengths to preserve.
+1. Establish baseline & strengths to preserve, and save a checkpoint of the running game (`ludic checkpoint --label "..."`).
 2. Pick one coherent high-value change with acceptance criteria.
-3. Implement, launch/exercise where feasible, and compare against baseline before moving to the next change.
+3. Implement, launch/exercise where feasible, and compare against baseline before moving to the next change. If it is worse, restore the checkpoint, or record with the user why the change stays.

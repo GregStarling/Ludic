@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/bar.schema.json",
+  "title": "Ludic Bar for Great",
+  "description": "ludic/BAR.json: what players must do for a game to count as great, written before building starts, and the tests that were judged by it. Ludic writes this file. Use `ludic bar-set` and the other bar commands instead of editing it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "versions", "tests"],
+  "properties": {
+    "schema_version": { "type": "string", "enum": ["1.1.0", "1.0.0"], "description": "Since 1.1.0 every test has a digest. Ludic still reads 1.0.0 and signs its tests at the next save." },
+    "versions": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Versions are only added. The last one is used for new tests.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "written_at", "stage", "reason", "audience", "peak", "words", "against", "rewards", "parts", "digest"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "written_at": { "type": "string" },
+          "stage": { "type": "integer", "minimum": 1, "maximum": 9, "description": "The stage of the project at that moment." },
+          "reason": { "type": "string" },
+          "audience": { "type": "string" },
+          "peak": { "type": "string", "description": "The moment that players should remember." },
+          "words": { "type": "array", "items": { "type": "string" }, "description": "Words that a player who remembers it would use. Two different ones make a match." },
+          "against": { "type": "string", "description": "The published game it must hold up against." },
+          "rewards": { "type": "string", "description": "What the game gives for coming back, or \"none\". With rewards, return visits do not count as pull." },
+          "parts": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "comparison": { "$ref": "#/$defs/numbers" },
+              "returns": { "$ref": "#/$defs/numbers" },
+              "moment": { "$ref": "#/$defs/numbers" }
+            }
+          },
+          "confirmed": { "$ref": "#/$defs/confirmation" },
+          "digest": { "type": "string", "description": "Shows an edit by hand." }
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "part", "bar_version", "started_at", "status", "result"],
+        "properties": {
+          "id": { "type": "string" },
+          "part": { "type": "string", "enum": ["comparison", "returns", "moment"] },
+          "bar_version": { "type": "integer", "description": "The version that was in force when the test started. It judges the result." },
+          "started_at": { "type": "string" },
+          "build": { "type": "object", "description": "The game version when the test started." },
+          "status": { "type": "string", "enum": ["running", "recorded"] },
+          "same_game_as": {
+            "type": "object",
+            "description": "A person decided to test the same game again after a change or stop. The earlier results stay visible.",
+            "required": ["test", "reason", "confirmed"],
+            "properties": { "test": { "type": "string" }, "compared": { "type": "boolean", "description": "false when Ludic could not compare the game files." }, "reason": { "type": "string" }, "confirmed": { "$ref": "#/$defs/confirmation" } }
+          },
+          "changed_since": {
+            "type": "object",
+            "description": "The game changed after a change or stop, so the test started without a person. Names what changed.",
+            "required": ["test", "files"],
+            "properties": { "test": { "type": "string" }, "files": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Game files that differ from the commit of that test, loose notes left out. null without a commit." }, "tuning": { "type": "boolean" }, "uncommitted": { "type": "boolean", "description": "That test was played with changes that were not committed, so some files may have changed before it." } }
+          },
+          "digest": { "type": "string", "description": "Shows an edit by hand. A test that was edited, or a result that no person confirmed, makes the file unusable until it is restored." },
+          "players": {
+            "type": "array",
+            "description": "Comparison only. Planned when the test starts. IDs are generated, and no names are kept.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "order", "answer"],
+              "properties": {
+                "id": { "type": "string" },
+                "order": { "type": "string", "enum": ["ours first", "theirs first"] },
+                "answer": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/answer" }] },
+                "earlier": { "type": "array", "items": { "$ref": "#/$defs/answer" }, "description": "Answers that were corrected." }
+              }
+            }
+          },
+          "corrections": { "type": "array", "description": "Remembered moment only: where a person read an answer differently from the word match." },
+          "result": {
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["verdict", "planned", "hits", "players", "range", "recorded_at", "confirmed"],
+                "properties": {
+                  "verdict": { "type": "string", "enum": ["pass", "change", "stop", "inconclusive"] },
+                  "planned": { "type": "integer" },
+                  "hits": { "type": "integer" },
+                  "players": { "type": "integer" },
+                  "range": { "type": "array", "items": { "type": "number" }, "description": "The share of all such players that this result still allows (95%)." },
+                  "recorded_at": { "type": "string" },
+                  "confirmed": { "$ref": "#/$defs/confirmation" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "numbers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["players", "pass", "stop"],
+      "properties": {
+        "players": { "type": "integer", "minimum": 5 },
+        "minutes": { "type": "integer", "minimum": 1, "description": "Comparison: the time with each game." },
+        "days": { "type": "integer", "minimum": 1, "description": "Return visits: how long each player has to come back." },
+        "pass": { "type": "integer", "description": "This many players or more: pass." },
+        "stop": { "type": "integer", "minimum": 0, "description": "This many or fewer: stop. In between: change." }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": ["keeps", "why", "knew_published", "knows_maker", "minutes", "entered_at"],
+      "properties": {
+        "keeps": { "type": "string", "enum": ["ours", "theirs", "neither"] },
+        "why": { "type": "string" },
+        "knew_published": { "type": "boolean" },
+        "knows_maker": { "type": "boolean", "const": false },
+        "minutes": { "type": "object", "properties": { "ours": { "type": "number" }, "theirs": { "type": "number" } } },
+        "entered_at": { "type": "string" }
+      }
+    },
+    "confirmation": {
+      "type": "object",
+      "required": ["name", "at", "via"],
+      "properties": { "name": { "type": "string" }, "at": { "type": "string" }, "via": { "type": "string", "enum": ["terminal", "studio"] } }
+    }
+  }
+}

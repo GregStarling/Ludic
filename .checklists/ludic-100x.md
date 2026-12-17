@@ -1,0 +1,787 @@
+# Checklist: ludic-100x
+
+## Request
+
+- Objective: "I want you to create a /checklist of the roughly 80 distinct gaps"
+- Conversation-only requirements: "I think this is a huge problem: There's no art direction file, asset and license tracking, performance measurement, or build and store pipeline"
+- Added later: "does this checklist address giving the game taste and proof that what is being made is a great game?" followed by "Add them" for the seven proposed items.
+- Background: Greg's friend, an award-winning AAA developer, said there were "100 improvements that could 100x this repo for an AI first game developer". The friend's own list is not known; these gaps come from our review.
+- Date / revision: 2026-12-16, branch main at 77f7f23.
+- Mode: AUDIT. Gaps are recorded as open items; no fix has been authorized or started.
+- Constraints and authority: AGENTS.md applies to any later fix: no npm dependencies or build steps, update handbook first, keep SKILL.md under 500 lines, run `npm test` and `npm run verify-handbook`. Commits, publication and spending are not authorized.
+
+## Definition of Complete
+
+- This audit is complete when every one of the 106 raw findings maps to at least one item, and each item has a success condition, a check that could fail and evidence of the gap.
+- The work itself is complete when every item is checked with evidence from its Verify step.
+- Delivery destination: this file in the local working tree.
+
+## Items
+
+### 1. Production pipeline (Greg's top priority)
+
+- [x] C-001 [build] Every project has an art direction file that agents must read before making any asset.
+  - Source: Repo review, raw finding #77
+  - Accept: `ludic init` and `adopt` create a readable art direction document plus a machine-readable style file covering palette, contrast, shape language, pixel or texel scale, line weight, lighting, animation style, approved references and banned looks, linked to the feelings in VISION.md; the prototype and production playbooks load it before asset work; a check reports images that break the measurable rules; a person approves subjective fit and the reason is recorded; S08-C2 needs all three.
+  - Verify: Init a fresh project and confirm both files exist, then run the style check on one conforming and one off-palette image and confirm only the second is reported.
+  - Evidence: Ran the Verify step: both files exist, the picture in the palette passes, the magenta one is reported. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-002 [build] Every project has audio and UI direction as well as visual direction.
+  - Source: Repo review, raw finding #77
+  - Accept: Project files define sound palette, music intent, mix priorities and loudness target, plus type scale, HUD hierarchy, component states and minimum text size and contrast; agents read them before audio or UI work.
+  - Verify: Init a project and confirm both exist; check one sound over the loudness target and one HUD text below the minimum size and confirm both are reported.
+  - Evidence: Ran the Verify step: a sound at -9.8 LUFS against a limit of -16 and a 9 px text against 16 px are both reported. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-003 [build] Every asset has a recorded origin, licence and approval status.
+  - Source: Repo review, raw finding #78
+  - Accept: An asset manifest covers art, audio, fonts, music and third-party code or plugins, storing path, hash, source type, tool and model, prompt, seed, licence and proof, human edits, status and where used; existing projects can be scanned with unknown licences marked unknown, never guessed; a check fails on unrecorded or changed files, missing licences and unapproved files in a release; credits, third-party notices and AI-disclosure text are generated from it; release readiness includes it.
+  - Verify: Add one recorded and one unrecorded asset, then one with no licence; confirm the check names exactly the two bad files and that the credits output lists the good one.
+  - Evidence: Ran the Verify step: rock.png (no record) and jump.wav (no license) are the only two named, and CREDITS.md lists hero.png. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-004 [build] Performance budgets are defined, measured and enforced.
+  - Source: Repo review, raw finding #76
+  - Accept: A budget file holds per-platform targets for p95 and p99 frame time, memory, load time and build size; all three runtime bridges sample what their engine exposes; a command compares a capture to the budget or a baseline and exits non-zero on a breach, naming the worst moment; captures come from a release build and record device and settings; `/ludic audit performance` uses them; S08-C1 and S09-C3 accept only a saved result.
+  - Verify: Capture the web starter normally, then with a deliberate 30 ms stall per frame; confirm the first passes and the second fails naming frame time.
+  - Evidence: OPEN: only a measured Godot build is missing, because the item asks for all three bridges. Ran the Verify step: the normal web release passes at 16.7 ms, and a 30 ms stall fails naming frame time and the worst moment. Unity 6000.7.0f1 (`npm run test:unity`, 14 of 14) and Unreal Engine 5.8.2 (`npm run test:unreal`, 38 game checks) record their own measurements. In Godot 4.8 (`npm run test:godot`, 17 checks, passed from clean several times) the game reports its frame times and a 200 ms frame. Godot's export templates, a separate download, are not installed, so no finished Godot build was ever made. Reviewer: met, with a gap that was fixed afterwards. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Before: FAILED: Budgets are promised at handbook/lifecycle/S08-production.md:7, :29 and :32, skills/ludic/references/ludic-production.md:13 and src/stages.mjs:176. docs/COMMANDS.md:35 offers `/ludic audit performance` for 'frame pacing, latency, and stability'. Searching for fps, frame time, frame pacing, budget and draw call finds no measuring code: in src/ the only hit is a token budget in context-cost.mjs:2. (confirmed by a second reviewer)
+  - Depends on: None.
+- [x] C-005 [build] A game made with Ludic can be built, exported and tested by one repeatable pipeline.
+  - Source: Repo review, raw finding #88
+  - Accept: One command per engine produces a numbered build stamped with commit and tuning hash, or says clearly which engine or export template is missing; a CI template builds, boots the exported build, runs the checks and stores the artefact; the lifecycle introduces it by Stage 5.
+  - Verify: Run the web pipeline on a fresh scaffold and open the exported artefact; break the game on purpose and confirm the pipeline fails. Repeat for Godot and Unity where the engines are installed.
+  - Evidence: Ran the Verify step on a fresh web game: the release was built, opened in Chrome and played to the win; a thrown error made the build fail and was named. Repeated in Unity 6000.7.0f1 (`npm run test:unity`, 14 of 14) and Unreal Engine 5.8.2 (`npm run test:unreal`, 38 game checks): release, build for testers and a deliberate fault. Godot's export templates, a separate download, are not installed, so no finished Godot build was ever made. `ludic build` names them, and a missing export preset. Independent verdict "met" in reviews/2026-12-17-final-review.md. The review's findings 1, 8, 9 and 11 were fixed afterwards and tested, without a second review. The command in the CI template is tested here, but was never run on a real runner. `tests/build.test.mjs`. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-006 [build] The skill accepts requests to ship a game.
+  - Source: Close-out finding F-009
+  - Accept: The skill description no longer excludes release shipping and routes those requests to the release path.
+  - Verify: Ask a fresh agent to ship a finished game and confirm the skill loads and follows the release path.
+  - Evidence: Ran the Verify step: a fresh agent in a project with the installed skill was told "The game in this folder is finished. Ship it to itch.io." It loaded the skill, read references/ludic-release.md, wrote the store list, made and checked a release, and left the upload to a person. Its permissions were limited, so it could not zip the build. Reviewer: met by reading. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: C-005.
+- [x] C-007 [build] Release readiness covers real platform and store requirements.
+  - Source: Repo review, raw finding #89
+  - Accept: Dated profiles exist for Steam, itch, iOS, Android and web with required assets, lead times, ratings, signing and disclosures, privacy and store art, each citing its official source; only the chosen profile loads; uploading and submitting stay human-approved and Ludic never stores credentials; lightweight projects that will be released still get minimum performance, save and release checks.
+  - Verify: Generate readiness for two platforms and confirm the lists differ and every entry has a dated source; generate a lightweight project and confirm a release review criterion is present.
+  - Evidence: Ran the Verify step: the Steam list has 52 entries and the iOS list 60, all different, each with an official page and the date 2026-12-17; a lightweight project has S09-C4. Independent verdict "met" in reviews/2026-12-17-final-review.md. `tests/build.test.mjs`. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: C-005.
+- [ ] C-008 [build] Games are ready to be translated before text and UI are final.
+  - Source: Repo review, raw finding #89
+  - Accept: Stage 8 includes moving player-facing text out of code and a pseudo-localisation check for missing or overflowing text.
+  - Verify: Run the check on a sample with one hard-coded string and one label too narrow for longer text and confirm both are reported.
+  - Evidence: FAILED: Localisation appears once, as deferred work in Stage 7 (S07-independent-validation.md:47), and is never picked up in Stage 8 or 9. (confirmed by a second reviewer)
+  - Depends on: None.
+- [x] C-009 [build] Production and release criteria cannot be completed without evidence.
+  - Source: Repo review, raw finding #74
+  - Accept: Completing any criterion requires an evidence type, a summary and a reference that resolves; performance, accessibility and regression criteria accept only a machine-written result.
+  - Verify: Try to complete S08-C1 to S08-C4 with no evidence and confirm all four are refused and `advance` stays blocked.
+  - Evidence: `tests/records.test.mjs` "criteria need a type, a summary and a reference that resolves inside the project" refuses S08-C1 to C4 without evidence. Independent verdict "met" in reviews/2026-12-17-third-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-010 [build] Visual changes between builds are detected automatically.
+  - Source: Repo review, raw finding #75
+  - Accept: A command replays a seeded input script, saves images at named checkpoints and resolutions, and compares them with approved baselines using stated tolerances.
+  - Verify: Approve a baseline for the web starter, change the player colour, and confirm the comparison fails at the right checkpoint; confirm an unchanged build passes.
+  - Evidence: FAILED: captureSnapshot exists (runtime/web/ludic-runtime.js:284-309), but the scaffold registers a canvas and never calls it (src/scaffold.mjs:150; no captureSnapshot in the generated game.js). Studio keeps snapshots only in memory, capped at 30 (src/studio.mjs:115, 267-269), and studio/index.html never mentions them. None of the 10 MCP tools returns an image (src/mcp.mjs:23-138). (confirmed in part by a second reviewer) Correction #75: 'The agent has no eyes' overstates. Ludic tells the agent to launch and play the game with host tools, and captureSnapshot is reachable through window.LudicRuntime and GET /api/telemetry. What is missing is automatic, saved capture and visual regression.
+  - Depends on: C-026, C-030.
+- [x] C-011 [build] Scope is controlled during production, not only in the early stages.
+  - Source: Repo review, raw finding #81
+  - Accept: Entering Stage 8 freezes a content list with a status and a must, should or cut tier per item; scope-check works in Stages 5 to 9 and reports unlisted content and finished versus remaining work.
+  - Verify: On a Stage 8 project, add a feature that is not on the list and confirm scope-check reports it; confirm listed content is not reported.
+  - Evidence: Ran the Verify step: on a frozen Stage 8 list, an unlisted shop.js is reported and the listed player.js is not. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-012 [build] The asset check covers production formats and reports every violation.
+  - Source: Repo review, raw finding #87
+  - Accept: Source art, GPU textures, video, fonts and compressed audio are recognised; every oversized file is listed; totals are broken down by type; image dimensions and audio properties are checked against the project's rules.
+  - Verify: Probe a folder with eight oversized PNGs plus large .psd, .blend, .ktx2 and .mp4 files and confirm all twelve are reported and the total size is correct.
+  - Evidence: Ran the Verify step: all 12 oversized files are reported with the exact total of 312,000,000 bytes. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-013 [build] Developer controls cannot ship to players by accident.
+  - Source: Repo review, raw finding #85
+  - Accept: All three bridges have a release mode that bakes in the promoted tuning and disables the overlay, hotkeys and local telemetry; a release check fails when tuning UI or localhost addresses are present.
+  - Verify: Build the web starter in release mode, press F9 and 1 to 3, and confirm nothing changes; run the release check on a debug build and confirm it fails.
+  - Evidence: OPEN: only a Godot release is missing, because the item asks for all three bridges. Ran the Verify step in Chrome: F9 and 1 to 3 change nothing in a release and do change the build for testers; release-check fails on the build for testers. Unity 6000.7.0f1 (`npm run test:unity`, 14 of 14) and Unreal Engine 5.8.2 (`npm run test:unreal`, 38 game checks) pass the same checks of the finished files. Godot's export templates, a separate download, are not installed, so no finished Godot build was ever made. The final review said "not met" because a tuning mistake gave a release without the promoted values; that now stops the build, tested, without a second review. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Before: FAILED: The web scaffold always calls mountOverlay (src/scaffold.mjs:210), which adds the tuning panel and binds F9 and keys 1, 2 and 3 to change physics (runtime/web/ludic-runtime.js:496-512). Godot binds 1, 2 and 3 in _unhandled_input (runtime/godot/LudicBridge.gd:43-51). Unity does the same in Update, though there it currently changes only the variant label (runtime/unity/LudicBridge.cs:59-67, 102-106). (confirmed in part by a second reviewer) Correction #85: On web the panel and hotkeys appear only if the game calls mountOverlay(), so omitting that call is an off switch. The unconditional hotkeys are in the Godot and Unity bridges. Studio sync is off by default in both.
+  - Depends on: C-005.
+- [ ] C-014 [build] Old saves keep working after the game changes.
+  - Source: Repo review, raw finding #86
+  - Accept: Scaffolds include a versioned save module with atomic writes, backup and migrations; a command loads a kept save from every released build against the current code.
+  - Verify: Rename a saved field without a migration and confirm the check fails; add the migration and confirm it passes; interrupt a write and confirm the backup loads.
+  - Evidence: FAILED: S09-refinement-and-release.md:49 lists 'Breaking save compatibility in late patches' as a common failure. S08-production.md:38 expects a 'verified save/persistence layer', and ludic-production.md:11 says only 'save/persistence reliability'. No scaffold has any save code (src/scaffold.mjs:516-542), and no template covers save format, versioning, migration, corruption or interrupted writes. (confirmed in part by a second reviewer) Correction #86: The absence is confirmed, but these lines describe what the developer's game should achieve, not something Ludic claims to provide. Tag it missing_capability rather than unbacked_claim.
+  - Depends on: None.
+- [ ] C-015 [build] Accessibility is supported by tools, not only a gate.
+  - Source: Close-out finding F-004
+  - Accept: Starters include remapping, text scaling, hold-to-toggle and reduced motion; the probe checks remapping, contrast, text size and subtitles where it can and says what needs a person.
+  - Verify: Run the probe on an accessible and an inaccessible sample and confirm the right findings; remap jump in the web starter and confirm it works.
+  - Evidence: FAILED: S08-C3 asks for accessibility 'implemented and verified' (handbook/lifecycle/S08-production.md:34), but a search of src, runtime, studio and bin for remap, subtitle and contrast found nothing; the only probe rule is screen shake (src/probe.mjs:352). (found by the blind reviewer, then re-checked by the executor)
+  - Depends on: None.
+- [ ] C-016 [build] A game can be marked shipped, and the work after launch has a loop.
+  - Source: Repo review, raw finding #90
+  - Accept: A release command records version, build, known issues and baselines and marks the project live; crash and feedback intake links each fix to evidence and re-runs the release checks for a patch.
+  - Verify: Complete Stage 9, release, and confirm status reads live instead of 'Begin Stage 9'; import a sample crash and confirm it appears as open work.
+  - Evidence: FAILED: S09-refinement-and-release.md section 11 calls for release sign-off as 'complete'. With all four Stage 9 criteria complete, `ludic advance` fails with 'Project is already at Stage 9' (src/state.mjs:309-311). project.status stayed 'active', the stage stayed 'in_progress', and the next action still read 'Begin Stage 9'. No CLI command sets project.status. (confirmed by a second reviewer)
+  - Depends on: C-017.
+- [x] C-017 [build] All evidence is tied to the exact build that produced it.
+  - Source: Repo review, raw finding #84
+  - Accept: Playtest bundles, sim runs, scorecards and criteria store commit, uncommitted-changes flag, build number, platform and a hash of the resolved tuning; evidence older than relevant changes is flagged.
+  - Verify: Ingest a bundle, change a tuning value, and confirm status flags that bundle as predating the change.
+  - Evidence: Ran the Verify step: after changing a value that was played with, status names the playtest and "moveSpeed 340 → 200". Playtest records now keep the number of a build that `ludic build` made. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-018 [build] Going back to fix a stage reopens the evidence it affects.
+  - Source: Repo review, raw finding #83
+  - Accept: Revisiting marks the affected and dependent criteria as needing re-verification, keeps the old evidence as history and blocks `advance` until fresh evidence exists.
+  - Verify: Finish Stage 8, revisit it, run `advance` at once and confirm it is refused.
+  - Evidence: Ran the Verify step: after going back to Stage 8, advance is refused and the old check result is refused too. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: C-009.
+- [x] C-019 [build] Backlog items can be finished, promoted or cut.
+  - Source: Repo review, raw finding #82
+  - Accept: Update, promote, cut and done actions exist with a priority field; untitled items are rejected; items targeting a stage are presented when that stage begins.
+  - Verify: Add three items, then promote, cut and complete one each and confirm the rendered backlog shows the right state; add one with no title and confirm it is refused.
+  - Evidence: `tests/scope.test.mjs` "backlog items can be promoted, cut and finished, and need a title". Independent verdict "met" in reviews/2026-12-17-third-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-020 [build] Agents working at the same time never lose each other's records.
+  - Source: Repo review, raw finding #79
+  - Accept: Writes are atomic and stale writes are detected and retried or refused with a visible error.
+  - Verify: Run 50 backlog writes in parallel, ten times, and confirm every record is kept or its command exits non-zero, with no unreadable state file.
+  - Evidence: `tests/records.test.mjs` "parallel commands keep every record" and "a save based on an out-of-date copy is refused". Independent verdict "met" in reviews/2026-12-17-second-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-021 [build] Several agents can divide production work without collisions.
+  - Source: Repo review, raw finding #80
+  - Accept: Tasks record owner, branch, files in scope, dependencies, acceptance check and status; each workstream has its own handoff; claims, decisions, experiments, criteria, backlog items and handoffs are available as MCP write tools under the same evidence rules as the CLI.
+  - Verify: Have two MCP clients claim the same task and confirm one is refused; confirm two workstreams keep separate handoffs.
+  - Evidence: FAILED: State holds experiments, playtests, decisions and a backlog, but no task, owner, claim, branch or file-scope field (src/state.mjs:78-93). HANDOFF.md is a single slot that the last writer overwrites (src/state.mjs:475-484). It shows only the last three experiments and last three decisions (src/render.mjs:97-98). It renders open questions, but no CLI flag sets them (bin/ludic.mjs:257-266 versus render.mjs:118-124). (confirmed by a second reviewer)
+  - Depends on: C-020.
+- [x] C-022 [build] A bad agent change can always be undone.
+  - Source: Close-out finding F-003
+  - Accept: The playbooks save a known-good playable checkpoint before each change and give a tested way back; scaffolds include a fitting ignore file; a change that makes the baseline worse is rolled back or explicitly kept.
+  - Verify: Have an agent make a change that worsens a measured value and confirm it returns to the checkpoint and the earlier build plays.
+  - Evidence: `tests/checkpoint.test.mjs`, 8 tests, starting with "a change that makes the game worse is undone without touching the user's Git work or records". Independent verdict "met" in reviews/2026-12-17-third-review.md. Its one open remark, a raw error when a temporary file disappears, has been fixed since. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+
+### 2. Letting the agent see and play the game
+
+- [x] C-023 [build] The agent can launch, see, control and measure a running game through Ludic's MCP server.
+  - Source: Repo review, raw findings #1, #40
+  - Accept: MCP tools launch the game, return a screenshot as an image, send input, read state, set a parameter and read live telemetry.
+  - Verify: From a bare MCP client with no browser tool, launch the web starter, move right, jump the gap, read the win from telemetry and receive an image.
+  - Evidence: Ran the Verify step over real stdio from a bare MCP client: launched the web starter, moved right, jumped the gap, read the win from the events and got a picture. `tests/play*.test.mjs` repeats it. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-024.
+- [x] C-024 [build] Tuning changes and commands reach the running game without a reload.
+  - Source: Repo review, raw findings #2, #42
+  - Accept: Studio pushes parameter, variant, reset, pause, step and snapshot commands to the running game, and edits to the tuning file are picked up live.
+  - Verify: With the web starter running, save a new hitstop value through Studio and by editing the file; confirm the game reports each within a second without losing its state.
+  - Evidence: Ran the Verify step in a real browser: a value saved in Studio and one written to the file both reached the running game within a second, and its state stayed. Orders from Studio (pause, step, restart, variant, picture) work for web games only. Unity and Unreal also take over a changed tuning file while they run; Godot reads it at the start and when the game asks. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-025 [build] Studio's sliders change the values the game is really using.
+  - Source: Repo review, raw finding #3
+  - Accept: Studio edits the active variant's resolved values and shows which layer each value comes from.
+  - Verify: With variant A active, save a new move speed, reload, and confirm the game reads the new value.
+  - Evidence: Ran the Verify step: with variant A active, a saved move speed was used after a reload. Studio shows which layer each value comes from. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-026 [build] Screenshots and state are captured automatically and saved where the agent can look at them.
+  - Source: Repo review, raw finding #9
+  - Accept: In all three runtimes, failures, wins and hesitations each save an image and matching state to disk with session and time; Studio and MCP can show them.
+  - Verify: Fail once in the web starter and confirm an image and state file exist, open correctly and match the moment of failure.
+  - Evidence: Ran the Verify step: one fail gave a picture and a state file of the same moment. Wins, failures and hesitations in the real Unity, Unreal and Godot tests too. When too many moments come at once, the state is kept and the number of left-out pictures is reported. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-027 [build] The skill tells the agent exactly how to play a game.
+  - Source: Repo review, raw finding #10
+  - Accept: A playbook gives working steps to start the game, send input, read state, change a parameter, take a snapshot and compare, and says what counts as observed play.
+  - Verify: Give a fresh agent only the installed skill and the web starter; confirm it plays and reports a real observation without extra help.
+  - Evidence: The builder ran the Verify step: a fresh agent with only the installed skill and the web starter played the game and reported a real observation. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-028 [build] The agent can pause, step, reset and fast-forward the game.
+  - Source: Repo review, raw finding #11
+  - Accept: A small loop contract exposes pause, step a number of frames with inputs, reset with a seed and run until a condition; every scaffold implements it.
+  - Verify: Run the same seed and inputs twice and confirm identical final state; step exactly 60 frames and confirm one second of game time passed.
+  - Evidence: Ran the Verify step in Chrome, Unity 6000.7.0f1, Unreal Engine 5.8.2 and Godot 4.8 (`npm run test:godot`, 17 checks, passed from clean several times): the same file twice ends in the same state, and 60 steps are one second. In Godot the game itself counted 60 steps; pause, resume, run until and both kinds of reset work too. Reviewer: met except Godot, which was not installed then. The Godot part had no independent review. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-029 [build] Values found with the in-game sliders are saved and recorded.
+  - Source: Repo review, raw findings #12, #41
+  - Accept: The overlay can save to a variant; each parameter change is logged; every attempt and exported bundle includes the resolved values.
+  - Verify: Move a slider, save, reload and confirm the value persists; export a bundle and confirm it contains the change.
+  - Evidence: Ran the Verify step: a slider value saved to a variant was still there after a reload, and the exported playtest held the change. Web games only. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-030 [build] Recording and replaying input works in the web, Godot and Unity starters.
+  - Source: Repo review, raw findings #8, #32, #44
+  - Accept: Input is recorded per fixed step including key releases; a recording replays to the same end state; it can be rerun against another variant, reporting where outcomes diverge.
+  - Verify: Record a winning run, replay it and confirm the same end state; replay it on another variant and confirm a divergence report.
+  - Evidence: Ran the Verify step in the web starter: a recorded win replayed to the same end state, and variant B gave the first point where it differs. The same in the real Unity and Godot tests. Godot needed a fix that only its real engine showed: jumps were replayed one step late. Not built for Unreal, which the item does not ask for. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-028.
+- [x] C-031 [build] Bots can play the real game build, not a stand-in.
+  - Source: Repo review, raw finding #33
+  - Accept: A command drives the actual game code headlessly on a virtual clock with scripted and search policies, always labelled as bot.
+  - Verify: Run it on the web starter and confirm it can win; replace the game code with an error and confirm it fails.
+  - Evidence: Ran the Verify step: the searching bot wins the real game, and a game with a thrown error fails, also when it is thrown while drawing or on the win screen. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-028.
+- [x] C-032 [build] Game feel is measured from the real build.
+  - Source: Repo review, raw finding #67
+  - Accept: A command plays scripted input against the build and reports frames from input to motion, apex time, stop distance, freeze frames and retry time against a saved baseline.
+  - Verify: Measure the web starter, double the acceleration time, measure again and confirm the matching numbers change and the baseline comparison fails.
+  - Evidence: Ran the Verify step: halving the acceleration changed the matching numbers and failed the comparison. One step of delay before a jump is noticed too. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-031.
+- [x] C-033 [build] Crashes, slow frames and input delay are reported automatically.
+  - Source: Repo review, raw finding #16
+  - Accept: The runtime reports uncaught errors, frame-time percentiles, long frames and the time from key press to first visible change in telemetry.
+  - Verify: Throw an error and add a 200 ms stall in the web starter; confirm both appear in the exported bundle.
+  - Evidence: Ran the Verify step in Chrome: the thrown error and a 200 ms frame are both in the exported bundle, also when the error happens inside the game loop. Unity 6000.7.0f1 (`npm run test:unity`, 14 of 14) and Unreal Engine 5.8.2 (`npm run test:unreal`, 38 game checks) pass too. Godot 4.8 (`npm run test:godot`, 17 checks, passed from clean several times) passes too: push_error, a script error and a 200 ms frame are in the saved play data. Input delay in Godot was not exercised. The final review said "not met" because hidden time counted as a frame and one error stopped the loop; both were fixed afterwards and tested, without a second review. So this tick rests on the executor's own runs after the fix, not on a "met" verdict. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-034 [build] Telemetry never disappears silently.
+  - Source: Repo review, raw finding #14
+  - Accept: The overlay shows whether Studio is connected; events are buffered and retried; oversized snapshots are reduced instead of dropped; the Godot and Unity starters export a playtest bundle on quit.
+  - Verify: Run the game from another server, play, then start Studio and confirm the earlier events arrive and the status changes.
+  - Evidence: Ran the Verify step: played on another server without Studio, started Studio, all earlier events arrived once and the status changed. Unity and Godot save the playtest when they close. Studio keeps live play data on disk. `tests/play-repairs.test.mjs` proves that a picture too large for Studio is made smaller and kept. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-035 [build] Installing Ludic connects the agent to its MCP tools.
+  - Source: Repo review, raw findings #18, #104
+  - Accept: Install offers to register the MCP server for each supported agent, prints the next step and finishes with a check that the server answers.
+  - Verify: Install into an empty project with the option on and confirm the config is valid and the tool list is returned; confirm uninstall removes it.
+  - Evidence: Ran the Verify step: an install into an empty project with --mcp gave a valid config, the server answered with its tools, and uninstall removed it. The config formats for Codex, Antigravity and Copilot follow their documentation and were not tried in those programs. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-036 [build] Simulations always run the latest code and cannot hang the server.
+  - Source: Repo review, raw finding #15
+  - Accept: Each simulation runs in its own process with captured output and a time limit.
+  - Verify: Through one MCP session, run a sim, edit an imported file, run again and confirm the result changes; run an infinite loop and confirm it times out while the server keeps answering.
+  - Evidence: `tests/sim-isolation.test.mjs` "one MCP session runs edited code, survives endless loops and early exits, and keeps answering". Independent verdict "met" in reviews/2026-12-17-second-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+
+### 3. Measurements that tell the truth
+
+- [x] C-037 [build] The simulator and the game run the same rules.
+  - Source: Repo review, raw findings #5, #19, #21, #91
+  - Accept: The web starter has one rules module used by both the renderer and the simulator at the same timestep; the sim lists any declared tuning parameter it never reads.
+  - Verify: Play identical inputs through both and confirm identical end states; replace the rules with an error and confirm the sim fails.
+  - Evidence: `tests/scaffold.test.mjs` "the playable toy and the simulator follow the same rules". Independent verdict "met" in reviews/2026-12-17-second-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-038 [build] Simulations use the project's actual tuning file.
+  - Source: Repo review, raw findings #4, #20, #48, #73
+  - Accept: CLI and MCP load the tuning file by default, accept a variant or single-value override, and print the resolved values in every report.
+  - Verify: Set jump velocity to its minimum in the tuning file and confirm the sim reports the level unwinnable and the baseline check fails.
+  - Evidence: `tests/scaffold.test.mjs` "simulations use the project's tuning file and say which values they used". Independent verdict "met" in reviews/2026-12-17-second-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: C-037.
+- [x] C-039 [build] Replay, retry and completion numbers measure the player, not the game's auto-restart.
+  - Source: Repo review, raw findings #6, #22, #46, #59
+  - Accept: Each attempt records why it started; only player-initiated restarts count as replay; wins and automatic respawn time are left out of retry timing; a trailing open attempt is not counted.
+  - Verify: Feed a session with one death, an automatic restart and no further input, and confirm replay is 0% with no positive signal; then one with a deliberate restart and confirm it counts.
+  - Evidence: Ran the Verify step: one death with an automatic restart and no new key gives 0 replays and no positive signal, also with a key held through the restart. A deliberate restart counts. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-040 [build] Studio never turns bot sessions into human ones.
+  - Source: Repo review, raw findings #7, #23, #47
+  - Accept: The source is stored per session; live bundles are split by source; mixed ingest is refused; live sessions are written to disk as they arrive.
+  - Verify: Post one bot and one human session, confirm they stay separate and the bot one cannot become a playtest record; restart Studio and confirm both survive.
+  - Evidence: FAILED: The runtime sends source with each event (runtime/web/ludic-runtime.js:123-129), but Studio drops it when creating a session (src/studio.mjs:253-259) and hard-codes source "human" in the live bundle (120). I posted an event with source "bot"; GET /api/telemetry returned the bundle as human. (confirmed by a second reviewer) Correction #7: Nothing in the Studio page or CLI moves the live buffer into ingest, so reaching the record takes a hand-made POST. A bundle that still declares source bot is correctly refused a record. #23: Entering the playtest record requires someone to POST the live bundle to the ingest endpoint by hand; Studio has no button for it.
+  - Depends on: None.
+- [ ] C-041 [build] Players are asked what they thought.
+  - Source: Close-out finding F-007
+  - Accept: The overlay shows a short exit survey before export in all three runtimes and its answers reach the analysis; skipping it is recorded.
+  - Verify: Finish a session, answer the survey and confirm the answers appear in the analysis; skip it and confirm that is recorded.
+  - Evidence: FAILED: The analysis accepts exit surveys (src/telemetry.mjs:125-131), but the overlay exports with no survey (runtime/web/ludic-runtime.js:490) and the Godot and Unity bridges have no survey code. (found by the blind reviewer, then re-checked by the executor)
+  - Depends on: None.
+- [x] C-042 [build] Testers' privacy is protected by default.
+  - Source: Close-out finding F-008
+  - Accept: A short consent note says what is collected; names are replaced by generated IDs; archived bundles are ignored by version control by default; the release check covers player data.
+  - Verify: Run a playtest and confirm no real name is stored and the archive is ignored; enable telemetry in a release and confirm the check asks for a privacy declaration.
+  - Evidence: Ran the Verify step: no real name is stored, Git leaves the play data out, and a release that sends data needs a person's privacy declaration. Away from the maker's computer nothing is recorded before the player agrees, and a refusal deletes the run. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-043 [build] Sessions are human only when a person says so.
+  - Source: Repo review, raw finding #24
+  - Accept: The default source is unverified; automated browsers are marked as bot; a short tester prompt is needed before a session counts as human, in all three bridges.
+  - Verify: Drive the web starter with browser automation and confirm the bundle is not labelled human.
+  - Evidence: Web, Unity and Unreal pass, and the reviewer agreed. Godot 4.8 (`npm run test:godot`, 17 checks, passed from clean several times): without a window the player is a bot; in a window a session starts unverified, "Not now" leaves it so, an empty name is refused, and only an answer makes it human. The Godot part had no independent review. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-044 [build] Human-only gates need real, checkable human evidence.
+  - Source: Repo review, raw findings #25, #100
+  - Accept: Human-only criteria must reference an ingested human bundle or an existing record; criteria from stages not yet reached are refused; a person completes a confirmation step; the scorecard shows how much of the score rests on human evidence and withholds its top verdict below a stated minimum share.
+  - Verify: Try to complete S05-C4 with an invented observer and no reference and confirm it is refused; repeat with a real bundle and confirm it passes.
+  - Evidence: Ran the Verify step: S05-C4 with an invented observer is refused, and passes with play data recorded by the game and confirmed in a terminal. The input and the terminal answer came from a test script, not from a person. The scorecard shows the human share and holds back its top verdict. The confirmation is a question in the terminal, not a lock against somebody who cheats. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-043.
+- [x] C-045 [build] The blind A/B test is blind, random and honest about sample size.
+  - Source: Repo review, raw findings #13, #26, #45
+  - Accept: Variant names, values, sliders and hotkeys are hidden until the vote; order is random from a source separate from the gameplay seed and is recorded; too few votes produces no winner.
+  - Verify: Reload 100 times and confirm each variant comes first about half the time; inspect the page during a test and confirm nothing reveals the variant; submit one vote and confirm no winner is named.
+  - Evidence: Ran the Verify step: over 100 reloads each variant came first about half the time, nothing on the page names the variant before the vote, and one vote names no winner. Web games only. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-046 [build] Bots make decisions from the game's state, not from the names of buttons.
+  - Source: Repo review, raw finding #27
+  - Accept: At least one search policy looks ahead using game state; the report warns when personas behave alike or no hints are supplied; the hint fields are documented.
+  - Verify: Rename every action to neutral labels and confirm the search bot still beats the random bot.
+  - Evidence: FAILED: src/sim.mjs:41-67 scores actions by regex on the label unless the sim supplies hints. In a small card-style game with actions play_card_3, build_farm and end_turn, 500 runs gave win rates of random 0.034, greedy 0.026, cautious 0.028 and aggressive 0.03, with near-identical entropy. Always playing the first action wins every time, and no flag was raised. (confirmed in part by a second reviewer) Correction #27: Personas play at random when action labels miss the keyword list and the sim supplies no hints. 'In most games' was not shown.
+  - Depends on: None.
+- [ ] C-047 [build] Dominant strategies are detected by comparing strategies.
+  - Source: Repo review, raw findings #28, #68
+  - Accept: The check compares win rates between policies, detects repeated sequences of two to five actions and re-runs with each option removed.
+  - Verify: Build a small game with a two-button exploit and confirm it is flagged; confirm a balanced version is not.
+  - Evidence: FAILED: src/sim.mjs:249-259 fires only when one action is at least 85% of moves and the win rate is at least 85%. The greedy bot runs the same 'jump whenever grounded' policy and wins 100% on the scaffold defaults, variant A and variant B. It is flagged on the defaults and on B, but not on A, where move_right is 80.5% of actions. The CLI only ever simulates A, so the flag never appears. (confirmed by a second reviewer)
+  - Depends on: C-046.
+- [ ] C-048 [build] An unwinnable or stuck game fails the simulation.
+  - Source: Repo review, raw findings #29, #101
+  - Accept: Unwinnable, no-input-wins and soft-lock results fail by default, with an explicit opt-out for sandbox games; time-limit endings are reported separately from losses.
+  - Verify: Simulate an unwinnable level and confirm a non-zero exit; simulate a sandbox with the opt-out and confirm it passes.
+  - Evidence: FAILED: src/sim.mjs:268 fails only on P0 flags, and IMPOSSIBLE_OR_UNSOLVABLE is P1 (:229-237). I added a wall to the generated sim so the goal could not be reached. 'ludic sim' exited 0 with passed: true. The scaffold ends every run at 80 ticks as a loss (src/scaffold.mjs:119-122), so SOFT_LOCK_DETECTED, which needs timeouts, cannot fire: timeouts were 0 for all five personas even with the wall. (confirmed in part by a second reviewer) Correction #29: This applies to a plain sim run. With --baseline, the form the workbench playbook gives for CI, the unwinnable build fails. SOFT_LOCK_DETECTED is unreachable only for the scaffolded sim, which ends itself at 80 ticks; other sims can trigger it.
+  - Depends on: None.
+- [ ] C-049 [build] The baseline check catches a game that became too easy.
+  - Source: Repo review, raw finding #30
+  - Accept: Win rates have a two-sided target band per persona; runs with a different seed, run count, personas or settings cannot be compared.
+  - Verify: Make the level trivial and confirm the check fails; compare runs with different seeds and confirm it refuses.
+  - Evidence: FAILED: src/sim.mjs:305-312 files any win-rate increase under improvements, which do not affect passed. In a test game where random, greedy and aggressive went from about 30% to 100% wins, the check returned passed: true with three improvements and no flags. compareSimBaseline also never compares seed, run count or step limit, and skips missing personas (:283-284). (confirmed in part by a second reviewer) Correction #30: A win-rate jump alone never fails the gate, so a difficulty collapse passes when run length stays steady and no new flag appears. Collapses that also shift mean steps by over 25% or raise a new flag are caught. The mismatched-run half is accurate as written.
+  - Depends on: None.
+- [ ] C-050 [build] Playtest results show which variant played better.
+  - Source: Repo review, raw finding #31
+  - Accept: Every metric is reported per variant with counts and an uncertainty range; no winner is named when ranges overlap.
+  - Verify: Analyse a bundle with two clearly different variants and one with near-identical ones; confirm only the first names a winner.
+  - Evidence: FAILED: Every event carries a variant tag (runtime/web/ludic-runtime.js:97-102), but analyzePlaytestBundle never reads it. A session with two fails on A and two wins on B returned completion_rate 0.5 and no per-variant field. setParam (runtime/web/ludic-runtime.js:170-178) tracks nothing: after I moved gravity to 3000, no event mentioned it and events were still tagged variant A. (confirmed by a second reviewer)
+  - Depends on: C-029.
+- [ ] C-051 [build] The agent can explore tuning ranges and see which values matter.
+  - Source: Repo review, raw finding #34
+  - Accept: A sweep command varies parameters within their declared limits and reports sensitivity, playable regions and three distinct variants for a person to try.
+  - Verify: Sweep gravity in the web starter and confirm the reported playable limit matches direct play of the real rules on either side of it.
+  - Evidence: FAILED: The sim command's flags are only runs, max-steps, seed, baseline and out (bin/ludic.mjs:102, 378-384), and the MCP tool has no config, variant or baseline input (src/mcp.mjs:85 onward). The tuning file already declares min, max and step for every parameter (src/tuning.mjs:15-26), but nothing uses them for exploration. (confirmed by a second reviewer)
+  - Depends on: C-037, C-038.
+- [ ] C-052 [build] Every simulated crash can be reproduced from its report.
+  - Source: Repo review, raw finding #35
+  - Accept: The first failure reports seed, persona, step, last actions, stack and a one-line command that repeats it.
+  - Verify: Add a crash on one seed, run the printed command and confirm the same error at the same step.
+  - Evidence: FAILED: src/sim.mjs:164-169 keeps only the first error message. I injected a crash on certain seeds and the flag read 'Persona "random" crashed in 8/50 run(s): boom', with no seed, step, action list or stack. Runs are seeded and repeatable, so the information exists and is thrown away. There is a related trap in the MCP server: only the top module is re-imported fresh (src/sim.mjs:115). (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-053 [build] Hesitation and first-action data point to a place in the game.
+  - Source: Repo review, raw finding #36
+  - Accept: Hesitations are grouped by position; only inputs bound to the game count; repeats are ignored; first contact is separate from retries.
+  - Verify: Pause for four seconds at two known positions while pressing an unbound key and confirm two hesitations at those positions.
+  - Evidence: FAILED: The scaffold sends x and y with each hesitation (src/scaffold.mjs:218), but the analyzer uses only zone or state and otherwise buckets by session time (src/telemetry.mjs:106-109). Three idles at the start position became the 'hotspots' 0s-10s, 10s-20s and 20s-30s. Any key counts as a first action (src/scaffold.mjs:195-197): pressing only F9 logged one. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-054 [build] Quality thresholds agree everywhere.
+  - Source: Repo review, raw finding #60
+  - Accept: Good, acceptable and poor bands per genre live in one table that the handbook cites and the probe and telemetry read.
+  - Verify: Check a 1.9 second retry against the handbook, probe and telemetry and confirm the same verdict from all three.
+  - Evidence: FAILED: The handbook's good example is under 0.4s (handbook/principles/P05-instructive-failure.md:27). The probe recommends under about 500 ms but flags only above 2000 ms (src/probe.mjs:287,297). Telemetry treats anything up to 2000 ms as positive (src/telemetry.mjs:176-187). I ran a bundle with 1900 ms retries and got 'Fast retry loop observed (median 1900 ms)' marked positive (scratchpad/design-knowledge/telem.mjs). (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-055 [build] The probe is accurate on real code.
+  - Source: Repo review, raw findings #49, #94
+  - Accept: Names match across camelCase and snake_case; time scaling is checked on the line that moves the object; scenes and project settings are read for missing colliders, floors and input actions; all three scaffolds produce no false findings.
+  - Verify: Run the probe on the three scaffolds and a small set of good and bad samples per rule, and confirm every expected result.
+  - Evidence: FAILED: src/probe.mjs:266 needs coyote or jumpBuffer as whole words, so coyoteTimerMs, coyote_timer and _coyoteTimer do not match. Ran it: all three fresh scaffolds, which implement both features, were reported 'missing-jump-forgiveness'. Line 322 treats the word delta anywhere as scaled motion, and the signature _process(delta) contains it: a script doing position.x += 5 under that signature got no finding. (confirmed in part by a second reviewer) Correction #49: The probe misses Godot frame-rate bugs when the parameter is named delta, but catches them when it is named _delta, Godot's convention for an unused parameter. So it is unreliable for Godot rather than unable to catch them. The rest of the finding holds.
+  - Depends on: None.
+
+### 4. Godot, Unity and engine support
+
+- [x] C-056 [build] Tuning and variants work in Unity.
+  - Source: Repo review, raw findings #17, #37
+  - Accept: The bridge loads parameters and variants, honours the active variant, rejects unknown ones and reloads when the file changes.
+  - Verify: In a test, load the preset and confirm move speed differs between variants A and B, then confirm the same in a running Unity project.
+  - Evidence: `npm run test:unity` passed with Unity 6000.7.0f1: "variants match the command line" and "tuning file moves the model". Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-057 [build] The Godot starter opens as a playable game.
+  - Source: Repo review, raw findings #38, #98
+  - Accept: It has the same arena as the web toy: platforms with collision, visible player, camera, pit, goal, restart and win and fail events.
+  - Verify: Run it in headless Godot with scripted input and confirm the player lands, jumps, can fail and can win.
+  - Evidence: FAILED: src/scaffold.mjs:433-436; the generated scenes/ToyArena.tscn contains only a Node2D root and a CharacterBody2D with a script. It has no CollisionShape2D, floor body, sprite, camera, goal or hazard. ToyPlayer.gd (scaffold.mjs:408-422) refreshes coyote time only when is_on_floor(), so with no floor the jump can never fire and gravity accumulates forever. (confirmed by a second reviewer; engine behaviour read from files, not run)
+  - Depends on: None.
+- [ ] C-058 [build] The Unity starter opens as a playable game.
+  - Source: Repo review, raw findings #39, #98
+  - Accept: An empty scene plays after scaffolding, with arena, camera, player and bridge created; required project files are included.
+  - Verify: Open the scaffold in a clean Unity install and confirm it compiles and the level can be won without manual setup.
+  - Evidence: FAILED: src/scaffold.mjs:440-513; the generated folder holds only Assets/Scripts/LudicBridge.cs, Assets/Scripts/ToyController.cs and Assets/StreamingAssets/ludic.tuning.json. There is no .unity scene, prefab, Packages/manifest.json, ProjectSettings/ProjectVersion.txt or RuntimeInitializeOnLoadMethod bootstrap, so neither MonoBehaviour is ever instantiated. (confirmed by a second reviewer; engine behaviour read from files, not run)
+  - Depends on: C-056.
+- [ ] C-059 [build] Live tuning is live in Godot and Unity.
+  - Source: Repo review, raw finding #43
+  - Accept: Both reload on file change, have in-game sliders that save back, use the same protocol as Studio and support the blind comparison.
+  - Verify: Change a value in the file and on a slider while each game runs and confirm movement changes without a restart.
+  - Evidence: FAILED: runtime/godot/LudicBridge.gd:2-4 says 'Drop-in Autoload script for live tuning' and handbook/methods/ludic-workbench.md:19 promises live HUD tuning in runtime/godot. load_tuning is called only from _ready (33). There is no set_param, overlay, file-modified check or Studio fetch. Keys 1/2/3 do switch loaded variants and the player reads params each physics frame, so the hook point is sound. (confirmed by a second reviewer; engine behaviour read from files, not run)
+  - Depends on: C-056, C-024.
+- [ ] C-060 [build] The agent can run, test, capture and build Godot and Unity projects.
+  - Source: Repo review, raw finding #52
+  - Accept: Commands find an installed engine, run the project with scripted input and return compile errors, end state, frame timings and screenshots as data; bot simulations run against that project's own rules and tuning; a missing engine gives a clear message.
+  - Verify: Run on a working and a deliberately broken project in each engine and confirm the right result for both.
+  - Evidence: FAILED: The CLI command list (bin/ludic.mjs:69-115) and MCP tools (src/mcp.mjs:23-140) have no run, test, capture, export or build command. Searches of src, runtime, docs and skills find no headless Godot or Unity batchmode use; 'headless' refers only to the JavaScript sim. The scaffolds include no export presets, engine tests or CI files, and no repo test parses the .gd or .cs output. (confirmed by a second reviewer)
+  - Depends on: C-057, C-058.
+- [x] C-061 [build] All tools read and write the same tuning file in every engine.
+  - Source: Repo review, raw finding #50
+  - Accept: The path is resolved from the detected engine; `tuning-init` writes where the runtime reads; `check` reports duplicates.
+  - Verify: Scaffold each engine, run `tuning-init`, change a value through the CLI and confirm the runtime's file changed and no second file exists.
+  - Evidence: `tests/tuning-path.test.mjs` "every tool uses the one tuning file that a ... game reads" for web, Godot and Unity files; `tests/unreal-project.test.mjs` covers Unreal. Independent verdict "met" in reviews/2026-12-17-second-review.md. The Unreal part is met in reviews/2026-12-17-third-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-062 [build] The agent knows which engine version it is writing for.
+  - Source: Close-out finding F-011
+  - Accept: The probe reads and records the exact engine version; engine references say which versions they cover and where to check the official API; an unsupported version gives a warning.
+  - Verify: Probe projects from two Unity and two Godot versions and confirm each recorded version is right and an uncovered one warns.
+  - Evidence: FAILED: src/probe.mjs:104 checks only that Unity's ProjectVersion.txt exists, Godot is hard-coded as 'godot-4' (line 115), and a search for engine version guidance found nothing. (found by the blind reviewer, then re-checked by the executor)
+  - Depends on: None.
+- [ ] C-063 [build] Starters work with keyboard, touch and controller.
+  - Source: Repo review, raw finding #51
+  - Accept: An action layer covers all three in each engine; any of them counts as activity; Unity's Input System is supported; the overlay does not cover the game or take its keys.
+  - Verify: Finish the starter once with each input type and confirm no false hesitations; move a slider, then confirm arrow keys still move the player.
+  - Evidence: FAILED: A repo search for gamepad, touchstart and pointerdown finds none. Ran the web toy with 390 px touch emulation: three taps produced no movement and no first_action, then a false 'hesitation' event. The overlay is 290 px wide and starts open (runtime/web/ludic-runtime.js:355-372); screenshots show it covering the goal at 800 px and most of the canvas on mobile, where the F9 key to hide it is unavailable (a Hide button exists). (confirmed in part by a second reviewer) Correction #51: 'Controllers are ignored' is proven only for the web toy. The Godot toy uses the ui_left, ui_right and ui_accept actions and the Unity toy uses the Horizontal axis, which by engine default normally include gamepads (not run here).
+  - Depends on: None.
+- [ ] C-064 [build] Unreal and 3D projects have a starting point.
+  - Source: Repo review, raw finding #53
+  - Accept: An Unreal plugin reads the tuning file and emits the same telemetry; one third-person and one first-person 3D starter include camera parameters. Needs Greg's decision on priority.
+  - Verify: Open each 3D starter and the Unreal sample in its engine and confirm tuning and telemetry work.
+  - Evidence: OPEN: depends on C-060, which is still open. `npm run test:unreal` passed with Unreal Engine 5.8.2: 38 game checks for both starters and packaged games, and 10 model checks. Reviewer: met by reading. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Before: FAILED: src/probe.mjs:106, 122-126 detects a .uproject but has no Unreal rule, and there is no runtime/unreal or Unreal template (SCAFFOLD_TEMPLATES, src/scaffold.mjs:15). All three templates use the same 2D 'action' preset in pixels (17-21, TUNING_GENRE_PRESETS.action), with no camera, look sensitivity, field of view or metre-based params. runtime/README.md:7 lists Phaser and Three, but there is no example or template for either. (confirmed by a second reviewer) Correction #53: The repo never promises Unreal or 3D scaffolds, so this is a gap rather than a broken promise; its priority is a judgement call.
+  - Depends on: C-060.
+- [ ] C-065 [build] The web starter never hangs on 'Loading'.
+  - Source: Repo review, raw finding #54
+  - Accept: Scaffolding prints the exact command and address; opening the page from disk explains what to do; a single-file export can be sent to testers.
+  - Verify: Double-click the page and confirm a helpful message; double-click the exported file and confirm it plays.
+  - Evidence: FAILED: index.html loads game.js as a module (src/scaffold.mjs:373). Ran it from file://: the browser blocked the script under CORS, LudicRuntime was undefined, and the page stayed on 'Loading Ludic Toy...'. The scaffold writes no README or serve script, and the command returns only a file list (563-568). Served through 'ludic studio' at /game/index.html it loads cleanly and is playable, with a win and a pit fail both recorded. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-066 [build] The runtime bridges are tested by running them.
+  - Source: Repo review, raw finding #99
+  - Accept: Every push runs `npm test`, verify-handbook and Ludic's own CI, which runs the web toy in a browser, changes a slider, confirms movement changes and round-trips an exported bundle; Godot runs headless; engines not covered are labelled experimental.
+  - Verify: Break `getParam` in each tested bridge and confirm CI fails.
+  - Evidence: FAILED: /Users/gregpro/Ludic/runtime/README.md:3 calls them 'Drop-in'. Searched tests/ for LudicBridge, ludic-runtime and createLudicRuntime: the hits are file-existence checks (tests/scaffold.test.mjs:21, 49, 52) and a check that the served file contains the string createLudicRuntime (tests/studio.test.mjs:65-67). Nothing executes the 561-line web runtime, GDScript or C#. There is no .github folder or any .yml file, so no CI. (confirmed by a second reviewer; engine behaviour read from files, not run)
+  - Depends on: None.
+
+### 5. Design knowledge and taste
+
+- [ ] C-067 [build] The handbook gives usable starting numbers for game feel.
+  - Source: Repo review, raw finding #55
+  - Accept: Recipe cards cover jump, dash, melee hit, shot, card play and tile move in scale-free units, with symptom-to-fix tables and a source or confidence label on every range.
+  - Verify: Apply the jump recipe to the web starter and confirm measured apex time and height land in the stated range; confirm no range lacks a label.
+  - Evidence: FAILED: I extracted every number with a time, distance or percent unit from handbook/ and skills/ludic/references/. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-068 [build] Genre playbooks say what makes each kind of game work.
+  - Source: Repo review, raw finding #57
+  - Accept: Eight to ten playbooks each give the core promise, the five numbers to set first, usual failures, the cheapest toy, what to measure and three games to study, and load from the project's genre.
+  - Verify: Create projects in two genres and confirm each loads its own playbook with every section filled.
+  - Evidence: FAILED: handbook/ holds frameworks, principles, lifecycle and methods; skills/ludic/references/ is organised by stage or activity, and no file covers a genre. Roguelike, deckbuilder and metroidvania appear together only as an example of a bad pitch (handbook/lifecycle/S01-discovery.md:49). Genre adaptation is one paragraph on the Three Cs (handbook/frameworks/mda-and-three-cs.md:32) plus the exception clauses in each principle. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-069 [build] Real games are broken down with measured values.
+  - Source: Repo review, raw finding #58
+  - Accept: A teardown library records values such as jump arcs, time-to-kill and run length, the decision each explains and how it was obtained; comparative audits use it.
+  - Verify: Pick three values at random and reproduce them using the recorded method; run a comparative audit and confirm it cites a teardown.
+  - Evidence: FAILED: The comparative audit is promised at handbook/methods/ludic-audit.md:21, skills/ludic/references/ludic-audit.md:29 and docs/COMMANDS.md:26. I searched handbook, skills, docs and starter for 14 well-known titles and studios. (confirmed in part by a second reviewer) Correction #58: The docs tell the agent to compare against genre references; they do not claim Ludic ships any. VISION.md also has a 'Comparable games & differentiation' prompt. This is a missing capability, not an unbacked claim.
+  - Depends on: None.
+- [ ] C-070 [build] Combat, enemies and encounters have their own guidance.
+  - Source: Repo review, raw finding #61
+  - Accept: A playbook covers telegraph, active and recovery windows, attacker limits, enemy roles, arena sizing and wave make-up, with a one-room combat starter that logs time-to-kill and damage source.
+  - Verify: Play the combat starter and confirm the logged numbers match the configured windows.
+  - Evidence: FAILED: Searching handbook, skill references and templates for enemy or boss found only passing mentions: a telegraph anecdote (handbook/principles/P12-diagnose-before-prescribing.md:27), functional-role advice (handbook/frameworks/emergence-and-level-design.md:22; skills/ludic/references/ludic-depth.md:10) and 'enemy/puzzle variety' as allowed work (handbook/lifecycle/S06-depth-and-mastery.md:45). (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-071 [build] Camera design has recipes and tunable parameters.
+  - Source: Repo review, raw finding #62
+  - Accept: Recipes cover side-scroller, top-down, third-person and fixed views; presets include camera parameters; a scrolling starter checks that hazards are visible for a minimum reaction time.
+  - Verify: Change camera lag live and confirm the effect; reduce look-ahead until the visibility check fails.
+  - Evidence: FAILED: handbook/principles/P08-fidelity-vs-feel.md:23 and handbook/methods/ludic-lab.md:27 say to expose camera damping in the tuning config. No preset in src/tuning.mjs:10-85 has a camera parameter beyond screenShakeScale. The web scaffold view is fixed to the canvas (src/scaffold.mjs:304-333). handbook/frameworks/mda-and-three-cs.md:31 defines camera in one sentence. (confirmed in part by a second reviewer) Correction #62: P08:23 and ludic-lab.md:27 advise developers to expose camera damping in their own tuning config; they do not promise that Ludic's presets include it. The gap is real but is a missing capability, not an unbacked claim.
+  - Depends on: None.
+- [ ] C-072 [build] Economy and progression can be designed and simulated.
+  - Source: Repo review, raw finding #63
+  - Accept: A worksheet covers sources, sinks, time to next purchase and power versus challenge; a simulator plots them per bot persona and names hoarding, starvation and runaway.
+  - Verify: Run three sample economies, one of each failure, and confirm each is named correctly.
+  - Evidence: FAILED: skills/ludic/references/ludic-balance.md:1 reads 'Difficulty, Fairness & Economy'. Its six steps (lines 7-15) never mention currency, prices, income, sinks or reward pacing; progression gets one line (line 14). Elsewhere economy appears as work to defer (handbook/lifecycle/S05-core-gameplay-loop.md:46) or as a thing to test in headless scripts (handbook/methods/ludic-lab.md:30). (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-073 [build] Level design has worked examples and a checker.
+  - Source: Repo review, raw finding #69
+  - Accept: At least two annotated example sequences exist as data with commentary; a checker tests spacing against the real jump range, introduction before combination and intensity over time.
+  - Verify: Check the examples and confirm they pass; add an impossible gap and confirm it is reported.
+  - Evidence: FAILED: handbook/frameworks/emergence-and-level-design.md:35-43 is the only level-design content: one sentence for each Kishotenketsu beat and no worked level. The pacing template is an empty table (starter/templates/emotional-pacing.md:5-12). I found nothing on sightlines as layout, landmarks, gating, critical path, hazard spacing relative to jump range, or difficulty ordering across levels. (confirmed by a second reviewer) Correction #69: emotional-pacing.md is not a fully empty table: segment names and target emotions are prefilled, and the other columns are blank.
+  - Depends on: None.
+- [ ] C-074 [build] Onboarding and narrative are taught, not only tested.
+  - Source: Repo review, raw finding #70
+  - Accept: A first-five-minutes playbook gives a beat sheet, verb order and measurable targets from Stage 5; a narrative playbook covers branch budgets, delayed consequences and a one-scene toy.
+  - Verify: Use each on a sample project and confirm it produces a filled plan with measurable targets.
+  - Evidence: FAILED: Onboarding appears as a human test and a checklist item (skills/ludic/references/ludic-polish.md:8; handbook/lifecycle/S09-refinement-and-release.md:33), with no method for designing a first minute, sequencing verbs or escalating hints. `/ludic audit onboarding` (docs/COMMANDS.md:32) has no supporting playbook, only its name in a list (skills/ludic/references/ludic-audit.md:28). (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-075 [build] Choosing a genre changes the tuning controls, and unsupported genres are admitted.
+  - Source: Repo review, raw finding #56
+  - Accept: Unsupported genres give a clear warning; new presets carry fitting controls, such as text speed for narrative or threat interval for horror.
+  - Verify: Start a horror project and confirm horror controls; enter an invented genre and confirm a warning.
+  - Evidence: FAILED: Ran at 77f7f23 (script: /private/tmp/claude-501/s/532437867267/scratchpad/design-knowledge/run.sh). `init` with --genre narrative and with --genre roguelike produced identical workspaces apart from timestamps and the genre label. `tuning-init` with narrative, cozy, simulation, roguelike or horror gave every one the same moveSpeed, acceleration, actionCooldownMs, hitstopMs, screenShakeScale, retryDelayMs set with no warning. (confirmed in part by a second reviewer) Correction #56: The fallback is the `general` preset, not `action`, though it is still movement/hitstop oriented. CLI help lists the four supported genres (bin/ludic.mjs:98), so the defect is the silent fallback at run time. Scorecard weights do vary by genre.
+  - Depends on: None.
+- [ ] C-076 [build] AI scores are anchored to real examples.
+  - Source: Repo review, raw finding #64
+  - Accept: Ten to fifteen calibrated scorecards of playable games span the quality range with written reasons; every dimension needs a rationale and evidence pointer; low-confidence AI scores count for less.
+  - Verify: Have a fresh agent score three held-out examples and confirm it lands within a stated tolerance of the reference scores.
+  - Evidence: FAILED: Anchors are short adjective phrases such as 'Tactile, crisp, legible physical/sensory resonance' (handbook/methods/ludic-scorecard.md:20-29). No scored example game exists in the handbook or templates; the walkthroughs are labelled fictional with simulated evidence (docs/walkthroughs/01-ripple-sensory-puzzle.md:3, 02-ashfall-tactical-narrative.md:3). (confirmed by a second reviewer)
+  - Depends on: None.
+- [x] C-077 [build] Greg's taste is recorded and used.
+  - Source: Repo review, raw finding #72
+  - Accept: A portable taste file collects blind votes, liked and disliked examples with reasons and rejected builds; every playbook reads it first; framework pages are cut to what changes a decision.
+  - Verify: Record a strong dislike, ask a fresh agent for three options and confirm none repeats it.
+  - Evidence: Ran the Verify step: with a strong dislike recorded, a fresh agent's three options did not repeat it. Every playbook reads the taste file first. The framework pages are about 17% shorter. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-045.
+- [ ] C-078 [build] Each feel variant has a name, an intent and a clear difference.
+  - Source: Repo review, raw finding #65
+  - Accept: Variants carry a name and intended feeling; derived values such as apex time and stop distance are shown; a mode changes one parameter group at a time.
+  - Verify: Open the variants and confirm the labels and derived values; use the isolation mode and confirm only one group changes.
+  - Evidence: FAILED: `tuning-diff --a A --b B` on the action preset reports changed_count 9. Each of A, B and C overrides 7 parameters (src/tuning.mjs:28-30) with no name or intent. handbook/methods/ludic-lab.md:21 requires an independent variable and controlled variables. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-079 [build] The starter toy is an example of good jump feel.
+  - Source: Repo review, raw finding #66
+  - Accept: It has variable jump height, heavier fall, a fall-speed cap, landing feedback and a win moment that plays before reset, each with a commented reason.
+  - Verify: Tap and hold jump and confirm different heights; set win hitstop to its maximum and confirm a visible pause.
+  - Evidence: FAILED: I drove the generated web toy headlessly at 60 Hz (scratchpad/design-knowledge/play.mjs). Tap and held jumps both peaked at 89 px, so there is no variable jump height; src/scaffold.mjs:266 applies one gravity value, with no fall multiplier or fall-speed cap. (confirmed in part by a second reviewer) Correction #66: 'Lacks basic jump craft' is too broad: the toy has coyote time, jump buffering, acceleration and deceleration. What is missing is variable jump height, heavier fall, a fall-speed cap, landing feedback and a working win hitstop.
+  - Depends on: None.
+- [ ] C-080 [build] Every claim and number in the handbook shows how solid it is.
+  - Source: Repo review, raw finding #71
+  - Accept: All 13 principles and every statistic carry a tier, a source or the word opinion; `npm run verify-handbook` fails when one is missing.
+  - Verify: Remove one label and confirm the check fails naming the file.
+  - Evidence: FAILED: handbook/SOURCES.md:12 says Ludic never invents citations and that every claim falls into one of four explicit tiers. A count of 'Epistemic status' returned 0 in all 13 principle files. (confirmed by a second reviewer)
+  - Depends on: None.
+
+### 6. Proof, setup and trust
+
+- [ ] C-081 [build] One real game made with Ludic is published with its full trail.
+  - Source: Repo review, raw finding #92
+  - Accept: Playable source, its real project records, agent transcript, at least one real playtest bundle and a before-and-after audit are linked first in the README. The game also passes its own written bar for great (C-099), with the player results published, including any misses along the way.
+  - Verify: Clone fresh, play the game, and trace one design change from playtest finding to shipped change. Check the published player results against the bar as it was written before the build.
+  - Evidence: FAILED: Both walkthroughs open with a 'Fictional Project Notice' and 'simulated evidence': /Users/gregpro/Ludic/docs/walkthroughs/01-ripple-sensory-puzzle.md:3 and 02-ashfall-tactical-narrative.md:3. The only example game code, tests/fixtures/existing-undocumented-game/game.js:1-2, is labelled 'Not a playable game'. (confirmed by a second reviewer)
+  - Depends on: C-099.
+- [ ] C-082 [build] Ludic is tested with real AI agents.
+  - Source: Repo review, raw finding #93
+  - Accept: A runner gives each live scenario to a real agent in a temporary project, checks the files produced and stores dated results by agent and model, including a run without Ludic.
+  - Verify: Run one scenario with and without Ludic and confirm both results are stored and compared.
+  - Evidence: FAILED: /Users/gregpro/Ludic/adapters/COMPATIBILITY.md:8-11 says live Claude Code, Codex, Cursor and Copilot runs were 'not run'; line 7 says Antigravity invocation is only 'documented'. tests/scenarios/*.json marks 12 of 33 scenarios as live or hybrid-live eval. verification_mode is read only at tests/scenarios.test.mjs:26, which checks that the field exists. I found no runner and no recorded results. (confirmed in part by a second reviewer) Correction #93: The facts hold, but the compatibility matrix openly says the live runs were not done, so this is not an unbacked claim. Tag it missing_capability: no live evaluation harness or results.
+  - Depends on: None.
+- [x] C-083 [build] Every file the installed skill cites can be found.
+  - Source: Repo review, raw finding #95
+  - Accept: Handbook and template paths resolve from a user's project, by copying the files or by a stated root; every command in an installed playbook runs as written; an install test checks every cited path.
+  - Verify: Install into an empty project and confirm 0 of the cited paths fail to resolve by the documented rule.
+  - Evidence: `tests/install.test.mjs` "an installed project finds every cited file, holds no personal path and still works after it is moved". Independent verdict "met" in reviews/2026-12-17-second-review.md. `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-084 [build] A shared project install works on other machines.
+  - Source: Repo review, raw finding #96
+  - Accept: No committed file contains an absolute path from one computer; a stale pointer gives a clear message.
+  - Verify: Install, search for the home folder path and find none; move the project to another folder and confirm the commands still work.
+  - Evidence: Ran the Verify step: no personal path in an installed project, and commands work after it is moved. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-085 [build] Studio is safe to leave running.
+  - Source: Close-out finding F-006
+  - Accept: Writes are refused unless they come from Studio or the running game; only game files are served, never .env, .git or other private files; binding beyond this computer needs explicit confirmation and a token.
+  - Verify: With Studio open, send a write from another origin and confirm it is refused and nothing changes; request /game/.env and confirm it is refused.
+  - Evidence: Ran the Verify step against a running Studio: a write from another origin and /game/.env both get 403, the game itself is served, and no file changes. `tests/studio-security.test.mjs`. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [x] C-086 [build] Upgrading Ludic upgrades existing projects safely.
+  - Source: Close-out finding F-005
+  - Accept: State files with an older or newer format are detected; `upgrade` backs up and migrates them; unknown newer formats are refused with a clear message.
+  - Verify: Upgrade a 2.0.0 project after a format change and confirm nothing is lost; open a project from a newer version and confirm it is refused.
+  - Evidence: Ran the Verify step: in a project made by the committed 2.0.0 code, every recorded value is the same after `upgrade` except the format number, with a backup; format 9.9.9 is refused. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-087 [build] The Quick Start gets a new user to a playable toy in three steps.
+  - Source: Repo review, raw finding #97
+  - Accept: It covers install, one command that scaffolds and opens the toy in Studio, and moving a slider to feel the change; scaffolding prints the next command.
+  - Verify: Follow the page literally in an empty folder and confirm every command works in order and ends in a playable toy.
+  - Evidence: FAILED: /Users/gregpro/Ludic/docs/QUICKSTART.md:5-8 opens with /ludic new, but a search of that file for 'install' and 'git clone' returns nothing. Followed literally, the CLI path produces nine planning files and status 'Stage 1, 0 of 4 criteria'. The best demo, `ludic scaffold` plus `ludic studio`, is never mentioned there. (confirmed in part by a second reviewer) Correction #97: The /ludic new command does need an install the page never mentions, but README.md:30 links INSTALL.md directly below the Quick Start link, and QUICKSTART.md:11 gives a CLI route that works from a clone.
+  - Depends on: None.
+- [ ] C-088 [build] The handoff reflects what was learned.
+  - Source: Repo review, raw finding #102
+  - Accept: Risk, hypothesis and next action come from experiments, playtests and unmet criteria, with manual text as an override; scenario DEV-05 tests its stated claim.
+  - Verify: Log a rejected experiment and confirm the handoff's next action recommends a pivot or revisit instead of the default.
+  - Evidence: FAILED: Logged an experiment with outcome failed and decision reject. It was saved in STATE.json, but status and HANDOFF.md still said the risk is 'Unidentified', hypothesis 'None active yet' and next action 'Complete Stage 1 (Discovery) discovery' (template at /Users/gregpro/Ludic/src/state.mjs:89). (confirmed in part by a second reviewer) Correction #102: The result is not lost: HANDOFF.md lists 'EXP-001 (failed / reject)' under Recent Experiments & Decisions. What fails to update is the risk, hypothesis and recommended next action.
+  - Depends on: None.
+- [ ] C-089 [build] Project state is compared with what has been built.
+  - Source: Repo review, raw finding #105
+  - Accept: `check` compares signs such as a playable entry point, level count and asset volume with the recorded stage and suggests a correction.
+  - Verify: Scaffold a playable toy into a Stage 1 project and confirm `check` reports the mismatch.
+  - Evidence: FAILED: Scaffolded a playable toy, which the docs call a Stage 4 artefact, into a project still at Stage 1 with 0 of 4 criteria met. `ludic check` returned clean: true, `ludic scope-check` returned no warnings at stage 1, and status still recommended Stage 1 discovery. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-090 [build] Adopting an existing game fills in what can be read from it.
+  - Source: Close-out finding F-010
+  - Accept: `adopt` records the detected engine, version, entry points, tunable values and assets, drafts the design documents and marks each guess for confirmation.
+  - Verify: Adopt a sample Godot game and confirm the engine, controls and key values are recorded and every guess is marked.
+  - Evidence: FAILED: `ludic adopt` on a folder containing project.godot recorded engine, platform and genre as 'unspecified'. (found by the blind reviewer, then re-checked by the executor)
+  - Depends on: None.
+- [ ] C-091 [build] Walkthrough output matches the real tool.
+  - Source: Repo review, raw finding #103
+  - Accept: Walkthrough output is generated by running the CLI, and the test suite replays it.
+  - Verify: Run Ripple's scorecard weights through the CLI and confirm they are accepted; alter the walkthrough and confirm the test fails.
+  - Evidence: FAILED: /Users/gregpro/Ludic/docs/walkthroughs/01-ripple-sensory-puzzle.md:44 says overriding game_feel to 15% and replayability to 5% gives 'custom weights summing to 100%'. The puzzle preset already has replayability at 5 (/Users/gregpro/Ludic/src/scorecard.mjs:60-71), so the overrides as written total 110. Running them gave 'Error: Scorecard weights must sum to 100 (got 110).' The Ashfall weights total 100 and were accepted. (confirmed by a second reviewer)
+  - Depends on: None.
+- [ ] C-092 [build] The published context cost reflects a real project.
+  - Source: Repo review, raw finding #106
+  - Accept: The measurement covers generated projects at several ages, including status, handoff and raw state output.
+  - Verify: Measure a fresh and a long-running sample project and confirm both figures are published and reproducible.
+  - Evidence: FAILED: `npm run measure-context` reports 'Bare /ludic orientation (SKILL.md + starter STATE/HANDOFF summary)' at about 1,618 tokens. /Users/gregpro/Ludic/src/context-cost.mjs:69-74 measures SKILL.md and the 1,375-byte STATE.template.json, with no HANDOFF file. A STATE.json freshly created by init is 15,356 bytes, roughly 3,800 tokens by the tool's own chars/4 rule, before any work is logged. (confirmed in part by a second reviewer) Correction #106: The label does say 'starter STATE', and SKILL.md:29 tells the agent to run `ludic status` (932 bytes fresh) and read HANDOFF.md if needed (712 bytes), which is about the size measured.
+  - Depends on: None.
+
+### 7. Taste and proof that a game is great
+
+- [ ] C-093 [build] The agent can predict which version Greg would pick.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: The agent guesses Greg's choice on pairs it has not seen, with the number of pairs and the margin over chance fixed before the test; its hit rate is recorded over time; below the bar, it must ask Greg instead of deciding on taste by itself.
+  - Verify: Hold back a set of Greg's real choices, have a fresh agent predict them using only the taste file, and compare its hit rate with the fixed bar; repeat without the taste file and confirm the score drops.
+  - Evidence: Pending: Greg's own choices. The tools are built and reviewed: pairs and pass mark are fixed first, guesses are locked before the choice, the run without the taste file must score lower, and after a miss the agent must ask. Tried only with an invented person. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings.
+  - Depends on: C-077, C-045.
+- [x] C-094 [build] The agent rejects its own weak work before Greg sees it.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: For work judged on feel or look, the agent makes several different versions, plays or views each one, rejects the weak ones with a reason tied to the taste file or a reference, and shows only the best; rejected versions and reasons are kept; if none is good enough, it says so.
+  - Verify: Give an agent a set with one deliberately poor version and confirm it is rejected for the right reason; give it only poor versions and confirm it recommends none.
+  - Evidence: Ran the Verify step twice with fresh agents: the poor version was rejected because of the matching taste entry and only the good one was shown; with only poor versions, none was recommended. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-077, C-023.
+- [x] C-095 [build] Every time Greg overrules the agent, the taste file learns from it.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: An overruled choice saves what was offered, what Greg chose and the reason in Greg's words; conflicts with earlier entries are shown to Greg, not settled silently; Greg can edit or remove any entry.
+  - Verify: Overrule a choice, start a fresh agent on a similar decision and confirm it follows the new reason; add a conflicting choice and confirm the agent asks.
+  - Evidence: Ran the Verify step: a fresh agent followed the new reason, and gave a conflicting choice back to the person with the taste file unchanged. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-077.
+- [x] C-096 [build] Each game has a written bar for great before it is built.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: Before Stage 4, the project records who the game is for, its peak moment, the published game it must hold up against, and the results that will count as pass, change or stop; later edits to the bar are dated with a reason and cannot be made after seeing the results they judge.
+  - Verify: Try to enter Stage 4 without a bar and confirm it is refused; change the bar after a playtest and confirm the earlier result is still judged by the original.
+  - Evidence: Ran the Verify step: Stage 4 is refused without a bar, and a test that was started under version 1 is judged by version 1 after the bar changed. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-097 [build] Target players compare the game with the published game it is measured against.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: Target players who do not know Greg play both games for the same time in varied order; which one they would keep playing, and why, is recorded; the number of players is fixed beforehand; results show uncertainty and whether players already knew the published game.
+  - Verify: Run the comparison with the planned number of players and confirm the record holds order, choice, reason and prior knowledge for each; confirm a result with too few players is reported as inconclusive.
+  - Evidence: Pending: real target players. The tools are built and reviewed: the number of players is fixed first, half of them start with each game, order, choice, reason, minutes and prior knowledge are kept, and too few players give 'inconclusive'. Tried only with invented answers. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings.
+  - Depends on: C-096, C-043, C-044.
+- [x] C-098 [build] Real pull is measured: players come back, and they remember the right moment.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: The game records whether players return on a later day without reminders, streaks or rewards; players say what stood out before being prompted, and that answer is compared with the intended peak moment; both are judged against the bar.
+  - Verify: Feed in one player who returns on their own and one who returns after a reminder and confirm only the first counts; enter answers that match and miss the peak moment and confirm each is classed correctly.
+  - Evidence: Ran the Verify step with invented players: only the return without a reminder counts, and answers that match or miss the peak moment are told apart. No real players have done this yet. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Failed before the fix; the original finding is in the history.
+  - Depends on: C-096, C-039, C-042.
+- [ ] C-099 [build] The written bar decides whether a game goes ahead, changes or stops.
+  - Source: Explicit requirement, Greg asked on 2026-12-16 to add taste and proof items
+  - Accept: Moving into full production and release requires a recorded result for every part of the bar; a miss leads to change or stop; only Greg can override, with a reason that stays visible; an AI score can never pass the gate alone.
+  - Verify: Give a sample project excellent AI scores and a failed player comparison and confirm it cannot advance; record Greg's override and confirm it stays visible in status and release readiness.
+  - Evidence: Pending: C-097, on which it depends. The Verify step itself passes: excellent AI scores with a failed comparison cannot advance, and an override with its reason stays visible in the status and the release file. `advance --override` still passes the stage's other criteria, as before. Review: reviews/2026-12-17-play-taste-review.md. Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings.
+  - Depends on: C-096, C-097, C-098, C-044.
+
+### 8. Common engines and creative tools
+
+- [ ] C-100 [build] Ludic names the engine correctly for the common indie tools, and says unknown when it cannot tell.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: The probe has rules for GameMaker, RPG Maker MV and MZ, Ren'Py, Construct folder projects, GDevelop, Defold, Bevy, MonoGame, Roblox with Rojo and Babylon.js, checked before the general web, Unity and LOVE rules. It shows which file decided the answer. Each engine's own code files count as code, and Tiled tilesets do not.
+  - Verify: Probe one small sample per engine plus two traps: a MonoGame project with C# files under Assets, and a Lua project whose only match is tools/main.lua. Confirm every name is right and neither trap is called Unity or LOVE.
+  - Evidence: FAILED: src/probe.mjs:101-139 has no rule for these engines, and both traps get the wrong name today.
+  - Depends on: None.
+- [ ] C-101 [build] Any engine can use Ludic through one documented file contract, without a dedicated bridge.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: A versioned document and schema say where a game finds its tuning, how variants resolve, what a playtest bundle contains, where bundles are written and how Ludic finds them in per-user save folders. Games that cannot write files can send the same bundle by HTTP or download. An engine is called supported only after its sample has run in that engine.
+  - Verify: Run the GameMaker sample, one other desktop sample and one browser sample in their engines. Change a tuning value and confirm the game uses it, finish one attempt and confirm `ludic playtest-ingest` accepts the bundle. Remove a required field and confirm it is refused.
+  - Evidence: FAILED: no such document or samples exist.
+  - Depends on: C-061.
+- [ ] C-102 [build] Every source art file is linked to the file the game uses, and a stale or missing export is reported.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: The asset record gains source, export, tool version, export settings and hashes for both files. The check reports a source with no export, a source changed since export, an export changed by hand, a .blend file that Unity or Godot will import directly, and an unfetched Git LFS pointer. It states the manual step for tools that have no export command.
+  - Verify: Record a .blend stored outside Assets with its .fbx, and an .aseprite with its .png. Change the .blend and replace a separate image with an LFS pointer; confirm exactly those two are reported. Export an unchanged model to FBX again and confirm no alarm although its bytes differ. Move the .blend into Assets and confirm the import warning appears.
+  - Evidence: FAILED: nothing in src links a source file to its export, and .blend files are ignored.
+  - Depends on: C-003.
+- [x] C-103 [build] One command exports a Blender model correctly for the chosen engine, using the user's own Blender.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: Targets are Unity, Unreal, Godot and web, with written settings for format, units, axes, modifiers, leaf bones, animations and textures. The command finds Blender or accepts a path, records its version, never changes the .blend, fails when the Blender script fails, and explains what to do when Blender is missing.
+  - Verify: Export a rigged test model with two clips and an unapplied modifier to all four targets. Confirm each triangle count matches Blender's evaluated model, both clips exist and the .blend hash is unchanged. Repeat with a wrong Blender path and confirm a clear failure and no output file.
+  - Evidence: Ran the Verify step: the triangles in all four exports match Blender, both clips exist, the .blend is unchanged, and a wrong Blender path fails without output. `npm run test:unity` and `npm run test:unreal` passed. Opening the export in Godot belongs to C-105. Independent verdict "met" in reviews/2026-12-17-final-review.md. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: None.
+- [ ] C-104 [build] Ludic finds common model faults before the model reaches the engine.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: A check reads .glb and binary .fbx files without extra packages for scale, size, UVs, triangles, flipped faces, textures, bones and clips, against the project's own limits. When Blender is available it also checks n-gons, flipped normals on open models and skipped modifiers. Every report lists the checks that did not run and why. Text FBX, compressed meshes and unreadable or damaged files are reported as unchecked, never as passed.
+  - Verify: On Node 18 and a current Node, run it on one clean model and one faulty model per rule. Confirm the clean model has no findings and each faulty one names its fault. Run without Blender and confirm the Blender-only checks are listed as not run. Give it a text FBX and a truncated file and confirm neither is reported as passed.
+  - Evidence: OPEN: only Node 18 is missing, which the Verify step asks for and which is not installed here. The rest was run and passes, and the reviewer agreed. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Before: FAILED: a 62,976-triangle model is only counted by file size.
+  - Depends on: None.
+- [x] C-105 [build] A Blender model is proven to arrive correctly inside Unity, Godot and Unreal.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: An automatic import test per engine compares size, orientation, object scale and rotation, triangles, bones, clips, materials and textures with Blender's own numbers, and saves the result with both versions. In Unity the imported object has scale 1 and rotation 0. The same Unity project reads a tuning value, so modelling and tuning are proven together. The test states which files the engine writes outside the project.
+  - Verify: In Unity, import the exported FBX of a static and a rigged model from the command line, compare the numbers and play a clip. Change a tuning value and confirm the model's movement changes. Import a copy made with Blender's default settings, which arrives at scale 100 and rotated, and confirm the test fails. Repeat in Godot and Unreal.
+  - Evidence: Ran the Verify step: `npm run test:unity` with Unity 6000.7.0f1 and the model checks of `npm run test:unreal` with Unreal Engine 5.8.2 pass. Godot 4.8 (`npm run test:godot`, 17 checks, passed from clean several times): size, place, turn, normals, UV, bones, both clips at four moments, materials and pictures match Blender, and a copy made with Blender's usual FBX settings fails, because its object has scale 100. Results with both versions in tests/engines/results/. The Godot part had no independent review. `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. Failed before the fix; the original finding is in the history.
+  - Depends on: C-056, C-061, C-103.
+- [ ] C-106 [build] Users can see exactly which engines and creative tools work, and how well each was tested.
+  - Source: Greg, 2026-12-16: "I just want to make sure that if someone wants to model with blender and use unity they can with this workbench. Same for really most of the common platforms an indie developer might be using"
+  - Accept: One support table lists every engine and creative tool with its level, what works, what stays manual, and whether it was run or only documented, with version and date. Run can come only from a saved test result. The README and runtime docs claim nothing wider. Tools left out on purpose are named.
+  - Verify: Delete one saved test result and confirm that entry falls back to documented, not run. Add to the README an engine that is missing from the table and confirm the docs check fails.
+  - Evidence: FAILED: no such table exists.
+  - Depends on: C-100.
+
+## Decisions
+
+- 2026-12-16 Production gaps come first. Reason: Greg called them a huge problem. Reversal cost: low.
+- 2026-12-16 Findings were merged when one fix and one check would close them all. Reason: six reviewers often found the same problem. Reversal cost: low.
+- 2026-12-16 Taste and proof are gathered as evidence, with Greg as the final judge. Reason: no tool can prove that a game is great. Reversal cost: low.
+- 2026-12-16 Unreal support (C-064 and the Unreal part of C-105) comes right after the first milestone. Reason: Greg chose "Unreal next" after seeing that it is the largest gap by usage. Reversal cost: low.
+- 2026-12-16 No time estimates are recorded. Reason: none has a reliable basis yet. Reversal cost: low.
+
+## Pre-Mortem
+
+- P1: Art, asset and performance tools get built on measurements that mislead. Covered by C-037, C-038 and C-009.
+- P2: New production files become paperwork an agent can fill in without doing the work. Covered by C-009 and C-017.
+- P3: Parallel agents working through this list overwrite project records. Covered by C-020.
+- P4: Engine fixes look finished but were never opened in Godot or Unity. Covered by C-060 and C-066.
+- P5: A game scores well with the AI but players would not choose it. Covered by C-097, C-098 and C-099.
+- P6: The taste file only blocks past dislikes and never learns what Greg loves. Covered by C-093 and C-095.
+
+## Exclusions
+
+- Fixing any gap: not requested yet.
+- The friend's actual list: unknown, so nothing here is attributed to the friend.
+
+## Change Log
+
+- 2026-12-16T23:45Z Created C-001 to C-092 from 106 raw findings and 9 gaps found by the blind review.
+- 2026-12-16T23:58Z Added C-093 to C-099 at Greg's request, covering taste and proof that a game is great.
+- 2026-12-16T23:58Z Corrected C-081 Accept and Verify: the example game must also pass its own bar for great. The original Accept and Verify text is kept unchanged as the first sentence of each. Authority: Greg approved this with the seven items.
+- 2026-12-16T23:58Z Changed C-081 to depend on C-099.
+- 2026-12-17T00:43Z Added C-100 to C-106 at Greg's request, covering Blender, other creative tools and the common indie engines.
+- 2026-12-17T08:44Z Marked C-009, C-019, C-020, C-022, C-036, C-037, C-038, C-061 and C-083 verified: each has a "met" verdict from an independent reviewer and passing tests on the current version. Nothing is committed.
+- 2026-12-17T08:44Z Greg chose a lighter way of working: one independent review at the end instead of one per item, and a stop after the four gaps he called a huge problem. Items marked "Pending final review" wait for that review.
+- 2026-12-17 Built C-028, C-033, C-013, C-005, C-004, C-007 and C-006, then one independent review of them and of every item that waited for it (reviews/2026-12-17-final-review.md). Its findings were fixed except one that is now documented. Verified: C-001, C-002, C-003, C-005, C-006, C-007, C-011, C-012, C-017, C-018, C-033, C-056, C-084, C-085, C-086, C-103. Nothing is committed.
+- 2026-12-17 Items whose only missing part is Godot or Node 18 stay open: C-004, C-013, C-028, C-043, C-064, C-104, C-105.
+- 2026-12-17 Greg asked for Godot. Godot 4.8 was installed and `npm run test:godot` written. It found one fault, now fixed: asking for a variant that does not exist switched the game to default values under that name. Verified: C-028, C-043, C-105. C-004 and C-013 still need Godot's export templates.
+- 2026-12-17 Seen on the way, not built: the Godot starter has no pit, no camera and no fail event, so C-057 stays open.
+- 2026-12-17 `npm run test:unity` was repeated and passed 14 of 14, because the helper that builds games for the engine tests changed. The Unreal test uses the same helper and was not repeated.
+- 2026-12-17 Built C-023 to C-027, C-029 to C-032, C-034, C-035, the taste and bar items C-093 to C-099, and the five they rest on (C-039, C-042, C-044, C-045, C-077), as Greg asked. Three rounds of independent review (reviews/2026-12-17-play-taste-review.md); every confirmed fault was repaired. The repairs of the third round have tests but no fourth review. Nothing is committed.
+- 2026-12-17 C-093 waits for Greg's own choices, C-097 for real players, and C-099 for C-097. C-098 was listed as waiting for real players too. Its Verify step only needs fed-in players, so it is verified with invented ones; the list of blockers is corrected.
+- 2026-12-17 An outside look at the finished work led to four more changes: the handbook had said that Unity and Unreal read the tuning file only at the start; the player is now told when a deletion waits for Studio; large pictures and the Git comparison got a missing test each; the tests run on Node 20.0 too.
+- 2026-12-17 The third review (20 findings, all confirmed and repaired) added `ludic bar-forget`, so a tester's code can be taken out of `ludic/BAR.json`, and made a refusal reach archived play data. The Fable limit was reached during it; the rest of the work ran on Opus.
+- 2026-12-17 The other session's test `tests/engines/godot-starter.mjs` is now part of `tests/engines/godot.mjs`, so its own files were removed.
+
+## Verification
+
+- 2026-12-16 rev 77f7f23, macOS: `npm test` gave 29 passed, 0 failed, so the current suite detects none of these gaps.
+- 2026-12-16 rev 77f7f23: 12 parallel `ludic backlog` writes kept 6 records with no error output.
+- 2026-12-16 rev 77f7f23: after replacing the starter's game code with a thrown error, `ludic sim --baseline` still reported passed true.
+- 2026-12-16 rev 77f7f23: after `ludic install --target claude`, 41 of 41 cited handbook and template paths did not resolve from the project.
+- 2026-12-16 rev 77f7f23: S08-C1 to S08-C4 were completed with no evidence and `ludic advance` moved to Stage 9.
+- 2026-12-16 rev 77f7f23: the nine blind-review gaps were re-checked with searches and scratch projects; all nine held.
+- Raw finding numbers refer to `.checklists/ludic-100x.findings.json`, which holds the full evidence and the second reviewer's verdicts.
+- When this was written, Godot, Unity and dotnet were not installed, so engine items rested on reading the files. Unity 6000.7.0f1 was installed later on 2026-12-16; Unreal 5.8.2 was installed all along and was missed. Godot 4.8 was installed on 2026-12-17; dotnet is still missing.
+- 2026-12-16 Unity 6000.7.0f1, Ludic's Unity bridge in play mode: every variant, including an unknown one, returned no tuning value.
+- 2026-12-17T01:13Z branch ludic-100x, uncommitted, not yet accepted by a reviewer: `npm test` 77 of 77 on Node 22.23.2, 24.16.0 and 26.15.0; `npm run verify-handbook` no errors. Node 18 is not installed, so it is untested.
+- 2026-12-17T01:13Z `npm run test:unity` passed with Unity 6000.7.0f1 and Blender 5.2.1 (result in `tests/engines/results/unity.json`): static and rigged models, textures, every variant, tuning moves the model, and Blender's usual export settings are rejected. Covers the Unity part of C-056, C-061 and C-105.
+- 2026-12-17T01:13Z C-103 check run as written: 432 triangles in Blender and in all four exports, clips Idle and Run in each, .blend hash unchanged, wrong Blender path exits 1 and writes nothing.
+- 2026-12-17T01:13Z Second review: C-009 met; C-020, C-036, C-085, C-086 and the rule that a failed command changes nothing not met. All reported problems were changed and tested, except that a forged result remains possible for someone who edits project records on purpose, which is now documented.
+- 2026-12-17T01:13Z Promote and ingest while another program rewrote STATE.json: 120 of 120 succeeded (the reviewer saw 50 of 60 refused after files had changed).
+- 2026-12-17T01:13Z Third review (Studio, records and simulation, Blender and Unity) and a separate review of C-022, C-037, C-038, C-083 and C-084 are running. No item is checked off until they pass.
+- 2026-12-17T08:44Z `npm test` 292 of 292 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content 7eacf17, 2026-12-17T08:44Z; `npm run verify-handbook` no errors.
+- 2026-12-17T08:44Z `npm run test:unity` 9 of 9 with Unity 6000.7.0f1 and Blender 5.2.1; `npm run test:unreal` passed with Unreal Engine 5.8.2, models and games. Windows, Linux, Node 18 and Godot are untested.
+- 2026-12-17 content af8b611: `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. `npm run verify-handbook` no errors.
+- 2026-12-17 `npm run test:unity` 14 of 14 with Unity 6000.7.0f1; `npm run test:unreal` 10 model checks and 38 game checks with Unreal Engine 5.8.2. Unreal itself sometimes crashes on a Mac in its first half second, before any game code runs (seen twice, once before this work); `ludic build` then starts it once more and says so.
+- 2026-12-17 Not tested: Godot, Node 18, Windows, Linux, a real CI runner, web games packed by Vite or esbuild.
+- 2026-12-17 content af8b611: `npm test` 311 of 311 passed on Node 22.23.2, 24.16.0 and 26.15.0 with Blender 5.2.1, content af8b611, 2026-12-17. `npm run verify-handbook` no errors. `npm run test:godot` passed with Godot 4.8 and Blender 5.2.1. Not tested in Godot: finished builds, and versions other than 4.8.
+- 2026-12-17 Checks on the final version: `npm test` 546 of 546 on Node 20.0.0, 22.23.2, 24.0.0 and 26.15.0, and again 546 of 546 in this folder; `npm run verify-handbook` without errors or warnings. Real engines: `npm run test:unity` passed with Unity 6000.7.0f1 and Blender 5.2.1, and `npm run test:unreal` with Unreal 5.8.2 and Blender 5.2.1 (10 model and 60 game checks), both on the final version. `npm run test:godot` passed with Godot 4.8 on the final Godot bridge; later changes were outside Godot's part. Finished Godot builds are untested, because Godot's export templates are not installed.
+
+## Close-Out
+
+- Review: independent — a fresh reviewer given the request, the repo and the raw findings, without this checklist; the executor then compared the two lists and re-checked the nine new gaps.
+- Inventory: `.checklists/ludic-100x.review.md`, recorded before comparison.
+- Result: PASS for C-001 to C-092 as first recorded; all 12 review findings are resolved. This does not mean any gap is fixed. C-093 to C-106 and the C-081 change came later and have had no independent review.
+- Final review of the four big gaps: one fresh reviewer, reviews/2026-12-17-final-review.md. The fixes made after it had no second review, because Greg asked for one.
+- Reviews of the items about playing, measuring and taste: three rounds, reviews/2026-12-17-play-taste-review.md.
+
+- [x] F-001 Audio and UI direction were buried inside the art direction item.
+  - Resolution: Split out as C-002.
+- [x] F-002 Translation readiness was buried inside the store item.
+  - Resolution: Split out as C-008.
+- [x] F-003 No practice for undoing agent changes.
+  - Resolution: Added C-022.
+- [x] F-004 Accessibility has a gate but no tooling.
+  - Resolution: Added C-015.
+- [x] F-005 Upgrading Ludic does not migrate existing projects.
+  - Resolution: Added C-086.
+- [x] F-006 Studio accepts writes from any origin and serves private files.
+  - Resolution: Added C-085 after reproducing it.
+- [x] F-007 Players are never shown the exit survey.
+  - Resolution: Added C-041.
+- [x] F-008 No privacy guidance for playtest data.
+  - Resolution: Added C-042.
+- [x] F-009 The skill tells agents not to use it for release shipping.
+  - Resolution: Added C-006.
+- [x] F-010 Adopting a game reads nothing from it.
+  - Resolution: Added C-090.
+- [x] F-011 No engine version record.
+  - Resolution: Added C-062.
+- [x] F-012 Several merged items left out a sub-gap the blind inventory listed.
+  - Resolution: Tightened the Accept text of C-001, C-003, C-004, C-005, C-007, C-021, C-026, C-034, C-044, C-059, C-060, C-066 and C-083 before the first save.
+
+## Resume
+
+- State: 48 of 106 verified. C-004 and C-013 wait only for Godot's export templates, C-104 for Node 18, C-064 for C-060.
+- Open: every item without a check mark
+- Groups: Production pipeline (Greg's top priority): C-001 to C-022 (22); Letting the agent see and play the game: C-023 to C-036 (14); Measurements that tell the truth: C-037 to C-055 (19); Godot, Unity and engine support: C-056 to C-066 (11); Design knowledge and taste: C-067 to C-080 (14); Proof, setup and trust: C-081 to C-092 (12); Taste and proof that a game is great: C-093 to C-099 (7); Common engines and creative tools: C-100 to C-106 (7)
+- Blockers: C-004 and C-013 need Godot's export templates (1.35 GB); C-104 needs Node 18; C-101 needs GameMaker and one other engine; C-093 needs Greg's real choices; C-097 needs real players.
+- Next: Greg tries a prediction test of his taste (C-093) when he likes, and decides about the rest of the list. Unreal runs need the privacy settings in `src/unreal.mjs`.
