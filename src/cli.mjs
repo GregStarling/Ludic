@@ -85,7 +85,7 @@ import { playSteps } from "./play-host.mjs";
 import { checkFeel, playBotsInGame, replayInGame } from "./play-checks.mjs";
 import { startMcpStdioServer } from "./mcp.mjs";
 import { diagnoseSymptom, formatDiagnosis } from "./diagnose.mjs";
-import { lookupVocabulary, formatVocabulary, composeVocabPrompt } from "./vocab.mjs";
+import { lookupVocabulary, formatVocabulary, composeVocabPrompt, buildVocabularyIndex, formatVocabularyIndex } from "./vocab.mjs";
 import { verifyPlayability } from "./playability.mjs";
 import { compareImagePairs, compareRuns, compareSequences } from "./compare.mjs";
 import { askAboutSpendCap, planGeneration, reserveGeneration, setSpendCap, settleGeneration, spendStatus } from "./spend.mjs";
@@ -100,7 +100,7 @@ import { runPlayableCritic } from "./playable-critic.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const SWITCHES = new Set(["all", "all-files", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "json", "live", "mcp", "no-save", "override", "progressive", "prompt", "reject", "release", "save", "shared-state", "studio", "version", "window"]);
+const SWITCHES = new Set(["all", "all-files", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "index", "json", "live", "mcp", "no-save", "override", "progressive", "prompt", "reject", "release", "save", "shared-state", "studio", "version", "window"]);
 const REPEATABLE = new Set(["anti-feeling", "diagnosis", "experiential", "game-origin", "input", "keep-consistent", "not-this-game", "observation", "path", "preference", "proposed-change", "regression-check", "rejected", "serve", "technical", "vary"]);
 
 /** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
@@ -309,8 +309,8 @@ Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts 
       Plays a recording again. With --variant it says when and how the run would differ.
   diagnose [<query>] [--discipline TEXT] [--id SYM-XX] [--limit N] [--json]
       Searches the Diagnostic Field Guide (LUDIC-M13) by plain-English symptom, craft discipline, or symptom ID.
-  vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--prompt] [--mode auto|build|diagnose|audit|learn] [--engine TEXT] [--dir .] [--limit N] [--json]
-      Translates plain-English intent or craft terms into decision-oriented vocabulary (LUDIC-V00..V07), explores unknown possibilities, flags inapplicable techniques, or composes a copy-ready AI prompt (--prompt).
+  vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--index] [--prompt] [--mode auto|build|diagnose|audit|learn] [--engine TEXT] [--dir .] [--limit N] [--json]
+      Translates plain-English intent or craft terms into decision-oriented vocabulary (LUDIC-V00..V07), explores unknown possibilities, flags inapplicable techniques, prints a one-line-per-entry index for an agent to choose from by meaning (--index), or composes a copy-ready AI prompt (--prompt).
   prompt <plain-English description> [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--engine TEXT] [--mode auto|build|diagnose|audit|learn] [--dir .] [--limit N] [--json]
       Shorthand for "ludic vocab --prompt": turns plain-English intent into a concise, copy-ready prompt with practitioner terms as leads, auto-pulling genre/engine/stage from ludic/STATE.json when present.
   verify-play [--spec FILE|JSON] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
@@ -1261,6 +1261,12 @@ async function main() {
     }
     case "vocab": {
       const query = positional.slice(1).join(" ");
+      if (flags.index) {
+        const res = buildVocabularyIndex();
+        if (flags.json) console.log(JSON.stringify(res, null, 2));
+        else console.log(formatVocabularyIndex(res));
+        break;
+      }
       if (flags.prompt) {
         const res = composeVocabPrompt(query, {
           dir,

@@ -1,0 +1,2195 @@
+{
+  "runs": [
+    {
+      "date": "2026-12-18",
+      "set": "main",
+      "index_detail": "lean",
+      "picker_model": "sonnet",
+      "agent": {
+        "requests": 118,
+        "covered_top1_pct": 94.2,
+        "covered_top3": "100/103",
+        "covered_top3_pct": 97.1,
+        "gaps_said_none": "10/15",
+        "by_kind": {
+          "complaint": "25/25",
+          "reference": "22/22",
+          "feeling": "14/14",
+          "effect": "39/42"
+        }
+      },
+      "keyword": {
+        "requests": 118,
+        "covered_top1_pct": 53.4,
+        "covered_top3": "71/103",
+        "covered_top3_pct": 68.9,
+        "gaps_said_none": "11/15",
+        "by_kind": {
+          "complaint": "18/25",
+          "reference": "15/22",
+          "feeling": "8/14",
+          "effect": "30/42"
+        }
+      },
+      "hybrid_keyword_when_strong": {
+        "requests": 118,
+        "covered_top1_pct": 76.7,
+        "covered_top3": "91/103",
+        "covered_top3_pct": 88.3,
+        "gaps_said_none": "6/15",
+        "by_kind": {
+          "complaint": "23/25",
+          "reference": "21/22",
+          "feeling": "13/14",
+          "effect": "34/42"
+        }
+      },
+      "picks_by_request": [
+        {
+          "says": "everyone just uses the same weapon",
+          "picked": [
+            "VOC-031",
+            "VOC-032"
+          ]
+        },
+        {
+          "says": "bonfires like Dark Souls",
+          "picked": [
+            "VOC-050"
+          ]
+        },
+        {
+          "says": "beating a boss should feel earned",
+          "picked": [
+            "VOC-029",
+            "VOC-028"
+          ]
+        },
+        {
+          "says": "people quit after dying a few times",
+          "picked": [
+            "VOC-050",
+            "VOC-066"
+          ]
+        },
+        {
+          "says": "the music should get scary when enemies are close",
+          "picked": [
+            "VOC-071"
+          ]
+        },
+        {
+          "says": "make it feel tense like something is hunting me",
+          "picked": [
+            "VOC-052",
+            "VOC-055"
+          ]
+        },
+        {
+          "says": "like Hollow Knight's pogo",
+          "picked": [
+            "VOC-083"
+          ]
+        },
+        {
+          "says": "shoot two holes in walls and walk through one to come out the other",
+          "picked": [
+            "VOC-086"
+          ]
+        },
+        {
+          "says": "take pictures of animals and get points for good shots",
+          "picked": []
+        },
+        {
+          "says": "rewind time like Braid",
+          "picked": [
+            "VOC-038"
+          ]
+        },
+        {
+          "says": "dodge rolling like Dark Souls",
+          "picked": [
+            "VOC-007",
+            "VOC-022"
+          ]
+        },
+        {
+          "says": "online play is choppy",
+          "picked": [
+            "VOC-058"
+          ]
+        },
+        {
+          "says": "I want the controls to feel snappy",
+          "picked": [
+            "VOC-061",
+            "VOC-002"
+          ]
+        },
+        {
+          "says": "play with a friend over the internet",
+          "picked": [
+            "VOC-057",
+            "VOC-058"
+          ]
+        },
+        {
+          "says": "there's nothing to spend gold on late in the game",
+          "picked": [
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "there's a delay when I press buttons",
+          "picked": [
+            "VOC-058",
+            "VOC-061"
+          ]
+        },
+        {
+          "says": "weapons that fire on their own like Vampire Survivors",
+          "picked": [
+            "VOC-090"
+          ]
+        },
+        {
+          "says": "pick one of three upgrades after each level",
+          "picked": [
+            "VOC-043",
+            "VOC-042"
+          ]
+        },
+        {
+          "says": "dig tunnels and mine ore underground",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "card battles like Slay the Spire",
+          "picked": [
+            "VOC-040"
+          ]
+        },
+        {
+          "says": "there's too much stuff on the screen",
+          "picked": [
+            "VOC-064",
+            "VOC-063"
+          ]
+        },
+        {
+          "says": "roll through attacks without getting hurt",
+          "picked": [
+            "VOC-022",
+            "VOC-007"
+          ]
+        },
+        {
+          "says": "go fishing",
+          "picked": [
+            "VOC-094"
+          ]
+        },
+        {
+          "says": "one player is secretly the bad guy like Among Us",
+          "picked": [
+            "VOC-057"
+          ]
+        },
+        {
+          "says": "villagers with daily lives like Animal Crossing",
+          "picked": [
+            "VOC-056"
+          ]
+        },
+        {
+          "says": "you get hungry and thirsty and have to eat",
+          "picked": [
+            "VOC-040",
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "it gets boring after ten minutes",
+          "picked": [
+            "VOC-046",
+            "VOC-065"
+          ]
+        },
+        {
+          "says": "sneak up behind a guard and take them out quietly",
+          "picked": [
+            "VOC-052"
+          ]
+        },
+        {
+          "says": "I want players to feel smart when they figure it out",
+          "picked": [
+            "VOC-036",
+            "VOC-029"
+          ]
+        },
+        {
+          "says": "I want the hits to feel heavy",
+          "picked": [
+            "VOC-017",
+            "VOC-023"
+          ]
+        },
+        {
+          "says": "swim underwater but you run out of air",
+          "picked": []
+        },
+        {
+          "says": "question suspects and put the clues together",
+          "picked": []
+        },
+        {
+          "says": "the cops chase you harder the more crimes you commit like GTA",
+          "picked": [
+            "VOC-055",
+            "VOC-033"
+          ]
+        },
+        {
+          "says": "trick enemies into fighting each other",
+          "picked": [
+            "VOC-097"
+          ]
+        },
+        {
+          "says": "bribe or threaten people to get what you want",
+          "picked": []
+        },
+        {
+          "says": "the character should feel weighty but still responsive",
+          "picked": [
+            "VOC-004",
+            "VOC-061"
+          ]
+        },
+        {
+          "says": "talk your way past a guard instead of fighting",
+          "picked": [
+            "VOC-098"
+          ]
+        },
+        {
+          "says": "plant crops and wait for them to grow",
+          "picked": [
+            "VOC-095"
+          ]
+        },
+        {
+          "says": "make copies of yourself that repeat what you did",
+          "picked": []
+        },
+        {
+          "says": "a jetpack so I can fly around the level",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "throw a grenade that bounces",
+          "picked": [
+            "VOC-027"
+          ]
+        },
+        {
+          "says": "buy and sell things with a shopkeeper",
+          "picked": []
+        },
+        {
+          "says": "glide down from high places",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "I want a button that slows down time",
+          "picked": [
+            "VOC-089"
+          ]
+        },
+        {
+          "says": "focus the camera on one enemy during a fight",
+          "picked": [
+            "VOC-013"
+          ]
+        },
+        {
+          "says": "let the player take control of an enemy's body",
+          "picked": [
+            "VOC-091"
+          ]
+        },
+        {
+          "says": "hide in the shadows so enemies can't see you",
+          "picked": [
+            "VOC-052",
+            "VOC-072"
+          ]
+        },
+        {
+          "says": "lock-on like Zelda",
+          "picked": [
+            "VOC-013"
+          ]
+        },
+        {
+          "says": "build towers to stop waves of monsters",
+          "picked": []
+        },
+        {
+          "says": "my guy gets stuck on corners",
+          "picked": [
+            "VOC-009"
+          ]
+        },
+        {
+          "says": "catching monsters like Pokemon",
+          "picked": [
+            "VOC-096"
+          ]
+        },
+        {
+          "says": "show what enemies will do next turn like Into the Breach",
+          "picked": [
+            "VOC-019",
+            "VOC-039"
+          ]
+        },
+        {
+          "says": "befriend wild animals and keep them as pets",
+          "picked": [
+            "VOC-096"
+          ]
+        },
+        {
+          "says": "exploring should feel rewarding",
+          "picked": [
+            "VOC-049",
+            "VOC-047"
+          ]
+        },
+        {
+          "says": "bounce off enemies' heads",
+          "picked": [
+            "VOC-083"
+          ]
+        },
+        {
+          "says": "hit notes on the beat like Guitar Hero",
+          "picked": [
+            "VOC-030"
+          ]
+        },
+        {
+          "says": "I want the player to be able to pickpocket people",
+          "picked": [
+            "VOC-099"
+          ]
+        },
+        {
+          "says": "the camera gets stuck behind walls",
+          "picked": [
+            "VOC-012"
+          ]
+        },
+        {
+          "says": "the character's feet slide around when walking",
+          "picked": [
+            "VOC-080"
+          ]
+        },
+        {
+          "says": "by the end you should feel unstoppable",
+          "picked": [
+            "VOC-042"
+          ]
+        },
+        {
+          "says": "block an attack at the last second and counter",
+          "picked": [
+            "VOC-021"
+          ]
+        },
+        {
+          "says": "my character hangs in the air too long after jumping",
+          "picked": [
+            "VOC-003"
+          ]
+        },
+        {
+          "says": "swing across gaps on a rope",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "make swords out of stuff you find",
+          "picked": [
+            "VOC-092"
+          ]
+        },
+        {
+          "says": "running should feel really fast",
+          "picked": [
+            "VOC-004",
+            "VOC-062"
+          ]
+        },
+        {
+          "says": "the town should feel alive",
+          "picked": [
+            "VOC-056"
+          ]
+        },
+        {
+          "says": "players skip the tutorial and get lost",
+          "picked": [
+            "VOC-065"
+          ]
+        },
+        {
+          "says": "turn into an animal to get through small spaces",
+          "picked": [
+            "VOC-087"
+          ]
+        },
+        {
+          "says": "the controls are slippery",
+          "picked": [
+            "VOC-004",
+            "VOC-005"
+          ]
+        },
+        {
+          "says": "take back my last move in a puzzle",
+          "picked": [
+            "VOC-038"
+          ]
+        },
+        {
+          "says": "something like the blue shell in Mario Kart",
+          "picked": [
+            "VOC-033"
+          ]
+        },
+        {
+          "says": "I want the world to feel huge and far away mountains to look real",
+          "picked": [
+            "VOC-078",
+            "VOC-077"
+          ]
+        },
+        {
+          "says": "farming like Stardew Valley",
+          "picked": [
+            "VOC-095"
+          ]
+        },
+        {
+          "says": "disguises like Hitman",
+          "picked": [
+            "VOC-098"
+          ]
+        },
+        {
+          "says": "climb up walls and cliffs",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "the same day keeps repeating and you remember everything",
+          "picked": []
+        },
+        {
+          "says": "date the other characters and fall in love",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "it's too random, I lose for no reason",
+          "picked": [
+            "VOC-034"
+          ]
+        },
+        {
+          "says": "I want to disarm a person",
+          "picked": [
+            "VOC-082"
+          ]
+        },
+        {
+          "says": "hold the button to power up a big swing",
+          "picked": [
+            "VOC-025"
+          ]
+        },
+        {
+          "says": "fire, wind and metal interacting like Breath of the Wild",
+          "picked": [
+            "VOC-035"
+          ]
+        },
+        {
+          "says": "players die to the boss and don't know why",
+          "picked": [
+            "VOC-019"
+          ]
+        },
+        {
+          "says": "a dash like in Celeste",
+          "picked": [
+            "VOC-007"
+          ]
+        },
+        {
+          "says": "flip gravity so you walk on the ceiling",
+          "picked": [
+            "VOC-084"
+          ]
+        },
+        {
+          "says": "a dog that follows me around and helps in fights",
+          "picked": [
+            "VOC-085",
+            "VOC-096"
+          ]
+        },
+        {
+          "says": "let players build their own house",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "a grappling hook that pulls you to things",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "ride a horse around the map",
+          "picked": [
+            "VOC-085"
+          ]
+        },
+        {
+          "says": "I want to grab an enemy and throw them into other enemies",
+          "picked": [
+            "VOC-088"
+          ]
+        },
+        {
+          "says": "chain light attacks into a finisher",
+          "picked": [
+            "VOC-024"
+          ]
+        },
+        {
+          "says": "a special move that only works when a meter is full",
+          "picked": [
+            "VOC-026"
+          ]
+        },
+        {
+          "says": "I can't tell what I'm allowed to click on",
+          "picked": [
+            "VOC-063"
+          ]
+        },
+        {
+          "says": "I want every button press to feel good",
+          "picked": [
+            "VOC-061"
+          ]
+        },
+        {
+          "says": "a jump that feels like Mario",
+          "picked": [
+            "VOC-003",
+            "VOC-004"
+          ]
+        },
+        {
+          "says": "jump off walls back and forth up a shaft",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "arrows should drop over long distances",
+          "picked": [
+            "VOC-027"
+          ]
+        },
+        {
+          "says": "the bad guys keep bumping into walls",
+          "picked": [
+            "VOC-054"
+          ]
+        },
+        {
+          "says": "the jump is floaty",
+          "picked": [
+            "VOC-003"
+          ]
+        },
+        {
+          "says": "haggle with merchants to get a better price",
+          "picked": []
+        },
+        {
+          "says": "frame rate tanks in big fights",
+          "picked": [
+            "VOC-081",
+            "VOC-077"
+          ]
+        },
+        {
+          "says": "enemies take forever to kill",
+          "picked": [
+            "VOC-028"
+          ]
+        },
+        {
+          "says": "red and green look the same to some players",
+          "picked": [
+            "VOC-068"
+          ]
+        },
+        {
+          "says": "portals like Portal",
+          "picked": [
+            "VOC-086"
+          ]
+        },
+        {
+          "says": "a map like Metroid where you come back later with new powers",
+          "picked": [
+            "VOC-047"
+          ]
+        },
+        {
+          "says": "the game runs faster on my friend's computer",
+          "picked": [
+            "VOC-059"
+          ]
+        },
+        {
+          "says": "set the grass on fire and watch it spread",
+          "picked": [
+            "VOC-035"
+          ]
+        },
+        {
+          "says": "pick up a box and stack it to reach a ledge",
+          "picked": []
+        },
+        {
+          "says": "players don't know where to go",
+          "picked": [
+            "VOC-048"
+          ]
+        },
+        {
+          "says": "runs where you keep some stuff after dying like Hades",
+          "picked": [
+            "VOC-043"
+          ]
+        },
+        {
+          "says": "I keep falling off ledges even though I hit jump",
+          "picked": [
+            "VOC-001",
+            "VOC-002"
+          ]
+        },
+        {
+          "says": "knock enemies into spikes",
+          "picked": [
+            "VOC-023"
+          ]
+        },
+        {
+          "says": "a meter that goes down when you're scared in the dark",
+          "picked": []
+        },
+        {
+          "says": "blink a short distance forward instantly",
+          "picked": [
+            "VOC-007"
+          ]
+        },
+        {
+          "says": "dying shouldn't feel like a punishment",
+          "picked": [
+            "VOC-050",
+            "VOC-043"
+          ]
+        },
+        {
+          "says": "chaotic co-op kitchen like Overcooked",
+          "picked": [
+            "VOC-057"
+          ]
+        },
+        {
+          "says": "combat is just button mashing",
+          "picked": [
+            "VOC-024",
+            "VOC-016"
+          ]
+        },
+        {
+          "says": "turn invisible for a few seconds",
+          "picked": []
+        },
+        {
+          "says": "a little minigame for picking locks",
+          "picked": [
+            "VOC-093"
+          ]
+        }
+      ],
+      "agent_misses": [
+        {
+          "says": "dig tunnels and mine ore underground",
+          "kind": "effect",
+          "wanted": "none (Digging & mining)",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "you get hungry and thirsty and have to eat",
+          "kind": "effect",
+          "wanted": "none (Survival needs (hunger, thirst))",
+          "picked": [
+            "VOC-040",
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "the cops chase you harder the more crimes you commit like GTA",
+          "kind": "reference",
+          "wanted": "none (Wanted level / escalating pursuit)",
+          "picked": [
+            "VOC-055",
+            "VOC-033"
+          ]
+        },
+        {
+          "says": "talk your way past a guard instead of fighting",
+          "kind": "effect",
+          "wanted": [
+            "VOC-051"
+          ],
+          "picked": [
+            "VOC-098"
+          ]
+        },
+        {
+          "says": "a jetpack so I can fly around the level",
+          "kind": "effect",
+          "wanted": "none (Jetpack / free flight)",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "buy and sell things with a shopkeeper",
+          "kind": "effect",
+          "wanted": [
+            "VOC-044"
+          ],
+          "picked": []
+        },
+        {
+          "says": "date the other characters and fall in love",
+          "kind": "effect",
+          "wanted": "none (Romance & relationships)",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "pick up a box and stack it to reach a ledge",
+          "kind": "effect",
+          "wanted": [
+            "VOC-014",
+            "VOC-036"
+          ],
+          "picked": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "set": "main",
+      "index_detail": "outcome",
+      "picker_model": "sonnet",
+      "agent": {
+        "requests": 118,
+        "covered_top1_pct": 96.1,
+        "covered_top3": "102/103",
+        "covered_top3_pct": 99,
+        "gaps_said_none": "9/15",
+        "by_kind": {
+          "complaint": "25/25",
+          "reference": "22/22",
+          "feeling": "14/14",
+          "effect": "41/42"
+        }
+      },
+      "keyword": {
+        "requests": 118,
+        "covered_top1_pct": 53.4,
+        "covered_top3": "71/103",
+        "covered_top3_pct": 68.9,
+        "gaps_said_none": "11/15",
+        "by_kind": {
+          "complaint": "18/25",
+          "reference": "15/22",
+          "feeling": "8/14",
+          "effect": "30/42"
+        }
+      },
+      "hybrid_keyword_when_strong": {
+        "requests": 118,
+        "covered_top1_pct": 77.7,
+        "covered_top3": "92/103",
+        "covered_top3_pct": 89.3,
+        "gaps_said_none": "5/15",
+        "by_kind": {
+          "complaint": "23/25",
+          "reference": "21/22",
+          "feeling": "13/14",
+          "effect": "35/42"
+        }
+      },
+      "picks_by_request": [
+        {
+          "says": "everyone just uses the same weapon",
+          "picked": [
+            "VOC-031",
+            "VOC-032"
+          ]
+        },
+        {
+          "says": "bonfires like Dark Souls",
+          "picked": [
+            "VOC-050"
+          ]
+        },
+        {
+          "says": "beating a boss should feel earned",
+          "picked": [
+            "VOC-029",
+            "VOC-019"
+          ]
+        },
+        {
+          "says": "people quit after dying a few times",
+          "picked": [
+            "VOC-050",
+            "VOC-066"
+          ]
+        },
+        {
+          "says": "the music should get scary when enemies are close",
+          "picked": [
+            "VOC-071",
+            "VOC-070"
+          ]
+        },
+        {
+          "says": "make it feel tense like something is hunting me",
+          "picked": [
+            "VOC-052",
+            "VOC-055"
+          ]
+        },
+        {
+          "says": "like Hollow Knight's pogo",
+          "picked": [
+            "VOC-083"
+          ]
+        },
+        {
+          "says": "shoot two holes in walls and walk through one to come out the other",
+          "picked": [
+            "VOC-086"
+          ]
+        },
+        {
+          "says": "take pictures of animals and get points for good shots",
+          "picked": []
+        },
+        {
+          "says": "rewind time like Braid",
+          "picked": [
+            "VOC-038"
+          ]
+        },
+        {
+          "says": "dodge rolling like Dark Souls",
+          "picked": [
+            "VOC-007",
+            "VOC-022"
+          ]
+        },
+        {
+          "says": "online play is choppy",
+          "picked": [
+            "VOC-058"
+          ]
+        },
+        {
+          "says": "I want the controls to feel snappy",
+          "picked": [
+            "VOC-002",
+            "VOC-061",
+            "VOC-005"
+          ]
+        },
+        {
+          "says": "play with a friend over the internet",
+          "picked": [
+            "VOC-057",
+            "VOC-058"
+          ]
+        },
+        {
+          "says": "there's nothing to spend gold on late in the game",
+          "picked": [
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "there's a delay when I press buttons",
+          "picked": [
+            "VOC-002",
+            "VOC-058"
+          ]
+        },
+        {
+          "says": "weapons that fire on their own like Vampire Survivors",
+          "picked": [
+            "VOC-090"
+          ]
+        },
+        {
+          "says": "pick one of three upgrades after each level",
+          "picked": [
+            "VOC-042",
+            "VOC-043"
+          ]
+        },
+        {
+          "says": "dig tunnels and mine ore underground",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "card battles like Slay the Spire",
+          "picked": [
+            "VOC-040"
+          ]
+        },
+        {
+          "says": "there's too much stuff on the screen",
+          "picked": [
+            "VOC-064",
+            "VOC-063"
+          ]
+        },
+        {
+          "says": "roll through attacks without getting hurt",
+          "picked": [
+            "VOC-022",
+            "VOC-007"
+          ]
+        },
+        {
+          "says": "go fishing",
+          "picked": [
+            "VOC-094"
+          ]
+        },
+        {
+          "says": "one player is secretly the bad guy like Among Us",
+          "picked": [
+            "VOC-057"
+          ]
+        },
+        {
+          "says": "villagers with daily lives like Animal Crossing",
+          "picked": [
+            "VOC-056",
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "you get hungry and thirsty and have to eat",
+          "picked": [
+            "VOC-040",
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "it gets boring after ten minutes",
+          "picked": [
+            "VOC-046",
+            "VOC-035"
+          ]
+        },
+        {
+          "says": "sneak up behind a guard and take them out quietly",
+          "picked": [
+            "VOC-052"
+          ]
+        },
+        {
+          "says": "I want players to feel smart when they figure it out",
+          "picked": [
+            "VOC-036",
+            "VOC-029"
+          ]
+        },
+        {
+          "says": "I want the hits to feel heavy",
+          "picked": [
+            "VOC-017",
+            "VOC-023"
+          ]
+        },
+        {
+          "says": "swim underwater but you run out of air",
+          "picked": []
+        },
+        {
+          "says": "question suspects and put the clues together",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "the cops chase you harder the more crimes you commit like GTA",
+          "picked": [
+            "VOC-055",
+            "VOC-053"
+          ]
+        },
+        {
+          "says": "trick enemies into fighting each other",
+          "picked": [
+            "VOC-097"
+          ]
+        },
+        {
+          "says": "bribe or threaten people to get what you want",
+          "picked": []
+        },
+        {
+          "says": "the character should feel weighty but still responsive",
+          "picked": [
+            "VOC-004",
+            "VOC-061"
+          ]
+        },
+        {
+          "says": "talk your way past a guard instead of fighting",
+          "picked": [
+            "VOC-098",
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "plant crops and wait for them to grow",
+          "picked": [
+            "VOC-095"
+          ]
+        },
+        {
+          "says": "make copies of yourself that repeat what you did",
+          "picked": []
+        },
+        {
+          "says": "a jetpack so I can fly around the level",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "throw a grenade that bounces",
+          "picked": [
+            "VOC-027",
+            "VOC-014"
+          ]
+        },
+        {
+          "says": "buy and sell things with a shopkeeper",
+          "picked": [
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "glide down from high places",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "I want a button that slows down time",
+          "picked": [
+            "VOC-089"
+          ]
+        },
+        {
+          "says": "focus the camera on one enemy during a fight",
+          "picked": [
+            "VOC-013"
+          ]
+        },
+        {
+          "says": "let the player take control of an enemy's body",
+          "picked": [
+            "VOC-091"
+          ]
+        },
+        {
+          "says": "hide in the shadows so enemies can't see you",
+          "picked": [
+            "VOC-052",
+            "VOC-072"
+          ]
+        },
+        {
+          "says": "lock-on like Zelda",
+          "picked": [
+            "VOC-013"
+          ]
+        },
+        {
+          "says": "build towers to stop waves of monsters",
+          "picked": []
+        },
+        {
+          "says": "my guy gets stuck on corners",
+          "picked": [
+            "VOC-009"
+          ]
+        },
+        {
+          "says": "catching monsters like Pokemon",
+          "picked": [
+            "VOC-096"
+          ]
+        },
+        {
+          "says": "show what enemies will do next turn like Into the Breach",
+          "picked": [
+            "VOC-019",
+            "VOC-039"
+          ]
+        },
+        {
+          "says": "befriend wild animals and keep them as pets",
+          "picked": [
+            "VOC-096",
+            "VOC-085"
+          ]
+        },
+        {
+          "says": "exploring should feel rewarding",
+          "picked": [
+            "VOC-049",
+            "VOC-047"
+          ]
+        },
+        {
+          "says": "bounce off enemies' heads",
+          "picked": [
+            "VOC-083"
+          ]
+        },
+        {
+          "says": "hit notes on the beat like Guitar Hero",
+          "picked": [
+            "VOC-030"
+          ]
+        },
+        {
+          "says": "I want the player to be able to pickpocket people",
+          "picked": [
+            "VOC-099"
+          ]
+        },
+        {
+          "says": "the camera gets stuck behind walls",
+          "picked": [
+            "VOC-012"
+          ]
+        },
+        {
+          "says": "the character's feet slide around when walking",
+          "picked": [
+            "VOC-080"
+          ]
+        },
+        {
+          "says": "by the end you should feel unstoppable",
+          "picked": [
+            "VOC-042"
+          ]
+        },
+        {
+          "says": "block an attack at the last second and counter",
+          "picked": [
+            "VOC-021"
+          ]
+        },
+        {
+          "says": "my character hangs in the air too long after jumping",
+          "picked": [
+            "VOC-003"
+          ]
+        },
+        {
+          "says": "swing across gaps on a rope",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "make swords out of stuff you find",
+          "picked": [
+            "VOC-092"
+          ]
+        },
+        {
+          "says": "running should feel really fast",
+          "picked": [
+            "VOC-004",
+            "VOC-062"
+          ]
+        },
+        {
+          "says": "the town should feel alive",
+          "picked": [
+            "VOC-056",
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "players skip the tutorial and get lost",
+          "picked": [
+            "VOC-065",
+            "VOC-048"
+          ]
+        },
+        {
+          "says": "turn into an animal to get through small spaces",
+          "picked": [
+            "VOC-087"
+          ]
+        },
+        {
+          "says": "the controls are slippery",
+          "picked": [
+            "VOC-004",
+            "VOC-005"
+          ]
+        },
+        {
+          "says": "take back my last move in a puzzle",
+          "picked": [
+            "VOC-038"
+          ]
+        },
+        {
+          "says": "something like the blue shell in Mario Kart",
+          "picked": [
+            "VOC-033"
+          ]
+        },
+        {
+          "says": "I want the world to feel huge and far away mountains to look real",
+          "picked": [
+            "VOC-078",
+            "VOC-077"
+          ]
+        },
+        {
+          "says": "farming like Stardew Valley",
+          "picked": [
+            "VOC-095"
+          ]
+        },
+        {
+          "says": "disguises like Hitman",
+          "picked": [
+            "VOC-098"
+          ]
+        },
+        {
+          "says": "climb up walls and cliffs",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "the same day keeps repeating and you remember everything",
+          "picked": []
+        },
+        {
+          "says": "date the other characters and fall in love",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "it's too random, I lose for no reason",
+          "picked": [
+            "VOC-034"
+          ]
+        },
+        {
+          "says": "I want to disarm a person",
+          "picked": [
+            "VOC-082"
+          ]
+        },
+        {
+          "says": "hold the button to power up a big swing",
+          "picked": [
+            "VOC-025"
+          ]
+        },
+        {
+          "says": "fire, wind and metal interacting like Breath of the Wild",
+          "picked": [
+            "VOC-035",
+            "VOC-027"
+          ]
+        },
+        {
+          "says": "players die to the boss and don't know why",
+          "picked": [
+            "VOC-019",
+            "VOC-017"
+          ]
+        },
+        {
+          "says": "a dash like in Celeste",
+          "picked": [
+            "VOC-007"
+          ]
+        },
+        {
+          "says": "flip gravity so you walk on the ceiling",
+          "picked": [
+            "VOC-084"
+          ]
+        },
+        {
+          "says": "a dog that follows me around and helps in fights",
+          "picked": [
+            "VOC-085",
+            "VOC-053"
+          ]
+        },
+        {
+          "says": "let players build their own house",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "a grappling hook that pulls you to things",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "ride a horse around the map",
+          "picked": [
+            "VOC-085"
+          ]
+        },
+        {
+          "says": "I want to grab an enemy and throw them into other enemies",
+          "picked": [
+            "VOC-088"
+          ]
+        },
+        {
+          "says": "chain light attacks into a finisher",
+          "picked": [
+            "VOC-024"
+          ]
+        },
+        {
+          "says": "a special move that only works when a meter is full",
+          "picked": [
+            "VOC-026"
+          ]
+        },
+        {
+          "says": "I can't tell what I'm allowed to click on",
+          "picked": [
+            "VOC-063"
+          ]
+        },
+        {
+          "says": "I want every button press to feel good",
+          "picked": [
+            "VOC-061",
+            "VOC-017"
+          ]
+        },
+        {
+          "says": "a jump that feels like Mario",
+          "picked": [
+            "VOC-003",
+            "VOC-004"
+          ]
+        },
+        {
+          "says": "jump off walls back and forth up a shaft",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "arrows should drop over long distances",
+          "picked": [
+            "VOC-027"
+          ]
+        },
+        {
+          "says": "the bad guys keep bumping into walls",
+          "picked": [
+            "VOC-054"
+          ]
+        },
+        {
+          "says": "the jump is floaty",
+          "picked": [
+            "VOC-003"
+          ]
+        },
+        {
+          "says": "haggle with merchants to get a better price",
+          "picked": []
+        },
+        {
+          "says": "frame rate tanks in big fights",
+          "picked": [
+            "VOC-081"
+          ]
+        },
+        {
+          "says": "enemies take forever to kill",
+          "picked": [
+            "VOC-028"
+          ]
+        },
+        {
+          "says": "red and green look the same to some players",
+          "picked": [
+            "VOC-068"
+          ]
+        },
+        {
+          "says": "portals like Portal",
+          "picked": [
+            "VOC-086"
+          ]
+        },
+        {
+          "says": "a map like Metroid where you come back later with new powers",
+          "picked": [
+            "VOC-047"
+          ]
+        },
+        {
+          "says": "the game runs faster on my friend's computer",
+          "picked": [
+            "VOC-059"
+          ]
+        },
+        {
+          "says": "set the grass on fire and watch it spread",
+          "picked": [
+            "VOC-035"
+          ]
+        },
+        {
+          "says": "pick up a box and stack it to reach a ledge",
+          "picked": [
+            "VOC-088"
+          ]
+        },
+        {
+          "says": "players don't know where to go",
+          "picked": [
+            "VOC-048",
+            "VOC-065"
+          ]
+        },
+        {
+          "says": "runs where you keep some stuff after dying like Hades",
+          "picked": [
+            "VOC-043"
+          ]
+        },
+        {
+          "says": "I keep falling off ledges even though I hit jump",
+          "picked": [
+            "VOC-001"
+          ]
+        },
+        {
+          "says": "knock enemies into spikes",
+          "picked": [
+            "VOC-023"
+          ]
+        },
+        {
+          "says": "a meter that goes down when you're scared in the dark",
+          "picked": []
+        },
+        {
+          "says": "blink a short distance forward instantly",
+          "picked": [
+            "VOC-007",
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "dying shouldn't feel like a punishment",
+          "picked": [
+            "VOC-050",
+            "VOC-066"
+          ]
+        },
+        {
+          "says": "chaotic co-op kitchen like Overcooked",
+          "picked": [
+            "VOC-057"
+          ]
+        },
+        {
+          "says": "combat is just button mashing",
+          "picked": [
+            "VOC-024",
+            "VOC-016"
+          ]
+        },
+        {
+          "says": "turn invisible for a few seconds",
+          "picked": []
+        },
+        {
+          "says": "a little minigame for picking locks",
+          "picked": [
+            "VOC-093"
+          ]
+        }
+      ],
+      "agent_misses": [
+        {
+          "says": "dig tunnels and mine ore underground",
+          "kind": "effect",
+          "wanted": "none (Digging & mining)",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "you get hungry and thirsty and have to eat",
+          "kind": "effect",
+          "wanted": "none (Survival needs (hunger, thirst))",
+          "picked": [
+            "VOC-040",
+            "VOC-044"
+          ]
+        },
+        {
+          "says": "question suspects and put the clues together",
+          "kind": "effect",
+          "wanted": "none (Detective deduction)",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "the cops chase you harder the more crimes you commit like GTA",
+          "kind": "reference",
+          "wanted": "none (Wanted level / escalating pursuit)",
+          "picked": [
+            "VOC-055",
+            "VOC-053"
+          ]
+        },
+        {
+          "says": "a jetpack so I can fly around the level",
+          "kind": "effect",
+          "wanted": "none (Jetpack / free flight)",
+          "picked": [
+            "VOC-008"
+          ]
+        },
+        {
+          "says": "date the other characters and fall in love",
+          "kind": "effect",
+          "wanted": "none (Romance & relationships)",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "pick up a box and stack it to reach a ledge",
+          "kind": "effect",
+          "wanted": [
+            "VOC-014",
+            "VOC-036"
+          ],
+          "picked": [
+            "VOC-088"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "set": "heldout",
+      "index_detail": "lean",
+      "picker_model": "sonnet",
+      "agent": {
+        "requests": 77,
+        "covered_top1_pct": 100,
+        "covered_top3": "77/77",
+        "covered_top3_pct": 100,
+        "gaps_said_none": "0/0",
+        "by_kind": {
+          "feeling": "26/26",
+          "complaint": "25/25",
+          "effect": "18/18",
+          "reference": "8/8"
+        }
+      },
+      "keyword": {
+        "requests": 77,
+        "covered_top1_pct": 64.9,
+        "covered_top3": "53/77",
+        "covered_top3_pct": 68.8,
+        "gaps_said_none": "0/0",
+        "by_kind": {
+          "feeling": "18/26",
+          "complaint": "10/25",
+          "effect": "18/18",
+          "reference": "7/8"
+        }
+      },
+      "hybrid_keyword_when_strong": {
+        "requests": 77,
+        "covered_top1_pct": 74,
+        "covered_top3": "60/77",
+        "covered_top3_pct": 77.9,
+        "gaps_said_none": "0/0",
+        "by_kind": {
+          "feeling": "22/26",
+          "complaint": "13/25",
+          "effect": "18/18",
+          "reference": "7/8"
+        }
+      },
+      "picks_by_request": [
+        {
+          "says": "it should feel satisfying to lift a crate over my head and chuck it",
+          "picked": [
+            "VOC-088"
+          ]
+        },
+        {
+          "says": "Exploring my world feels empty, there's no reason to poke into corners",
+          "picked": [
+            "VOC-049",
+            "VOC-047"
+          ]
+        },
+        {
+          "says": "I want players to unlock new routes and loop back to earlier places",
+          "picked": [
+            "VOC-047"
+          ]
+        },
+        {
+          "says": "I want the soundtrack to shift mood as the action heats up",
+          "picked": [
+            "VOC-071"
+          ]
+        },
+        {
+          "says": "I can't control how high I jump, it's always the same height",
+          "picked": [
+            "VOC-003"
+          ]
+        },
+        {
+          "says": "pick up a bad guy and hurl him across the room",
+          "picked": [
+            "VOC-088"
+          ]
+        },
+        {
+          "says": "My big world looks great but my game keeps stuttering and slowing down",
+          "picked": [
+            "VOC-081",
+            "VOC-077"
+          ]
+        },
+        {
+          "says": "My character drifts a little even when I'm not touching the stick",
+          "picked": [
+            "VOC-005"
+          ]
+        },
+        {
+          "says": "like the relaxing pond minigame in Stardew Valley where you reel in a catch",
+          "picked": [
+            "VOC-094"
+          ]
+        },
+        {
+          "says": "All my weapons feel the same, so nobody has a reason to switch",
+          "picked": [
+            "VOC-031",
+            "VOC-032"
+          ]
+        },
+        {
+          "says": "I want battles where every step and where you stand really matters",
+          "picked": [
+            "VOC-039"
+          ]
+        },
+        {
+          "says": "collect wood and stone, then combine them to build a tool",
+          "picked": [
+            "VOC-092"
+          ]
+        },
+        {
+          "says": "I want players to feel clever when they time a defensive move perfectly",
+          "picked": [
+            "VOC-021"
+          ]
+        },
+        {
+          "says": "I want aiming to feel easy so players don't miss all the time",
+          "picked": [
+            "VOC-013",
+            "VOC-066"
+          ]
+        },
+        {
+          "says": "like in Valve's puzzle game with the orange and blue holes in walls",
+          "picked": [
+            "VOC-086"
+          ]
+        },
+        {
+          "says": "fights feel boring, I wish I could leave enemies defenseless somehow",
+          "picked": [
+            "VOC-082",
+            "VOC-023"
+          ]
+        },
+        {
+          "says": "I want the creepy feeling of secretly pulling someone's strings like a puppet",
+          "picked": [
+            "VOC-091"
+          ]
+        },
+        {
+          "says": "befriend wild animals and keep a team of them to battle",
+          "picked": [
+            "VOC-096"
+          ]
+        },
+        {
+          "says": "I want sunlight to softly glow and color the inside of rooms",
+          "picked": [
+            "VOC-073",
+            "VOC-072"
+          ]
+        },
+        {
+          "says": "like in Shovel Knight, hit down with the shovel and spring up",
+          "picked": [
+            "VOC-083"
+          ]
+        },
+        {
+          "says": "flip the world so the ceiling becomes the floor",
+          "picked": [
+            "VOC-084"
+          ]
+        },
+        {
+          "says": "My game works fine but it feels flat and lifeless to play",
+          "picked": [
+            "VOC-061",
+            "VOC-062"
+          ]
+        },
+        {
+          "says": "I want satisfying chains where pieces pop and set off more pops",
+          "picked": [
+            "VOC-037"
+          ]
+        },
+        {
+          "says": "My game runs faster on my friend's computer and feels totally different",
+          "picked": [
+            "VOC-059"
+          ]
+        },
+        {
+          "says": "I want players to still be able to jump just after running off a ledge",
+          "picked": [
+            "VOC-001"
+          ]
+        },
+        {
+          "says": "I keep getting the same boring item drops again and again",
+          "picked": [
+            "VOC-045"
+          ]
+        },
+        {
+          "says": "When I hit an enemy it feels floaty, like nothing really connected",
+          "picked": [
+            "VOC-017",
+            "VOC-018"
+          ]
+        },
+        {
+          "says": "player puts on a guard uniform and walks past without being noticed",
+          "picked": [
+            "VOC-098"
+          ]
+        },
+        {
+          "says": "My player gets stuck on tiny edges and bumps when walking or jumping",
+          "picked": [
+            "VOC-009"
+          ]
+        },
+        {
+          "says": "plant seeds, wait a few days, then harvest the crops",
+          "picked": [
+            "VOC-095"
+          ]
+        },
+        {
+          "says": "I want a tense little puzzle for breaking into locked computers or doors",
+          "picked": [
+            "VOC-093"
+          ]
+        },
+        {
+          "says": "I want that cozy come-back-tomorrow feeling of watching little sprouts get bigger",
+          "picked": [
+            "VOC-095"
+          ]
+        },
+        {
+          "says": "big crowds of enemies are overwhelming, I wish they'd just turn on each other",
+          "picked": [
+            "VOC-097"
+          ]
+        },
+        {
+          "says": "jump on top of enemies' heads and bounce off them",
+          "picked": [
+            "VOC-083"
+          ]
+        },
+        {
+          "says": "my weapons fire by themselves while I just move around and dodge",
+          "picked": [
+            "VOC-090"
+          ]
+        },
+        {
+          "says": "like in Shadow of the Colossus, climbing onto a big creature and steering it",
+          "picked": [
+            "VOC-085"
+          ]
+        },
+        {
+          "says": "I want my car to feel fun and slidey, not like a real one",
+          "picked": [
+            "VOC-015"
+          ]
+        },
+        {
+          "says": "My game looks harsh and jagged, I want it to look cinematic",
+          "picked": [
+            "VOC-079"
+          ]
+        },
+        {
+          "says": "let the player hop onto a horse and gallop around",
+          "picked": [
+            "VOC-085"
+          ]
+        },
+        {
+          "says": "like in Hitman, blending in with a crowd so nobody suspects me",
+          "picked": [
+            "VOC-098"
+          ]
+        },
+        {
+          "says": "I want the thrilling feeling of snatching things without anyone catching me",
+          "picked": [
+            "VOC-099"
+          ]
+        },
+        {
+          "says": "I want new players to learn the game without reading long instructions",
+          "picked": [
+            "VOC-065"
+          ]
+        },
+        {
+          "says": "My huge level lags badly when I look across the whole map",
+          "picked": [
+            "VOC-077",
+            "VOC-081"
+          ]
+        },
+        {
+          "says": "player can jump into an enemy's body and walk around as them",
+          "picked": [
+            "VOC-091"
+          ]
+        },
+        {
+          "says": "I want friends to play my game together without stepping on each other",
+          "picked": [
+            "VOC-057"
+          ]
+        },
+        {
+          "says": "I want the world to surprise me with things I never planned",
+          "picked": [
+            "VOC-035"
+          ]
+        },
+        {
+          "says": "A friend can't play because the buttons are in awkward spots for them",
+          "picked": [
+            "VOC-067"
+          ]
+        },
+        {
+          "says": "I want to knock the sword right out of the enemy's hand",
+          "picked": [
+            "VOC-082"
+          ]
+        },
+        {
+          "says": "gathering stuff feels pointless, there's nothing I can turn it into",
+          "picked": [
+            "VOC-092"
+          ]
+        },
+        {
+          "says": "player has to wiggle a pin until a locked door clicks open",
+          "picked": [
+            "VOC-093"
+          ]
+        },
+        {
+          "says": "like in Pokemon, catching critters and building up a roster",
+          "picked": [
+            "VOC-096"
+          ]
+        },
+        {
+          "says": "make one enemy turn around and start hitting its own buddies",
+          "picked": [
+            "VOC-097"
+          ]
+        },
+        {
+          "says": "My enemies feel dumb and just run straight at the player",
+          "picked": [
+            "VOC-053",
+            "VOC-029"
+          ]
+        },
+        {
+          "says": "I want that mind-bending feeling where up and down stop mattering",
+          "picked": [
+            "VOC-084"
+          ]
+        },
+        {
+          "says": "walk into one doorway and come out of another across the map",
+          "picked": [
+            "VOC-086"
+          ]
+        },
+        {
+          "says": "Players can't tell which things they can climb or interact with",
+          "picked": [
+            "VOC-063"
+          ]
+        },
+        {
+          "says": "Players say enemy attacks come out of nowhere and feel unfair",
+          "picked": [
+            "VOC-019"
+          ]
+        },
+        {
+          "says": "everything goes super slow-mo while I dodge bullets and line up shots",
+          "picked": [
+            "VOC-089"
+          ]
+        },
+        {
+          "says": "I want players to feel free to build whatever they imagine",
+          "picked": [
+            "VOC-041"
+          ]
+        },
+        {
+          "says": "I want some attacks to hit a whole crowd and leave burning or poison behind",
+          "picked": [
+            "VOC-027"
+          ]
+        },
+        {
+          "says": "Enemies all swarm at once and it feels chaotic instead of tense",
+          "picked": [
+            "VOC-055"
+          ]
+        },
+        {
+          "says": "The screen feels jerky and I can't see what's coming up ahead",
+          "picked": [
+            "VOC-011"
+          ]
+        },
+        {
+          "says": "I want a quick burst of movement to escape attacks, but not spammable",
+          "picked": [
+            "VOC-007"
+          ]
+        },
+        {
+          "says": "I want players' choices earlier on to change how characters treat them later",
+          "picked": [
+            "VOC-051"
+          ]
+        },
+        {
+          "says": "player drinks a potion and becomes a wolf with new abilities",
+          "picked": [
+            "VOC-087"
+          ]
+        },
+        {
+          "says": "player sits by the lake, casts a line, and waits for a bite",
+          "picked": [
+            "VOC-094"
+          ]
+        },
+        {
+          "says": "Whoever gets ahead early just wins, and the other players give up",
+          "picked": [
+            "VOC-033"
+          ]
+        },
+        {
+          "says": "I want a strong swing that you hold a button down to power up",
+          "picked": [
+            "VOC-025"
+          ]
+        },
+        {
+          "says": "My boss fight is boring because he does the same thing over and over",
+          "picked": [
+            "VOC-029"
+          ]
+        },
+        {
+          "says": "my character feels samey, I want them to swap into totally different bodies",
+          "picked": [
+            "VOC-087"
+          ]
+        },
+        {
+          "says": "Some players get dizzy or sick from all the shaking and flashing",
+          "picked": [
+            "VOC-069"
+          ]
+        },
+        {
+          "says": "like in Vampire Survivors, where you only steer and the attacks happen alone",
+          "picked": [
+            "VOC-090"
+          ]
+        },
+        {
+          "says": "sneak up behind townspeople and quietly lift coins from their pockets",
+          "picked": [
+            "VOC-099"
+          ]
+        },
+        {
+          "says": "Enemies just keep attacking and ignore getting hit, which feels weird",
+          "picked": [
+            "VOC-023"
+          ]
+        },
+        {
+          "says": "Dying feels like a waste, I want each failed try to still count",
+          "picked": [
+            "VOC-043"
+          ]
+        },
+        {
+          "says": "I want shiny floors and water to show a mirror image of the scene",
+          "picked": [
+            "VOC-075"
+          ]
+        },
+        {
+          "says": "like in Max Payne, diving through the air while the world crawls",
+          "picked": [
+            "VOC-089"
+          ]
+        }
+      ],
+      "agent_misses": []
+    }
+  ]
+}

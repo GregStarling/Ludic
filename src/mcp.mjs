@@ -36,7 +36,7 @@ import { checkFeel, playBotsInGame } from "./play-checks.mjs";
 import { verifyPlayability } from "./playability.mjs";
 import { compareImagePairs, compareRuns, compareSequences } from "./compare.mjs";
 import { diagnoseSymptom } from "./diagnose.mjs";
-import { lookupVocabulary, composeVocabPrompt } from "./vocab.mjs";
+import { lookupVocabulary, composeVocabPrompt, buildVocabularyIndex } from "./vocab.mjs";
 import { planGeneration, spendStatus } from "./spend.mjs";
 import { setVerticalSlice, verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
@@ -320,6 +320,7 @@ export const MCP_TOOLS = [
         stage: { type: "integer", description: "Optional Ludic lifecycle stage (1..9) to flag premature techniques" },
         related: { type: "string", description: "Explore directly connected concepts around a VOC-XXX ID" },
         explore: { type: "boolean", description: "Explore tailored possibilities and inapplicable guardrails for the given profile" },
+        index: { type: "boolean", description: "Return a one-line-per-entry index of the whole vocabulary to choose from by meaning (best for feelings and complaints); then open picks by id" },
         as_prompt: { type: "boolean", description: "When true, compose a concise copy-ready AI prompt with matched terms as leads" },
         mode: { type: "string", enum: ["auto", "build", "diagnose", "audit", "learn"], description: "Prompt framing mode when as_prompt is true (default auto)" },
         engine: { type: "string", description: "Optional engine name (auto-pulled from ludic/STATE.json when dir is provided)" },
@@ -810,6 +811,7 @@ async function executeTool(name, args = {}, context = {}) {
       });
     }
     case "ludic_vocab": {
+      if (args.index) return buildVocabularyIndex({ repoRoot });
       if (args.as_prompt) {
         return composeVocabPrompt(args.query || "", {
           dir: args.dir || defaultDir,

@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "./handbook.mjs";
-import { lookupVocabulary, formatVocabulary } from "./vocab.mjs";
+import { lookupVocabulary, formatVocabulary, buildVocabularyIndex, formatVocabularyIndex } from "./vocab.mjs";
 
 function measureText(text) {
   const bytes = Buffer.byteLength(text, "utf8");
@@ -127,6 +127,36 @@ export function measureContextCosts(repoRoot) {
           retrieved = formatVocabulary(
             lookupVocabulary("jumping off a ledge feels unfair", { limit: 3, repoRoot })
           );
+        } catch {
+          retrieved = "";
+        }
+        const extra = measureText(retrieved);
+        return {
+          bytes: base.bytes + extra.bytes,
+          lines: base.lines + extra.lines,
+          words: base.words + extra.words,
+          est_tokens_chars4: base.est_tokens_chars4 + extra.est_tokens_chars4,
+          est_tokens_words13: base.est_tokens_words13 + extra.est_tokens_words13,
+          file_count: base.file_count,
+          missing: base.missing,
+        };
+      })(),
+    },
+    {
+      name: "vocab_index_pick",
+      label: "/ludic vocab index pick (SKILL + vocab ref + whole index + 2 entries opened by id)",
+      stats: (() => {
+        const base = readFilesTotal(repoRoot, [
+          "skills/ludic/SKILL.md",
+          "skills/ludic/references/ludic-vocab.md",
+        ]);
+        let retrieved = "";
+        try {
+          retrieved = [
+            formatVocabularyIndex(buildVocabularyIndex({ repoRoot })),
+            formatVocabulary(lookupVocabulary("", { id: "VOC-001", repoRoot })),
+            formatVocabulary(lookupVocabulary("", { id: "VOC-082", repoRoot })),
+          ].join("\n");
         } catch {
           retrieved = "";
         }

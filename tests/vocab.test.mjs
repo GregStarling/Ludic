@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadVocabularyCatalog, lookupVocabulary, formatVocabulary, composeVocabPrompt, decisionQuestions } from "../src/vocab.mjs";
+import { loadVocabularyCatalog, lookupVocabulary, formatVocabulary, composeVocabPrompt, decisionQuestions, buildVocabularyIndex } from "../src/vocab.mjs";
 import { handleMcpRequest } from "../src/mcp.mjs";
 import { measureContextCosts } from "../src/context-cost.mjs";
 import { initProject } from "../src/state.mjs";
@@ -230,6 +230,10 @@ test("Scenario 6: CLI, MCP ludic_vocab, tokenized handbook_lookup, and low-conte
   const byName = Object.fromEntries(costs.workflows.map((w) => [w.name, w.stats]));
   assert.equal(byName.vocab_targeted_lookup.missing.length, 0);
   assert.ok(
+    byName.vocab_index_pick.est_tokens_chars4 < byName.full_handbook_baseline.est_tokens_chars4 * 0.1,
+    `Expected the index pick (${byName.vocab_index_pick.est_tokens_chars4}) < 10% of full handbook`
+  );
+  assert.ok(
     byName.vocab_targeted_lookup.est_tokens_chars4 < byName.full_handbook_baseline.est_tokens_chars4 * 0.1,
     `Expected targeted vocab lookup (${byName.vocab_targeted_lookup.est_tokens_chars4}) < 10% of full handbook (${byName.full_handbook_baseline.est_tokens_chars4})`
   );
@@ -369,9 +373,10 @@ test("vocab output shows spell sections for the top match, and the prompt asks t
   assert.equal((text.match(/Decisions to make:/g) || []).length, 1, "only the top match prints its spell sections");
 
   const prompt = composeVocabPrompt("I want to disarm a person", { repoRoot: REPO }).prompt_text;
-  assert.match(prompt, /Before building, settle these choices/);
+  assert.match(prompt, /If Disarm \(Ludic's VOC-082\) is really what I mean/);
+  assert.match(prompt, /before building, settle these choices/);
   assert.match(prompt, /Where does the weapon go\?/);
-  assert.ok(prompt.indexOf("Before building") < prompt.indexOf("Build or propose"), "questions come before the build instruction");
+  assert.ok(prompt.indexOf("before building") < prompt.indexOf("Build or propose"), "questions come before the build instruction");
 });
 
 // Uses a technique the atlas lacks today; if someone writes a jetpack entry, pick another uncovered one.
@@ -379,4 +384,28 @@ test("a request the vocabulary does not cover is labeled loose, not answered con
   const result = lookupVocabulary("a jetpack so I can fly around the level", { repoRoot: REPO });
   assert.equal(result.coverage, "weak");
   assert.match(formatVocabulary(result), /Loose match/);
+});
+
+test("the vocabulary index lists every entry on one short line, via CLI and MCP", async () => {
+  const catalog = loadVocabularyCatalog(REPO);
+  const index = buildVocabularyIndex({ repoRoot: REPO });
+  assert.equal(index.lines.length, catalog.concepts.length);
+  assert.deepEqual(index.lines.map((l) => l.slice(0, 7)), catalog.concepts.map((c) => c.id).sort());
+  for (const line of index.lines) assert.ok(line.length <= 320, `Index line too long: ${line}`);
+  const text = index.lines.join("\n");
+  assert.ok(text.length / 4 < 6000, `Index should stay small enough to read whole (~${Math.round(text.length / 4)} tokens)`);
+
+  const cli = spawnSync(process.execPath, [CLI, "vocab", "--index"], { cwd: REPO, encoding: "utf8" });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.match(cli.stdout, /VOC-082 Disarm/);
+  assert.equal(cli.stdout.split("\n").filter((l) => /^VOC-\d{3} /.test(l)).length, catalog.concepts.length);
+
+  const mcp = await handleMcpRequest({
+    jsonrpc: "2.0",
+    id: 31,
+    method: "tools/call",
+    params: { name: "ludic_vocab", arguments: { index: true } },
+  });
+  assert.equal(mcp.result.structuredContent.mode, "index");
+  assert.equal(mcp.result.structuredContent.lines.length, catalog.concepts.length);
 });

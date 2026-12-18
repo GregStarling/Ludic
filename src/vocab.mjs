@@ -194,6 +194,48 @@ export function decisionQuestions(concept) {
     .filter(Boolean);
 }
 
+/**
+ * A compact index of every vocabulary entry, one line each, small enough for an agent to read
+ * whole and pick entries by meaning rather than by shared words. Built from the entries' own text.
+ * detail: "lean" (ID, name, feelings) or "outcome" (adds the first sentence of the player outcome).
+ */
+export function buildVocabularyIndex({ detail = "lean", repoRoot = REPO_ROOT } = {}) {
+  const catalog = loadVocabularyCatalog(repoRoot);
+  const plain = (s) => String(s || "").replace(/\*\*|`|\*/g, "").replace(/\s+/g, " ").trim();
+  const firstSentence = (s) => {
+    const t = plain(s);
+    const m = /^(.+?[.!?])(\s|$)/.exec(t);
+    const out = m ? m[1] : t;
+    return out.length > 140 ? `${out.slice(0, 137).trimEnd()}…` : out;
+  };
+  const concepts = [...catalog.concepts].sort((a, b) => a.id.localeCompare(b.id));
+  const lines = concepts.map((c) => {
+    let line = `${c.id} ${plain(c.term)}`;
+    if (c.feelings.length) line += ` [${c.feelings.join(", ")}]`;
+    if (detail === "outcome" && c.player_outcome) line += ` — ${firstSentence(c.player_outcome)}`;
+    return line;
+  });
+  return {
+    handbook_id: catalog.handbook_id,
+    mode: "index",
+    detail,
+    total_concepts: concepts.length,
+    lines,
+    how_to_use:
+      "Read every line, pick the 1-3 entries that best match what the creator wants or what feels wrong (by meaning, not shared words), then open each with `ludic vocab --id VOC-XXX`. If none fits, say plainly that Ludic's vocabulary does not cover it yet.",
+  };
+}
+
+/** Text form of buildVocabularyIndex for the CLI. */
+export function formatVocabularyIndex(index) {
+  return [
+    `Ludic vocabulary index (${index.handbook_id} • ${index.total_concepts} entries, one per line)`,
+    index.how_to_use,
+    "",
+    ...index.lines,
+  ].join("\n");
+}
+
 /** Loads and parses handbook/vocabulary/*.md directly from disk. */
 export function loadVocabularyCatalog(repoRoot = REPO_ROOT) {
   const vocabDir = path.join(repoRoot, VOCAB_DIR_REL);
@@ -771,7 +813,7 @@ export function lookupVocabulary(
     matches: ranked,
     coverage,
     ...(coverage === "weak"
-      ? { coverage_note: "Loose match: none of these entries uses enough of your words, so the spellbook may not cover this yet. Treat them as leads, not answers." }
+      ? { coverage_note: "Loose match: none of these entries uses enough of your words, so the spellbook may not cover this yet. Treat them as leads, not answers; an agent can read the whole index (ludic vocab --index) and choose by meaning." }
       : {}),
     ...(adjacent.length ? { explore_next: adjacent } : {}),
     ...(relatedSymptoms.length ? { related_symptoms: relatedSymptoms } : {}),
@@ -1112,7 +1154,7 @@ export function composeVocabPrompt(
       const questions = lookup.coverage === "strong" ? decisionQuestions(topHit) : [];
       if (questions.length) {
         sentences.push(
-          `Before building, settle these choices with me in plain words (from Ludic's ${topHit.id} ${cleanTermName(topHit.term)} entry, which also lists versions to try): ${questions.join(" ")}`
+          `If ${cleanTermName(topHit.term)} (Ludic's ${topHit.id}) is really what I mean—check it against the whole index (\`ludic vocab --index\`) first—then before building, settle these choices with me in plain words (the entry also lists versions to try): ${questions.join(" ")}`
         );
       }
       sentences.push(
@@ -1122,7 +1164,7 @@ export function composeVocabPrompt(
 
     if (lookup.coverage === "weak") {
       sentences.push(
-        "Those leads are loose matches from Ludic's vocabulary, which may not cover this yet: if none fits, name the technique you would use instead and say plainly that it is not in Ludic's vocabulary."
+        "Those leads are loose matches from Ludic's vocabulary, which may not cover this yet: read the whole index (`ludic vocab --index`) and choose by meaning; if no entry fits, name the technique you would use instead and say plainly that it is not in Ludic's vocabulary."
       );
     }
   }
