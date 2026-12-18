@@ -222,3 +222,31 @@ How time-sensitive actions create readable commitment, counterplay, weight, and 
 - **Applies to:** `dimension: 2d, 3d` | `genres: rhythm, action, arcade` | `feelings: precise, delighted` | `stages: 3, 4, 5, 8`
 - **Epistemic tier:** Established craft (audio-clock synchronization & perceptual latency engineering).
 - **How to evaluate:** Technical: record raw input offsets vs. audio clock across pause/resume and device outputs (`ludic feel`). Human: test calibration flow and verify players can tell whether they were early or late.
+
+### VOC-082: Disarm (Weapon Knock-Away, Snatch & Steal)
+- **Layer:** Player Actions & Rules
+- **Aliases:** disarm, disarming, disarm counter, weapon knock-away, weapon snatch, weapon steal, weapon drop, knock the weapon away, Expelliarmus
+- **Sounds like:** "knock the gun out of their hand", "make enemies drop their weapons", "take the enemy's sword and use it against them", "I want a spell that makes them drop what they're holding"
+- **Plain-English meaning:** An action that separates an opponent from their weapon—knocking it to the floor, sending it flying, pulling it into the player's hands, or breaking it—so the fight changes shape instead of only losing health.
+- **Player outcome:** A moment of reversal: the threat in front of you suddenly changes, and you may now hold the very thing that was dangerous a second ago.
+- **Fits best:** Melee and close-range action, stealth, brawlers, magic duels, and shooters where weapons are physical objects in the world.
+- **Avoid / counterproductive when:** Disarmed enemies keep fighting exactly as before (it is just damage with extra steps), weapons are abstract stats rather than visible objects, or the game cannot show clearly that the weapon left the hand.
+- **Tradeoffs & risks:** The payoff is the *aftermath*: what the target does next and who reaches the weapon first. Cheap, spammable disarms flatten every fight into "disarm, then win"; random disarm chances on ordinary hits cannot be planned around. Disarming the *player* is memorable but takes control away, so keep recovery quick and rare.
+- **Decisions to make:**
+  - *Where does the weapon go?* Drops at their feet (they can grab it back: tension), flies a few metres (a race), lands in the player's hands (power fantasy), or breaks (clean, no looting).
+  - *What does the target do next?* Fights unarmed, dives for the weapon, runs, surrenders, or calls for help. This is where disarm earns its place; give each disarmed state a visibly different behavior.
+  - *How is it triggered?* A counter inside an enemy attack (skill), a dedicated move or spell (simple, needs a cost), hitting the hand or weapon (aim), or a stealth approach (planning). Prefer reliable triggers over a percentage chance.
+  - *Who can be disarmed?* Everyone, only armed grunts, never bosses (then show it: a different silhouette or an armored grip), and whether the player can be disarmed too.
+  - *What limits it?* A timing window, a cooldown or resource (`VOC-026`), a risk when it misses, or only working from certain angles.
+  - *How does the player know it worked?* The weapon visibly leaves the hand with a distinct sound, a short hit stop (`VOC-017`), and a disarmed pose that reads at a glance (`VOC-063`).
+- **Settings to tune:** disarm window (start near your parry window and tune by testing), fling distance and arc of the dropped weapon, how long a disarmed enemy waits before going for it, pickup radius, disarm cooldown or cost, and how long the player stays disarmed if enemies can do it too.
+- **Versions to try:**
+  - *A. Parry-disarm:* a perfectly timed block knocks the weapon to the floor; the enemy dives for it after a short delay. Rewards skill and creates a scramble.
+  - *B. Snatch:* a dedicated move or spell pulls the weapon straight into the player's hands, on a cooldown. A clean power fantasy.
+  - *C. Knock-away:* a heavy hit to the arm sends the weapon flying; whoever reaches it first keeps it, enemies included. Chaotic and emergent (`VOC-035`).
+- **Common mistakes:** no change in enemy behavior after the disarm; random disarm chances; dropped weapons falling through floors or into unreachable spots (`VOC-014`); bosses that are silently immune; disarm animations long enough to stunlock (`VOC-023`).
+- **Seen in:** *Superhot* (a punch or a thrown object makes an armed enemy drop their gun, which you can catch in mid-air), *Batman: Arkham City* (the Disarm and Destroy takedown strips a thug's weapon and breaks it), *Assassin's Creed II* (an unarmed counter takes the attacker's weapon), *Hotline Miami* (knocked-down enemies drop their weapons, which you can pick up), *Hogwarts Legacy* (the Expelliarmus spell removes an enemy's weapon, but not a boss's).
+- **Related & alternatives:** `VOC-021` (Block & Parry Windows), `VOC-023` (Knockback & Stagger), `VOC-016` (Action Phases), `VOC-017` (Hit Stop), `VOC-014` (Physics & Pickups), `VOC-035` (Systemic Interactions), `VOC-052` (Stealth Rules).
+- **Applies to:** `dimension: 2d, 3d` | `genres: action, combat, adventure, stealth, shooter, brawler` | `feelings: powerful, clever, tense` | `stages: 3, 4, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped action games; see *Seen in*).
+- **How to evaluate:** Technical: check that dropped weapons stay reachable and never clip through floors, that every disarmed enemy resolves to a working behavior (no stuck AI), and that disarms cannot chain into a stunlock. Human: watch whether players notice the weapon leave the hand and use the moment without being told.

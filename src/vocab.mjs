@@ -80,8 +80,11 @@ const SYNONYM_LOOKUP = new Map();
 for (const [root, variants] of Object.entries(SYNONYMS)) {
   const family = [...new Set([root, ...variants])];
   for (const word of family) {
-    const existing = SYNONYM_LOOKUP.get(word) || [];
-    SYNONYM_LOOKUP.set(word, [...new Set([...existing, ...family])]);
+    // Key each word by its stem too, so "friend" finds the family of "friends".
+    for (const key of new Set([word, stem(word)])) {
+      const existing = SYNONYM_LOOKUP.get(key) || [];
+      SYNONYM_LOOKUP.set(key, [...new Set([...existing, ...family])]);
+    }
   }
 }
 
@@ -318,6 +321,46 @@ function buildContextWarning(concept, { genre, dimension, stage }) {
   return `${warnings.join(" ")} Caution: ${concept.avoid_when}`;
 }
 
+const WORD_START_CACHE = new Map();
+
+/**
+ * True when `needle` begins a word in `haystack`: "lock" finds "locks" and
+ * "lockpicking" but not "block" or "unlocks"; "sell" does not find "cells".
+ */
+function startsWord(haystack, needle) {
+  if (!needle) return false;
+  let re = WORD_START_CACHE.get(needle);
+  if (!re) {
+    re = new RegExp(`(?:^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
+    WORD_START_CACHE.set(needle, re);
+  }
+  return re.test(haystack);
+}
+
+/**
+ * Whether the request's own words show up in an entry's name, aliases or
+ * "sounds like" lines. A keyword score cannot tell "covered" from "nearest
+ * thing we have", so a top match is only "strong" when the whole query is a
+ * name or alias, or when at least two of the request's words (all of them for
+ * a one-word request) begin a word there. Otherwise it is "weak": still shown,
+ * but labeled as possibly not covered so a person or agent judges it.
+ */
+function matchStrength(concept, tokens, rawQuery) {
+  const names = [concept.term, ...concept.aliases].map((n) => n.toLowerCase());
+  if (rawQuery && names.some((n) => n === rawQuery || n.replace(/\s*\([^)]*\)/g, "").trim() === rawQuery)) {
+    return { strength: "strong", evidence: [rawQuery] };
+  }
+  const words = [...new Set(tokens.filter((t) => t.length >= 3).map(stem))];
+  // Naming the technique itself is enough on its own: the first word of the
+  // entry's title when that title leads with a one-word name ("Disarm (...)").
+  const head = /^([a-z0-9-]{5,})(?:\s*\(|$)/.exec(concept.term.toLowerCase());
+  if (head && words.includes(stem(head[1]))) return { strength: "strong", evidence: [head[1]] };
+  const hay = [...names, ...concept.sounds_like.map((x) => x.toLowerCase())].join(" | ");
+  const evidence = words.filter((w) => startsWord(hay, w));
+  const needed = Math.min(2, words.length);
+  return { strength: needed > 0 && evidence.length >= needed ? "strong" : "weak", evidence };
+}
+
 function scoreConcept(concept, tokens, rawQuery, ctx) {
   const termL = concept.term.toLowerCase();
   const aliasesL = concept.aliases.map((a) => a.toLowerCase());
@@ -332,16 +375,16 @@ function scoreConcept(concept, tokens, rawQuery, ctx) {
   if (rawQuery) {
     if (concept.id.toLowerCase() === rawQuery) return 100;
     if (termL === rawQuery) score += 60;
-    else if (termL.includes(rawQuery)) score += 32;
+    else if (startsWord(termL, rawQuery)) score += 32;
 
     if (aliasesL.some((a) => a === rawQuery)) score += 55;
-    else if (aliasesL.some((a) => a.includes(rawQuery) && rawQuery.length >= 3)) score += 28;
-    else if (aliasesJoined.includes(rawQuery) && rawQuery.length >= 3) score += 22;
+    else if (aliasesL.some((a) => startsWord(a, rawQuery) && rawQuery.length >= 3)) score += 28;
+    else if (startsWord(aliasesJoined, rawQuery) && rawQuery.length >= 3) score += 22;
     else {
       const bareTerm = termL.replace(/\s*\([^)]*\)/g, "").trim();
       const bareAliases = aliasesL.map((a) => a.replace(/\s*\([^)]*\)/g, "").trim());
       const phraseHits = [...new Set([bareTerm, ...bareAliases])].filter(
-        (a) => a.includes(" ") && a.length >= 6 && rawQuery.includes(a)
+        (a) => a.includes(" ") && a.length >= 6 && startsWord(rawQuery, a)
       );
       if (phraseHits.length) {
         score += Math.min(40, 28 + phraseHits.length * 4);
@@ -353,12 +396,12 @@ function scoreConcept(concept, tokens, rawQuery, ctx) {
       }
     }
 
-    if (soundsL.includes(rawQuery) && rawQuery.length >= 4) score += 26;
+    if (startsWord(soundsL, rawQuery) && rawQuery.length >= 4) score += 26;
     else if (concept.sounds_like.some((s) => {
       const sl = s.toLowerCase();
-      return sl.length >= 12 && rawQuery.includes(sl);
+      return sl.length >= 12 && startsWord(rawQuery, sl);
     })) score += 26;
-    if (meaningL.includes(rawQuery) && rawQuery.length >= 4) score += 16;
+    if (startsWord(meaningL, rawQuery) && rawQuery.length >= 4) score += 16;
   }
 
   for (const token of tokens) {
@@ -370,7 +413,7 @@ function scoreConcept(concept, tokens, rawQuery, ctx) {
       const isDirect = candidate === token || candidate === stemmed;
       const weight = isDirect ? 1.2 : 0.72;
       const wordRe = candidate.length <= 3 ? new RegExp(`\\b${candidate.replace(/[+]/g, "\\+")}\\b`, "i") : null;
-      const has = (haystack) => (wordRe ? wordRe.test(haystack) : haystack.includes(candidate));
+      const has = (haystack) => (wordRe ? wordRe.test(haystack) : startsWord(haystack, candidate));
 
       if (has(termL)) best = Math.max(best, 10 * weight);
       if (has(aliasesJoined)) best = Math.max(best, 9 * weight);
@@ -616,6 +659,8 @@ export function lookupVocabulary(
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     .slice(0, maxLimit);
 
+  const coverage = ranked[0] ? matchStrength(ranked[0], tokens, rawQuery).strength : "none";
+
   // Suggest adjacent concepts from top match to help discover unknown possibilities
   const topIds = new Set(ranked.map((r) => r.id));
   const adjacent = [];
@@ -680,6 +725,10 @@ export function lookupVocabulary(
         }
       : {}),
     matches: ranked,
+    coverage,
+    ...(coverage === "weak"
+      ? { coverage_note: "Loose match: none of these entries uses enough of your words, so the spellbook may not cover this yet. Treat them as leads, not answers." }
+      : {}),
     ...(adjacent.length ? { explore_next: adjacent } : {}),
     ...(relatedSymptoms.length ? { related_symptoms: relatedSymptoms } : {}),
     total_concepts: catalog.concepts.length,
@@ -723,6 +772,10 @@ export function formatVocabulary(result) {
       `No direct match for "${result.query || ""}". Run "ludic vocab" to browse domains, or describe what the player does or feels in plain English.`
     );
     return lines.join("\n");
+  }
+
+  if (result.coverage_note) {
+    lines.push("", `Note: ${result.coverage_note}`);
   }
 
   for (const m of result.matches) {
@@ -1004,6 +1057,12 @@ export function composeVocabPrompt(
       );
       sentences.push(
         "Build or propose the smallest testable version first (or demonstrate 2–3 controlled alternatives via a quick motion sketch or tunable variants) with key timing/feel values exposed as tunable hypotheses rather than hardcoded guesses, verify behavior and edge cases technically, and report what still needs hands-on human playtesting."
+      );
+    }
+
+    if (lookup.coverage === "weak") {
+      sentences.push(
+        "Those leads are loose matches from Ludic's vocabulary, which may not cover this yet: if none fits, name the technique you would use instead and say plainly that it is not in Ludic's vocabulary."
       );
     }
   }

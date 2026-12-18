@@ -10,8 +10,10 @@
  *
  * A request with `accept` is a hit when one of those entries is in the top 3
  * results (top-1 is reported too). A request with `gap` names a technique the
- * atlas does not cover: it is handled only when the lookup returns nothing,
- * because a confident wrong answer is worse than "not in the spellbook yet".
+ * atlas does not cover: it is handled only when the lookup returns nothing or
+ * labels its best match as loose (coverage "weak"), because a confident wrong
+ * answer is worse than "not in the spellbook yet". Covered requests whose right
+ * answer came back labeled loose are counted too, as the cost of that label.
  */
 
 import fs from "node:fs";
@@ -32,18 +34,20 @@ export function loadIntents() {
 
 export function measureSpellbook(intents = loadIntents()) {
   const rows = intents.items.map((item) => {
-    const found = lookupVocabulary(item.says, { limit: 5 }).matches.map((m) => ({
+    const result = lookupVocabulary(item.says, { limit: 5 });
+    const coverage = result.coverage || (result.matches.length ? "strong" : "none");
+    const found = result.matches.map((m) => ({
       id: m.id,
       term: m.term,
       score: m.score,
     }));
     const ids = found.map((m) => m.id);
     if (item.gap) {
-      return { ...item, found, handled: found.length === 0 };
+      return { ...item, coverage, found, handled: coverage !== "strong" };
     }
     const top1 = item.accept.includes(ids[0]);
     const topK = ids.slice(0, TOP_K).some((id) => item.accept.includes(id));
-    return { ...item, found, top1, topK, handled: topK };
+    return { ...item, coverage, found, top1, topK, handled: topK };
   });
 
   const covered = rows.filter((r) => !r.gap);
@@ -67,6 +71,7 @@ export function measureSpellbook(intents = loadIntents()) {
       requests: covered.length,
       top1_pct: pct(covered.filter((r) => r.top1).length, covered.length),
       top3_pct: pct(covered.filter((r) => r.topK).length, covered.length),
+      right_but_labeled_loose: covered.filter((r) => r.topK && r.coverage !== "strong").length,
     },
     gaps: {
       requests: gaps.length,
@@ -84,10 +89,10 @@ function report(result) {
   lines.push(`Spellbook test set: ${result.requests} plain-English requests`);
   lines.push(`Handled overall: ${result.handled_pct}%`);
   lines.push(
-    `Covered by the atlas (${result.covered.requests}): right entry first ${result.covered.top1_pct}%, in top ${TOP_K} ${result.covered.top3_pct}%`
+    `Covered by the atlas (${result.covered.requests}): right entry first ${result.covered.top1_pct}%, in top ${TOP_K} ${result.covered.top3_pct}% (${result.covered.right_but_labeled_loose} of those labeled loose)`
   );
   lines.push(
-    `Not covered yet (${result.gaps.requests}): said so ${result.gaps.said_not_covered}, answered anyway with the nearest entries ${result.gaps.answered_wrongly}`
+    `Not covered yet (${result.gaps.requests}): said not covered or loose ${result.gaps.said_not_covered}, answered confidently anyway ${result.gaps.answered_wrongly}`
   );
   lines.push("");
   lines.push("By way of asking:");
@@ -101,9 +106,10 @@ function report(result) {
     for (const r of misses) {
       const got = r.found.slice(0, TOP_K).map((m) => `${m.id} ${m.term.split(" (")[0]}`).join("; ") || "nothing";
       const want = r.gap ? `not covered (${r.gap})` : r.accept.join(" or ");
+      const how = r.gap ? ` (labeled ${r.coverage})` : "";
       lines.push(`  [${r.kind}] "${r.says}"`);
       lines.push(`      wanted: ${want}`);
-      lines.push(`      got:    ${got}`);
+      lines.push(`      got:    ${got}${how}`);
     }
   }
   lines.push("");

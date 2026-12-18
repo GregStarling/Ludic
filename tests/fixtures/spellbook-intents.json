@@ -8,7 +8,7 @@
     "complaint": "Something that feels wrong in their game"
   },
   "items": [
-    { "says": "I want to disarm a person", "kind": "effect", "gap": "Disarm / weapon knock-away" },
+    { "says": "I want to disarm a person", "kind": "effect", "accept": ["VOC-082"] },
     { "says": "I want to grab an enemy and throw them into other enemies", "kind": "effect", "gap": "Grab and throw (enemies as projectiles)" },
     { "says": "sneak up behind a guard and take them out quietly", "kind": "effect", "accept": ["VOC-052"], "note": "Takedown itself is a gap; stealth rules are the nearest entry" },
     { "says": "I want the player to be able to pickpocket people", "kind": "effect", "gap": "Stealing / pickpocketing" },
