@@ -63,6 +63,8 @@ import { scaffoldToy } from "./scaffold.mjs";
 import { runLiveXray, runXray } from "./xray.mjs";
 import { computeGhostReplay } from "./ghost-replay.mjs";
 import { commitFlightPrediction, resolveFlightPrediction, summarizeCalibration } from "./calibration.mjs";
+import { runPlayableCritic } from "./playable-critic.mjs";
+import { buildGame } from "./build.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -246,10 +248,41 @@ export function createStudioServer({
       fs.readdirSync(absProjectDir).some((name) => !name.startsWith(".")));
   const COMPARISON_IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
   let lastLiveXray = null;
+  let lastRecordedRun = null;
+  let lastFailRun = null;
   const cleanupLiveXrayTemp = () => {
     if (lastLiveXray?.temp_dir) {
       fs.rmSync(lastLiveXray.temp_dir, { recursive: true, force: true });
     }
+  };
+  const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+  const sanitizeRecentInputs = (raw, sessionId) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.steps) || !raw.steps.length) return null;
+    const kind = raw.kind === "attempt_fail" ? "attempt_fail" : raw.kind === "attempt_win" ? "attempt_win" : "run";
+    const variant = String(raw.variant || "default").slice(0, 60);
+    const steps = [];
+    let totalFrames = 0;
+    for (const step of raw.steps.slice(0, 80)) {
+      if (!step || typeof step !== "object" || Array.isArray(step)) continue;
+      const remaining = 420 - totalFrames;
+      if (remaining <= 0) break;
+      const frames = Math.max(1, Math.min(remaining, 200, Math.floor(Number(step.frames) || 1)));
+      const src = step.inputs && typeof step.inputs === "object" && !Array.isArray(step.inputs)
+        ? step.inputs
+        : step.input && typeof step.input === "object" && !Array.isArray(step.input)
+          ? step.input
+          : {};
+      const cleanInputs = Object.create(null);
+      for (const [k, v] of Object.entries(src).slice(0, 16)) {
+        const key = String(k).slice(0, 40);
+        if (!key || UNSAFE_KEYS.has(key)) continue;
+        if (typeof v === "boolean") cleanInputs[key] = v;
+        else if (typeof v === "number" && Number.isFinite(v)) cleanInputs[key] = v;
+      }
+      steps.push({ frames, inputs: { ...cleanInputs } });
+      totalFrames += frames;
+    }
+    return steps.length ? { session_id: String(sessionId || ""), kind, variant, frames: totalFrames, steps } : null;
   };
   // Studio answers one request at a time, so it must not wait long for another process to finish saving.
   const locked = (fn) =>
@@ -411,6 +444,8 @@ export function createStudioServer({
 
   function forgetSession(sessionId) {
     forgotten.add(sessionId);
+    if (lastRecordedRun?.session_id === sessionId) lastRecordedRun = null;
+    if (lastFailRun?.session_id === sessionId) lastFailRun = null;
     if (!isReadOnlyAudit()) refuseOutsideLinks();
     for (const kind of SESSION_KINDS) {
       const key = `${kind}:${sessionId}`;
@@ -500,7 +535,7 @@ export function createStudioServer({
     const have = entry.first + session.events.length;
     // After a restart of Studio, the game sends everything again from the beginning.
     if (from !== null && from > have) {
-      sendJson(res, 200, { ok: true, have, link: true, snapshot_saved: false });
+      sendJson(res, 200, { ok: true, have, link: true, snapshot_saved: false, recent_inputs_saved: false });
       return;
     }
     if (from !== null) incoming.splice(0, have - from);
@@ -533,6 +568,13 @@ export function createStudioServer({
     session.tuning.push(...tuning);
     for (const event of incoming) session.events.push(event);
     if (!isReadOnlyAudit()) store?.save(key, entry);
+    if (body.recent_inputs) {
+      const cleanedRun = sanitizeRecentInputs(body.recent_inputs, sessionId);
+      if (cleanedRun) {
+        lastRecordedRun = cleanedRun;
+        if (cleanedRun.kind === "attempt_fail") lastFailRun = cleanedRun;
+      }
+    }
     if (body.snapshot && typeof body.snapshot === "object") {
       const { screenshot_data_url, ...shown } = body.snapshot;
       if (isReadOnlyAudit()) {
@@ -796,6 +838,15 @@ export function createStudioServer({
       taste,
       calibration,
       live_xray: lastLiveXray ? { ...lastLiveXray, temp_dir: undefined } : null,
+      last_recorded_run: lastFailRun || lastRecordedRun
+        ? {
+            has_fail: Boolean(lastFailRun),
+            has_run: Boolean(lastRecordedRun),
+            kind: (lastFailRun || lastRecordedRun).kind,
+            frames: (lastFailRun || lastRecordedRun).frames,
+            variant: (lastFailRun || lastRecordedRun).variant,
+          }
+        : null,
       options,
       comparisons,
       pending_decisions: pending,
@@ -908,8 +959,46 @@ export function createStudioServer({
 
       if (req.method === "POST" && rawUrl === "/api/ghost-replay") {
         const body = await readBody(req, 64 * 1024);
-        const result = await computeGhostReplay(absProjectDir, { steps: body.steps, variants: body.variants });
+        let steps = body.steps;
+        let source = body.source || null;
+        if (body.mode === "last_fail" && !steps) {
+          const rec = lastFailRun || lastRecordedRun;
+          if (!rec?.steps?.length) {
+            sendJson(res, 200, {
+              supported: false,
+              source: "last_fail",
+              reason: "No live failed/completed run captured yet — play a quick round in the Play room first, or click Ghost Replay for the benchmark sequence.",
+            });
+            return;
+          }
+          steps = rec.steps;
+          source = rec.kind === "attempt_fail" ? "last_fail" : "last_run";
+        }
+        const result = await computeGhostReplay(absProjectDir, { steps, variants: body.variants, source });
         sendJson(res, 200, result);
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/critic/run") {
+        const body = await readBody(req, 32 * 1024);
+        const criticRes = await runPlayableCritic(absProjectDir, { live: Boolean(body.live) });
+        if (criticRes.live_capture?.temp_dir) {
+          cleanupLiveXrayTemp();
+          lastLiveXray = criticRes.live_capture;
+        }
+        sendJson(res, 200, {
+          ...criticRes,
+          ...(criticRes.live_capture ? { live_capture: { ...criticRes.live_capture, temp_dir: undefined } } : {}),
+        });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/share/build") {
+        if (readOnly || isReadOnlyAudit()) {
+          throw httpError(403, "Adopt this game into Ludic before building a shareable playtest kit.");
+        }
+        const result = await buildGame(absProjectDir, { release: false });
+        sendJson(res, 200, { ok: Boolean(result.passed), ...result });
         return;
       }
 

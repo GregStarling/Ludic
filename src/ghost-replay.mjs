@@ -106,13 +106,44 @@ function defaultSequenceFor(world, level) {
   ];
 }
 
-function expandSteps(steps) {
+function normalizeStepInput(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = { ...raw };
+  if ("move" in raw && !("direction" in raw)) out.direction = Number(raw.move) || 0;
+  if ("move_x" in raw && !("dx" in raw)) out.dx = Number(raw.move_x) || 0;
+  if ("move_y" in raw && !("dy" in raw)) out.dy = Number(raw.move_y) || 0;
+  if ("nudge_x" in raw && !("nudgeX" in raw)) out.nudgeX = Number(raw.nudge_x) || 0;
+  if ("nudge_y" in raw && !("nudgeY" in raw)) out.nudgeY = Number(raw.nudge_y) || 0;
+  if ("pulse_x" in raw && "pulse_y" in raw && Number(raw.pulse_x) >= 0 && Number(raw.pulse_y) >= 0) {
+    if (!("pulseX" in raw)) out.pulseX = Number(raw.pulse_x);
+    if (!("pulseY" in raw)) out.pulseY = Number(raw.pulse_y);
+  }
+  if ("jump" in out) out.jump = Boolean(out.jump);
+  if ("dash" in out) out.dash = Boolean(out.dash);
+  return out;
+}
+
+function expandSteps(steps, { edgeTrigger = false } = {}) {
   const frames = [];
+  let prevJump = false;
+  let prevDash = false;
   for (const s of steps || []) {
-    const count = Math.max(1, Math.min(200, Number(s.frames) || 1));
-    const inp = s.input || s.inputs || {};
+    if (!s || typeof s !== "object") continue;
+    const count = Math.max(1, Math.min(200, Math.floor(Number(s.frames) || 1)));
+    const inp = normalizeStepInput(s.input || s.inputs || {});
     for (let i = 0; i < count && frames.length < MAX_FRAMES; i += 1) {
-      frames.push(inp);
+      if (edgeTrigger) {
+        const frameInp = { ...inp };
+        const curJump = Boolean(inp.jump);
+        const curDash = Boolean(inp.dash);
+        if ("jump" in frameInp) frameInp.jump = curJump && !prevJump;
+        if ("dash" in frameInp) frameInp.dash = curDash && !prevDash;
+        prevJump = curJump;
+        prevDash = curDash;
+        frames.push(frameInp);
+      } else {
+        frames.push(inp);
+      }
     }
   }
   return frames;
@@ -122,7 +153,7 @@ function expandSteps(steps) {
  * Computes counterfactual ghost trajectories across tuning variants for a Ludic web toy.
  * Never mutates project files.
  */
-export async function computeGhostReplay(projectDir, { steps = null, variants = null } = {}) {
+export async function computeGhostReplay(projectDir, { steps = null, variants = null, source = null } = {}) {
   const absDir = path.resolve(projectDir || ".");
   const rulesPath = path.join(absDir, "rules.mjs");
   const tuningPath = resolveTuningPath(absDir);
@@ -137,12 +168,17 @@ export async function computeGhostReplay(projectDir, { steps = null, variants = 
   if (realRules !== realRoot && !realRules.startsWith(realRoot + path.sep)) {
     throw new Error("rules.mjs links outside this project, so Ghost Replay refused to load it.");
   }
+  const realTuning = fs.realpathSync.native(tuningPath);
+  if (realTuning !== realRoot && !realTuning.startsWith(realRoot + path.sep)) {
+    throw new Error("ludic.tuning.json links outside this project, so Ghost Replay refused to load it.");
+  }
 
-  const { config } = loadTuningConfig(tuningPath);
-  const variantNames = variants?.length
-    ? variants
+  const { config } = loadTuningConfig(realTuning);
+  const requestedVariants = Array.isArray(variants) ? [...new Set(variants.map((v) => String(v || "").trim()).filter(Boolean))].slice(0, 8) : [];
+  const variantNames = requestedVariants.length
+    ? requestedVariants
     : Object.keys(config.variants || {}).length
-      ? Object.keys(config.variants)
+      ? Object.keys(config.variants).slice(0, 8)
       : ["default"];
 
   // Cache-busting query ensures live edits to rules.mjs are picked up immediately
@@ -154,8 +190,10 @@ export async function computeGhostReplay(projectDir, { steps = null, variants = 
 
   const level = sanitizeLevel(mod.LEVEL);
   const probeWorld = mod.createWorld((k, f) => config.params?.[k]?.default ?? f);
-  const rawSteps = Array.isArray(steps) && steps.length ? steps : defaultSequenceFor(probeWorld, level);
-  const frameInputs = expandSteps(rawSteps);
+  const usingCustomSteps = Array.isArray(steps) && steps.length > 0;
+  const rawSteps = usingCustomSteps ? steps : defaultSequenceFor(probeWorld, level);
+  const resolvedSource = source || (usingCustomSteps ? "recorded" : "benchmark");
+  const frameInputs = expandSteps(rawSteps, { edgeTrigger: usingCustomSteps });
 
   const runs = [];
   for (const vName of variantNames) {
@@ -217,6 +255,7 @@ export async function computeGhostReplay(projectDir, { steps = null, variants = 
 
   return {
     supported: true,
+    source: resolvedSource,
     width: level.width || 800,
     height: level.height || 420,
     level,

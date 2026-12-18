@@ -95,6 +95,7 @@ import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
 import { runLiveXray, runXray } from "./xray.mjs";
+import { runPlayableCritic } from "./playable-critic.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -195,6 +196,8 @@ Playtable Quick Start (Porcelain):
       Toy-first setup: progressive init + curated 3-variant starter kit ready for a Blind Tasting Flight.
   xray [--dir .] [--live] [--studio] [--port 4173] [--json]
       Strictly read-only X-Ray of any existing game folder (writes zero files to the game).
+  critic [--dir .] [--live] [--json]
+      Runs the read-only Bored-Stranger Playable Critic (LUDIC-M03): bot stress, intent alignment, and Visual Cut List.
   open [--dir .] [--port 4173] [--game-port N] [--game-origin URL] [--serve .ext] [--serve path] [--shared-state] [--host 127.0.0.1 [--allow-remote]]
       Opens Ludic Studio (The Playtable) in Daylight Studio mode for either a new toy or an existing-game X-Ray.
   share [--dir .] [--from FOLDER] [--json]
@@ -497,6 +500,15 @@ async function main() {
       const report = flags.live ? await runLiveXray(dir) : runXray(dir, { live: false });
       console.log(JSON.stringify(report, null, 2));
       if (flags.studio) await launchStudio(dir, { readOnly: true, keepLive: false });
+      break;
+    }
+    case "critic": {
+      const report = await runPlayableCritic(dir, { live: Boolean(flags.live) });
+      try {
+        console.log(JSON.stringify({ ...report, ...(report.live_capture ? { live_capture: { ...report.live_capture, temp_dir: undefined } } : {}) }, null, 2));
+      } finally {
+        if (report.live_capture?.temp_dir) fs.rmSync(report.live_capture.temp_dir, { recursive: true, force: true });
+      }
       break;
     }
     case "share": {

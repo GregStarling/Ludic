@@ -170,7 +170,16 @@
       background: var(--stage-bg); border-radius: 10px; border: 1px solid var(--border);
       overflow: hidden; position: relative;
     }
-    .stage-frame-wrap iframe { width: 100%; height: 500px; border: 0; display: block; background: var(--stage-bg); }
+    .stage-frame-wrap iframe { width: 100%; height: 500px; border: 0; display: block; background: var(--stage-bg); transition: filter 120ms ease, width 120ms ease, height 120ms ease; }
+    .stage-frame-wrap.preview-gray iframe { filter: grayscale(1); }
+    .stage-frame-wrap.preview-contrast iframe { filter: contrast(1.45) saturate(1.15); }
+    .stage-frame-wrap.preview-thumb { display: flex; justify-content: center; align-items: center; min-height: 220px; padding: 18px; }
+    .stage-frame-wrap.preview-thumb iframe { width: 160px; height: 100px; border-radius: 6px; border: 1px solid var(--border-strong); }
+    .preview-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 8px 10px; margin-bottom: 10px; border-radius: 9px;
+      background: var(--panel-inset); border: 1px dashed var(--border-strong); font-size: 12px;
+    }
     .companion-stage {
       min-height: 360px; padding: 26px; display: flex; flex-direction: column; justify-content: center; gap: 12px;
       color: #f5f1e8; background: radial-gradient(circle at top right, #2a2520, #141311 72%);
@@ -330,6 +339,9 @@
     let flightCommitPending = false;
     let ghostData = null;
     let liveXrayData = null;
+    let criticData = null;
+    let shareBuildData = null;
+    let previewFilter = "none";
     let compareGrayscale = false;
     let compareThumb = false;
     let feelPillTimer = null;
@@ -556,13 +568,38 @@
           ? `<div class="badge ok">Tier 1 · Live Playtable</div>`
           : `<div class="badge">Stage ${esc(ptData.overview.state?.lifecycle?.current_stage || 1)} · No live tuning file yet</div>`;
 
+      const companionSnippets = {
+        godot: `Autoload runtime/godot/LudicBridge.gd and set bridge_url = "${location.origin}/api/telemetry"`,
+        unity: `Drop runtime/unity/LudicBridge.cs onto a GameObject and set bridgeUrl = "${location.origin}/api/telemetry"`,
+        unreal: `Enable Plugins/LudicBridge and launch Play In Editor (auto-connects to ${location.origin}/api/telemetry)`,
+      };
+      const engineKey = String(xray.detected.engine || "").toLowerCase();
+      const companionHint = companionSnippets[engineKey] || `Point your engine bridge to ${location.origin}/api/telemetry`;
+      const previewClass = previewFilter === "gray" ? "preview-gray" : previewFilter === "contrast" ? "preview-contrast" : previewFilter === "thumb" ? "preview-thumb" : "";
+
       const stageContent = gameUrl
-        ? `<div class="stage-frame-wrap"><iframe id="play-iframe" src="${gameUrl}" allow="autoplay; fullscreen; gamepad"></iframe></div>`
+        ? `${xray.mode === "existing_audit" ? `
+            <div class="preview-bar" id="preview-fix-bar">
+              <span><strong>Zero-Write Preview Lens</strong> <span class="subtle">(in-memory only — zero files touched)</span></span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn ${previewFilter === "none" ? "" : "ghost"}" data-pfilter="none" style="padding:4px 9px;font-size:12px">Normal</button>
+                <button type="button" class="btn ${previewFilter === "gray" ? "" : "ghost"}" data-pfilter="gray" style="padding:4px 9px;font-size:12px">Grayscale Value</button>
+                <button type="button" class="btn ${previewFilter === "thumb" ? "" : "ghost"}" data-pfilter="thumb" style="padding:4px 9px;font-size:12px">160px Silhouette</button>
+                <button type="button" class="btn ${previewFilter === "contrast" ? "" : "ghost"}" data-pfilter="contrast" style="padding:4px 9px;font-size:12px">High-Contrast Peek</button>
+              </div>
+            </div>` : ""}
+          <div class="stage-frame-wrap ${previewClass}" id="stage-frame-wrap"><iframe id="play-iframe" src="${gameUrl}" allow="autoplay; fullscreen; gamepad"></iframe></div>`
         : `<div class="stage-frame-wrap"><div class="companion-stage">
-            <span class="badge accent" style="align-self:flex-start">Companion Monitor · ${esc(xray.detected.engine.toUpperCase())}</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span class="badge accent">Companion Monitor · ${esc(xray.detected.engine.toUpperCase())}</span>
+              <span class="badge" id="companion-conn-badge">Waiting for live bridge…</span>
+            </div>
             <h2 style="margin:0;color:#f5f1e8">Run your native ${esc(xray.detected.engine)} build alongside Playtable</h2>
-            <p style="margin:0;color:#b7afa3;max-width:560px">Detected <strong>${esc(xray.detected.script_count)}</strong> scripts and <strong>${esc(xray.detected.asset_count)}</strong> assets (${esc(xray.detected.entrypoints.join(", ") || "native project")}). Sliders and telemetry sync automatically over localhost once connected.</p>
-            <div class="mono" style="color:#d6cec2">Studio Bridge: ${esc(location.origin)}</div>
+            <p style="margin:0;color:#b7afa3;max-width:580px">Detected <strong>${esc(xray.detected.script_count)}</strong> scripts and <strong>${esc(xray.detected.asset_count)}</strong> assets (${esc(xray.detected.entrypoints.join(", ") || "native project")}). Sliders and telemetry sync automatically over localhost once connected.</p>
+            <div class="mono" style="background:#1e1b18;border:1px solid #3c362e;padding:10px 12px;border-radius:8px;color:#e8dfd1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <span>${esc(companionHint)}</span>
+              <button type="button" class="btn ghost" id="copy-companion-btn" style="color:#f5f1e8;border-color:#50483e">Copy Setup</button>
+            </div>
           </div></div>`;
 
       el.innerHTML = `
@@ -580,6 +617,7 @@
                       </button>`).join("")}
                     <button type="button" class="btn ghost" id="toggle-blind-btn">${blindMode ? "Reveal Labels" : "Blindfold"}</button>
                     <button type="button" class="btn ghost" id="ghost-replay-btn">Ghost Replay (A/B/C)</button>
+                    <button type="button" class="btn ghost" id="rewind-fail-btn">${ptData.last_recorded_run ? `Rewind Last ${ptData.last_recorded_run.has_fail ? "Fail" : "Run"} (${ptData.last_recorded_run.frames}f)` : "Rewind My Last Fail"}</button>
                   ` : ""}
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -698,10 +736,15 @@
         const ghostHeadline = blindMode
           ? ghostData.runs.map((r) => `Slot #${blindOrder.indexOf(r.variant) + 1}: ${r.summary}`).join(" · ")
           : ghostData.headline;
+        const sourceTag = ghostData.source === "last_fail"
+          ? `<span class="badge ok">Your Real Last Fail (${n(ghostData.total_frames)}f)</span>`
+          : ghostData.source === "last_run" || ghostData.source === "recorded"
+            ? `<span class="badge ok">Your Recorded Run (${n(ghostData.total_frames)}f)</span>`
+            : `<span class="badge">Benchmark Sequence (${n(ghostData.total_frames)}f)</span>`;
         gBox.innerHTML = `
           <div style="background:var(--panel-inset);border:1px solid var(--border);border-radius:10px;padding:12px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-              <div><strong>Time-Travel Ghost Replay</strong> <span class="subtle" style="margin-left:6px">${esc(ghostHeadline)}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>Time-Travel Ghost Replay</strong> ${sourceTag} <span class="subtle">${esc(ghostHeadline)}</span></div>
               <button type="button" class="btn ghost" id="ghost-close-btn">Close</button>
             </div>
             <svg viewBox="0 0 ${n(ghostData.width, 800)} ${n(ghostData.height, 420)}" style="width:100%;height:210px;background:#151412;border-radius:8px;display:block">
@@ -722,6 +765,34 @@
             renderGhostPanel();
           } catch (err) { showNotice(err.message); }
         };
+      }
+      const rewindBtn = document.getElementById("rewind-fail-btn");
+      if (rewindBtn) {
+        rewindBtn.onclick = async () => {
+          try {
+            ghostData = await api("/api/ghost-replay", { mode: "last_fail", variants: blindOrder });
+            renderGhostPanel();
+          } catch (err) { showNotice(err.message); }
+        };
+      }
+      el.querySelectorAll("[data-pfilter]").forEach((btn) => {
+        btn.onclick = () => {
+          previewFilter = btn.dataset.pfilter;
+          const wrap = document.getElementById("stage-frame-wrap");
+          if (wrap) {
+            wrap.classList.remove("preview-gray", "preview-contrast", "preview-thumb");
+            if (previewFilter === "gray") wrap.classList.add("preview-gray");
+            else if (previewFilter === "contrast") wrap.classList.add("preview-contrast");
+            else if (previewFilter === "thumb") wrap.classList.add("preview-thumb");
+          }
+          el.querySelectorAll("[data-pfilter]").forEach((b) => {
+            b.className = `btn ${b.dataset.pfilter === previewFilter ? "" : "ghost"}`;
+          });
+        };
+      });
+      const copyCompBtn = document.getElementById("copy-companion-btn");
+      if (copyCompBtn) {
+        copyCompBtn.onclick = () => navigator.clipboard?.writeText(companionHint).then(() => showNotice("Companion bridge setup copied.", "ok"));
       }
 
       const pickBtn = document.getElementById("pick-winner-btn");
@@ -981,8 +1052,19 @@
 
     async function refreshLiveGameControls() {
       const box = document.getElementById("live-game-actions");
-      if (!box) return;
+      const compBadge = document.getElementById("companion-conn-badge");
       const games = await api("/api/games").catch(() => []);
+      if (compBadge) {
+        let nativeCount = 0;
+        if (!games.length) {
+          const tel = await api("/api/telemetry").catch(() => null);
+          nativeCount = (tel?.live_bundle?.sessions || []).length;
+        }
+        const total = games.length + nativeCount;
+        compBadge.className = `badge ${total ? "ok" : ""}`;
+        compBadge.textContent = total ? `Connected (${total} live)` : "Waiting for live bridge…";
+      }
+      if (!box) return;
       if (!games.length) { box.innerHTML = ""; return; }
       const g = games[0];
       const paused = g.status?.paused;
@@ -1023,11 +1105,15 @@
             </div>
             ${ptData.xray.mode === "existing_audit"
               ? `<span class="badge warn">Read-Only X-Ray — Adopt in Judge to archive bundles</span>`
-              : `<label class="btn secondary" style="cursor:pointer">
-                  Drop / Upload Playtest Bundle (.json)
-                  <input type="file" id="watch-upload" accept=".json" style="display:none" />
-                </label>`}
+              : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  ${ptData.overview.initialized && ptData.has_web_entry ? `<button type="button" class="btn secondary" id="build-share-kit-btn">Build Shareable Playtest Kit</button>` : ""}
+                  <label class="btn secondary" style="cursor:pointer">
+                    Drop / Upload Playtest Bundle (.json)
+                    <input type="file" id="watch-upload" accept=".json" style="display:none" />
+                  </label>
+                </div>`}
           </div>
+          ${shareBuildData ? `<div class="banner ${shareBuildData.passed ? "ok" : "bad"}" style="margin-bottom:10px"><span>${shareBuildData.passed ? `Shareable Playtest Kit built in <code>${esc(shareBuildData.folder || "builds/")}</code> — send that folder to human testers and drop their exported <code>.json</code> back here.` : esc((shareBuildData.problems || []).join(" · ") || shareBuildData.summary || "Share kit build reported issues.")}</span></div>` : ""}
 
           ${live ? `
             <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" class="mono">
@@ -1212,6 +1298,21 @@
           } catch (err) { showNotice(err.message); }
         };
       }
+      const shareKitBtn = document.getElementById("build-share-kit-btn");
+      if (shareKitBtn) {
+        shareKitBtn.onclick = async () => {
+          shareKitBtn.disabled = true;
+          shareKitBtn.textContent = "Building Share Kit…";
+          try {
+            shareBuildData = await api("/api/share/build", {});
+            renderWatchRoom();
+          } catch (err) {
+            showNotice(err.message);
+            shareKitBtn.disabled = false;
+            shareKitBtn.textContent = "Build Shareable Playtest Kit";
+          }
+        };
+      }
     }
 
     // ---------- JUDGE ROOM ----------
@@ -1270,6 +1371,62 @@
               <p class="subtle" style="margin:10px 0 0">${esc(xray.human_proof.note)}</p>
             </div>
           </div>
+        </div>
+
+        <div class="panel" id="playable-critic-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <h3 style="margin:0">Bored-Stranger Playable Critic (LUDIC-M03)</h3>
+              <span class="subtle">Zero-write adversarial review: bot triviality/solvability stress, Creative Intent promise alignment, and a Visual Cut List.</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn secondary" id="run-critic-fast-btn">Run Playable Critic</button>
+              ${ptData.has_web_entry ? `<button type="button" class="btn ghost" id="run-critic-live-btn">Run Live Browser Critic</button>` : ""}
+            </div>
+          </div>
+          ${criticData ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+              <span class="badge ${criticData.verdict === "fix_blockers_first" ? "bad" : criticData.verdict === "cut_and_tighten" ? "warn" : "ok"}">${esc(criticData.verdict.replace(/_/g, " "))}</span>
+              <span class="badge">Machine Proof Only</span>
+              <strong>${esc(criticData.headline)}</strong>
+            </div>
+            <div class="split-2" style="margin-bottom:10px">
+              <div class="honesty-col">
+                <strong>Visual Cut List (${(criticData.cut_list || []).length})</strong>
+                ${(criticData.cut_list || []).length ? criticData.cut_list.map((c) => `
+                  <div style="padding:7px 0;border-bottom:1px solid var(--border)">
+                    <span class="badge ${c.priority === "P0" || c.priority === "P1" ? "bad" : "warn"}">${esc(c.priority)}</span>
+                    <strong style="margin-left:6px;font-size:13px">${esc(c.target)}</strong>
+                    <div class="subtle" style="margin:3px 0 0">${esc(c.reason)}</div>
+                    <div style="font-size:12px;margin-top:3px"><strong>Action:</strong> ${esc(c.action)} <span class="mono" style="color:var(--muted)">(${esc(c.handbook_ref)})</span></div>
+                  </div>`).join("") : `<p class="subtle" style="margin:6px 0 0">Zero automated cuts or blockers flagged.</p>`}
+              </div>
+              <div class="honesty-col">
+                <strong>Creative Intent &amp; Bot Stress</strong>
+                ${(criticData.promise_checks || []).map((p) => `
+                  <div style="padding:7px 0;border-bottom:1px solid var(--border)">
+                    <span class="badge ${p.status === "aligned" ? "ok" : p.status === "tension" ? "bad" : "warn"}">${esc(p.status)}</span>
+                    <strong style="margin-left:6px;font-size:13px">${esc(p.promise)}</strong>
+                    <div class="subtle" style="margin:3px 0 0">${esc(p.observation)}</div>
+                  </div>`).join("")}
+                ${(criticData.bot_stress?.notes || []).map((n) => `<p class="mono" style="margin:8px 0 0;color:var(--muted)">• ${esc(n)}</p>`).join("")}
+              </div>
+            </div>
+            ${criticData.live_capture?.frames?.length ? `
+              <div class="compare-grid grayscale thumb" style="margin-bottom:10px">
+                ${criticData.live_capture.frames.map((f) => `
+                  <figure>
+                    <figcaption class="mono" style="margin-bottom:4px">${esc(f.label)} (160px value)</figcaption>
+                    <img src="/api/xray/frame/${esc(f.file)}?v=${Date.now()}" alt="${esc(f.label)}" />
+                  </figure>`).join("")}
+              </div>` : ""}
+            <details>
+              <summary style="cursor:pointer;font-weight:600;font-size:13px">Eight Mandatory LUDIC-M03 Critic Questions</summary>
+              <div style="margin-top:8px">
+                ${(criticData.eight_questions || []).map((item) => `<div style="padding:5px 0;border-bottom:1px solid var(--border);font-size:13px"><strong>${esc(item.q)}:</strong> <span class="subtle">${esc(item.a)}</span></div>`).join("")}
+              </div>
+            </details>
+          ` : `<p class="subtle" style="margin:0">Click <strong>Run Playable Critic</strong> to stress-test triviality, check isolated mechanics in your Interaction Matrix, and compare your build against your Creative Intent Compass without touching any files.</p>`}
         </div>
 
         <div class="panel">
@@ -1490,6 +1647,28 @@
           catch (e) { showNotice(e.message); }
         };
       }
+
+      const runCriticAction = async (btn, live) => {
+        const origLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = live ? "Playing & critiquing…" : "Analyzing…";
+        try {
+          criticData = await api("/api/critic/run", { live });
+          if (criticData.live_capture) {
+            liveXrayData = criticData.live_capture;
+            await renderWatchRoom();
+          }
+          renderJudgeRoom();
+        } catch (e) {
+          showNotice(e.message);
+          btn.disabled = false;
+          btn.textContent = origLabel;
+        }
+      };
+      const criticFastBtn = document.getElementById("run-critic-fast-btn");
+      if (criticFastBtn) criticFastBtn.onclick = () => runCriticAction(criticFastBtn, false);
+      const criticLiveBtn = document.getElementById("run-critic-live-btn");
+      if (criticLiveBtn) criticLiveBtn.onclick = () => runCriticAction(criticLiveBtn, true);
 
       const intentSave = document.getElementById("intent-save-btn");
       if (intentSave) {

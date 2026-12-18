@@ -75,9 +75,9 @@ A playtest that you type in with `ludic playtest` is tied to the game as it is i
 
 Run `ludic` (or `ludic studio --dir <game>`) and open the address it prints. Studio opens in **Daylight Studio** by default with a one-click **Warm Darkroom** toggle, organized into three spatial rooms:
 
-- **Play:** The live game canvas (or Companion Monitor for native Unity/Godot/Unreal builds), tactile feel sliders, `1 / 2 / 3` Blind Tasting Flights with silent taste calibration, **Time-Travel Ghost Replays** (comparing `A / B / C` trajectories on identical inputs), and plain-English craft term lookup with **Playable Feel Pills**.
-- **Watch:** The Playtest Reel timeline (wins, hesitations, failures, auto-hydrated moment notes, and one-click scoped agent tasks), embedded side-by-side comparisons (`ludic/comparisons/`), and the Tier-0 read-only **Live X-Ray Contact Sheet** (captured strictly in OS temp storage with zero repo writes).
-- **Judge:** The Riskiest Assumption, the **Machine Proof vs. Human Proof** honesty split, live AI Taste Calibration score, Creative Intent, inline **Bar for Great** editor, and the **Pending Your Call** decision queue.
+- **Play:** The live game canvas (with non-destructive read-only Preview Fix overlays during Door B audits, or a live Companion Monitor with setup snippets for native Unity/Godot/Unreal builds), tactile feel sliders, `1 / 2 / 3` Blind Tasting Flights with silent taste calibration, **Time-Travel Ghost Replays** (replaying either a benchmark sequence or **Rewind My Last Fail** from your real recorded inputs across `A / B / C`), and plain-English craft term lookup with **Playable Feel Pills**.
+- **Watch:** The Playtest Reel timeline (wins, hesitations, failures, auto-hydrated moment notes, one-click **Build Shareable Playtest Kit**, and scoped agent tasks), embedded side-by-side comparisons (`ludic/comparisons/`), and the Tier-0 read-only **Live X-Ray Contact Sheet** (captured strictly in OS temp storage with zero repo writes).
+- **Judge:** The Riskiest Assumption, the **Machine Proof vs. Human Proof** honesty split, live AI Taste Calibration score, the **Bored-Stranger Playable Critic** (`LUDIC-M03`) with a Visual Cut List, Creative Intent, inline **Bar for Great** editor, and the **Pending Your Call** decision queue.
 
 ### Human Confirmation in Studio
 

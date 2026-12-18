@@ -29,4 +29,13 @@ Creators—and AI agents that helped write the code—develop strong confirmatio
 - **Name removals explicitly:** Recommend cutting systems, modes, or UI when removal sharpens the game.
 - **Recommend pivot or abandonment when warranted:** Stopping a weak direction early is a success of the methodology, not a failure.
 
+## The Bored-Stranger Playable Critic (Studio & CLI)
+
+In addition to qualitative text reviews, Ludic Studio (**Judge → Playable Critic**) can run a read-only automated critique combining four live signals into a **Visual Cut List**:
+
+1. **Bot Playability & Triviality Stress:** Checks runtime errors, dead time, whether idle/noop inputs accidentally win, and whether the core verb responds to input.
+2. **Creative Intent & Promise Alignment:** Compares stated `player_experience`, `anti_feelings`, and `not_this_game` boundaries (`LUDIC-M07`) against observed static probes and tuning values.
+3. **Complexity-Without-Depth Cut Candidates:** Inspects the Mechanic Interaction Matrix (`LUDIC-P04`) for isolated verbs with zero cross-interactions, overgrown tuning files, and oversized or unused assets.
+4. **Honest Proof Separation:** Every finding stays explicitly tagged as **Machine Proof**; the critic reminds the creator which questions still require real human players (`LUDIC-P11`, `LUDIC-M10`).
+
 Record outputs using [design-critique.md](../../starter/templates/design-critique.md).

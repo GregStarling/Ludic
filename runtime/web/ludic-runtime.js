@@ -159,6 +159,33 @@ export function createLudicRuntime(options = {}) {
 
   let recording = null; // what startRecording() has collected
   let rehearsal = null; // events of a replay or a trial, which are not part of the session
+  let attemptInputs = []; // rolling RLE input ring for the active attempt (Phase 3 Rewind Last Fail)
+  let attemptInputFrames = 0;
+  let pendingRecentInputs = null;
+  let lastRunInputs = null;
+  const MAX_ATTEMPT_INPUT_FRAMES = 420;
+
+  function noteAttemptInput(inputs) {
+    if (rehearsal || !isRecording || isRelease || isRefused) return;
+    addInputs(attemptInputs, inputs && typeof inputs === "object" ? inputs : {});
+    attemptInputFrames += 1;
+    while (attemptInputFrames > MAX_ATTEMPT_INPUT_FRAMES && attemptInputs.length > 0) {
+      const oldest = attemptInputs[0];
+      if (oldest.frames > 1) {
+        const drop = Math.min(oldest.frames - 1, attemptInputFrames - MAX_ATTEMPT_INPUT_FRAMES);
+        oldest.frames -= drop;
+        attemptInputFrames -= drop;
+      } else {
+        attemptInputs.shift();
+        attemptInputFrames -= 1;
+      }
+    }
+  }
+
+  function clearAttemptInputs() {
+    attemptInputs = [];
+    attemptInputFrames = 0;
+  }
 
   // Blind A/B state
   let blindState = null;
@@ -259,6 +286,7 @@ export function createLudicRuntime(options = {}) {
       ...(isBuildSent ? {} : { build }),
       ...(tuningSent < tuningUsed.length ? { tuning: tuningUsed.slice(tuningSent) } : {}),
       ...(pictures.length ? { snapshot: pictures[0] } : {}),
+      ...(pendingRecentInputs ? { recent_inputs: pendingRecentInputs } : {}),
     };
   }
 
@@ -293,6 +321,7 @@ export function createLudicRuntime(options = {}) {
         retryMs = 1_000;
         if (isRefused) return;
         if (message.snapshot && reply.snapshot_saved !== false) pictures.shift();
+        if (message.recent_inputs && reply.recent_inputs_saved !== false && pendingRecentInputs === message.recent_inputs) pendingRecentInputs = null;
         eventsSent = reply.have ?? message.from + message.events.length;
         if (message.tuning) tuningSent += message.tuning.length;
         isBuildSent = true;
@@ -303,7 +332,7 @@ export function createLudicRuntime(options = {}) {
         }
         setConnection("connected");
         if (reply.link) followStudio();
-        hasMore = eventsSent < events.length || pictures.length > 0 || !isBuildSent || tuningSent < tuningUsed.length;
+        hasMore = eventsSent < events.length || pictures.length > 0 || !isBuildSent || tuningSent < tuningUsed.length || Boolean(pendingRecentInputs);
         return;
       }
       const refusal = [400, 403, 413].includes(res.status) ? await res.json().then((body) => body.error, () => null) : null;
@@ -451,6 +480,7 @@ export function createLudicRuntime(options = {}) {
     if (!isRecording || isRefused) return evt;
     const added = [evt];
     if (type === "attempt_start") {
+      clearAttemptInputs();
       noteChanges();
       isLoaded = true;
       attemptCount += 1;
@@ -473,6 +503,16 @@ export function createLudicRuntime(options = {}) {
     } else if (type === "attempt_fail" || type === "attempt_win") {
       inActivePlay = false;
       lastEndTime = now;
+      if (attemptInputs.length) {
+        const slicedSteps = attemptInputs.slice(-80).map((s) => ({ frames: s.frames, inputs: { ...s.inputs } }));
+        lastRunInputs = {
+          kind: type,
+          variant: currentVariant,
+          frames: slicedSteps.reduce((sum, s) => sum + s.frames, 0),
+          steps: slicedSteps,
+        };
+        pendingRecentInputs = lastRunInputs;
+      }
     }
     events.push(...added);
     if (PICTURE_EVENTS[type] && connection.state === "connected") savePicture(PICTURE_EVENTS[type], evt);
@@ -546,6 +586,7 @@ export function createLudicRuntime(options = {}) {
   function playStep(inputs) {
     frame += 1;
     if (recording) addInputs(recording.steps, inputs);
+    noteAttemptInput(inputs);
     isStepping = true;
     try {
       hooks.step(inputs);
@@ -566,6 +607,7 @@ export function createLudicRuntime(options = {}) {
     rng = createSeededRng(seed);
     frame = 0;
     accumulator = 0;
+    clearAttemptInputs();
     if (recording?.steps.length) recording = { ...newRecording(), restarted: true };
     isStartedByProgram = isProgram;
     try {
@@ -1422,6 +1464,9 @@ export function createLudicRuntime(options = {}) {
     events.length = 0;
     pictures.length = 0;
     recording = null;
+    clearAttemptInputs();
+    pendingRecentInputs = null;
+    lastRunInputs = null;
     // First noted as waiting for Studio, so the panel says so when it is drawn again.
     if (hasSent) askToForget(sessionId);
     for (const fn of watchers) fn();
@@ -1831,6 +1876,7 @@ export function createLudicRuntime(options = {}) {
     submitBlindVote,
     startRecording,
     stopRecording,
+    getLastRunInputs: () => (lastRunInputs ? JSON.parse(JSON.stringify(lastRunInputs)) : null),
     replay,
     compareReplay,
     watchReplay,

@@ -3,7 +3,6 @@
  * Inspects any game folder without creating ludic/ or modifying a single file inside the target directory.
  */
 
-import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
