@@ -42,7 +42,7 @@
             "score": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
             "evidence_track": {
               "type": ["string", "null"],
-              "enum": ["ai_design", "automated_technical", "human_playtest", "behavioral_observed", null]
+              "enum": ["ai_design", "designer_judgment", "automated_technical", "human_playtest", "behavioral_observed", null]
             },
             "evidence_quality": { "type": ["string", "null"], "enum": ["low", "medium", "high", null] },
             "confidence": { "type": ["string", "null"], "enum": ["low", "medium", "high", null] },

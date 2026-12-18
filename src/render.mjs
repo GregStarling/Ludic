@@ -4,6 +4,7 @@ import { writeFileAtomic } from "./store.mjs";
 import { barLines } from "./bar.mjs";
 import { dueBacklog, sortBacklog, titleOf } from "./backlog.mjs";
 import { getStageDefinition } from "./stages.mjs";
+import { intentHandoffLines } from "./intent.mjs";
 import { verticalSliceLine, verticalSliceSummary } from "./vertical-slice.mjs";
 
 /** Pages made from STATE.json, which people read but do not edit. */
@@ -108,11 +109,12 @@ export function renderProgressMarkdown(state, bar, slice = null) {
   return lines.join("\n") + "\n";
 }
 
-export function renderHandoffMarkdown(state, bar = [], slice = null) {
+export function renderHandoffMarkdown(state, bar = [], slice = null, intentLines = null) {
   const curNum = state.lifecycle.current_stage;
   const stageDef = getStageDefinition(curNum);
   const recentExps = state.experiments.slice(-3);
   const recentDecs = state.decisions.slice(-3);
+  const resolvedIntentLines = Array.isArray(intentLines) ? intentLines : intentHandoffLines(null, state);
 
   const lines = [
     GENERATED_HEADER + `# ${state.project.name} — Session Handoff`,
@@ -128,17 +130,29 @@ export function renderHandoffMarkdown(state, bar = [], slice = null) {
     `- **Current Hypothesis:** ${state.handoff.current_hypothesis}`,
     `- **Recommended Next Action:** ${state.handoff.recommended_next_action}`,
     "",
+    ...resolvedIntentLines,
     ...(bar.length ? ["## Bar for Great", "", ...bar.map((line) => `- ${line}`), ""] : []),
     ...(slice
       ? [
           "## Vertical Slice",
           "",
-          `- **Slice:** ${slice.name || "Not named yet (`ludic slice --name ...`)"}`,
+          `- **Slice:** ${slice.name || "Not named yet (`ludic slice --name ...`)"}${slice.kind && slice.kind !== "vertical_slice" ? ` (${slice.kind})` : ""}`,
           `- **Playability:** ${slice.axes.playability}`,
           `- **Feel Baseline:** ${slice.axes.feel.replace("_", " ")}`,
           `- **Style:** ${slice.axes.style.replace("_", " ")}`,
           `- **Performance:** ${slice.axes.performance.replace("_", " ")}`,
           `- **Ready to scale:** ${slice.ready ? "yes" : "no"}`,
+          ...(slice.experiential_criteria?.length ? [`- **Experiential criteria:** ${slice.experiential_criteria.join("; ")}`] : []),
+          ...(slice.technical_criteria?.length ? [`- **Technical criteria:** ${slice.technical_criteria.join("; ")}`] : []),
+          ...(slice.invariants?.length ? [`- **Keep consistent (invariants):** ${slice.invariants.join("; ")}`] : []),
+          ...(slice.variation_axes?.length ? [`- **Vary intentionally (avoid reskins):** ${slice.variation_axes.join("; ")}`] : []),
+          ...(slice.rejected_alternatives?.length
+            ? [`- **Rejected alternatives:** ${slice.rejected_alternatives.map((r) => `${r.idea} (${r.why_rejected})`).join("; ")}`]
+            : []),
+          ...(slice.reference_paths?.length ? [`- **Reference files:** ${slice.reference_paths.join(", ")}`] : []),
+          ...(slice.invariants?.length || slice.variation_axes?.length || slice.experiential_criteria?.length
+            ? [`- **Scaling note:** ${slice.scaling_advice}`]
+            : []),
           "",
         ]
       : []),
@@ -208,7 +222,10 @@ export function renderContentMarkdown(state) {
     "| ID | Item | Tier | Status | Files |",
     "| :--- | :--- | :--- | :--- | :--- |",
     ...["must", "should", "cut"].flatMap((tier) => items.filter((item) => item.tier === tier))
-      .map((item) => `| ${item.id} | ${cell(item.title)} | ${item.tier} | ${item.tier === "cut" ? "—" : item.status.replace("_", " ")} | ${cell((item.paths || []).join(", "))} |`),
+      .map((item) => {
+        const titleWithVar = item.variation ? `${item.title} (variation: ${item.variation})` : item.title;
+        return `| ${item.id} | ${cell(titleWithVar)} | ${item.tier} | ${item.tier === "cut" ? "—" : item.status.replace("_", " ")} | ${cell((item.paths || []).join(", "))} |`;
+      }),
   ];
   if (!items.length) lines.push("| — | Nothing listed yet | — | — | — |");
   return lines.join("\n") + "\n";
@@ -220,9 +237,10 @@ export function renderAllViews(projectDir, state) {
   const render = [renderProgressMarkdown, renderHandoffMarkdown, renderBacklogMarkdown, renderContentMarkdown];
   const bar = barLines(projectDir, state);
   const slice = verticalSliceSummary(projectDir, state);
+  const intentLines = intentHandoffLines(projectDir, state);
   return GENERATED_VIEWS.map((name, i) => {
     const outPath = path.join(ludicDir, name);
-    writeFileAtomic(outPath, render[i](state, bar, slice));
+    writeFileAtomic(outPath, render[i](state, bar, slice, intentLines));
     return outPath;
   });
 }

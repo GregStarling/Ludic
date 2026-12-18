@@ -198,11 +198,20 @@
         sc.innerHTML = `<div class="panel"><h2>No Ludic Scorecard evaluated yet</h2><p>Score your prototype with <code>ludic scorecard &lt;file.json&gt;</code> to inspect AI vs. Human dimension gaps and critical weakness overrides.</p></div>`;
       } else {
         const evalRes = data.scorecard;
+        const ql = evalRes.quality_layers;
         sc.innerHTML = `
           <div class="panel">
             <h2>${esc(evalRes.title || "Scorecard")} — ${esc(evalRes.normalized_score ?? "n/a")}/10</h2>
             <p>Coverage: <strong>${esc(evalRes.coverage_pct ?? "n/a")}%</strong> • Recommendation: <span class="badge ${evalRes.override_triggered ? "bad" : "ok"}">${esc(evalRes.recommendation || "n/a")}</span></p>
             ${evalRes.human_share_pct === undefined ? "" : `<p>How much of this score rests on what people did: <strong>${esc(evalRes.human_share_pct)}%</strong>. Below ${esc(evalRes.min_human_share_pct)}%, the highest recommendation is withheld.</p>`}
+            ${ql ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0">
+                <div class="panel" style="margin:0;padding:10px"><strong>1. Functional &amp; Technical</strong><br>${esc(ql.functional_and_technical?.average ?? "not scored")}${ql.functional_and_technical?.average != null ? "/10" : ""} <span class="badge">${esc(ql.functional_and_technical?.status || "not_scored")}</span></div>
+                <div class="panel" style="margin:0;padding:10px"><strong>2. Design Coherence</strong><br>AI: ${esc(ql.design_coherence?.ai_average ?? "—")} • Designer: ${esc(ql.design_coherence?.designer_average ?? "—")}</div>
+                <div class="panel" style="margin:0;padding:10px"><strong>3. Player Experience</strong><br>${esc(ql.player_experience?.average ?? "unvalidated")}${ql.player_experience?.average != null ? "/10" : ""} <span class="badge ${ql.player_experience?.validated ? "ok" : "warn"}">${esc(ql.player_experience?.status || "unvalidated")}</span></div>
+              </div>
+              <p style="font-size:12px;opacity:.8">${esc(ql.authority_note || "")}</p>
+            ` : ""}
             ${(evalRes.override_reasons || []).map((r) => `<p class="badge bad">${esc(r)}</p>`).join(" ")}
             <table>
               <tr><th>Dimension</th><th>Weight</th><th>Score</th><th>Track</th></tr>
@@ -423,8 +432,79 @@
         </div>
       `;
 
-      el.insertAdjacentHTML("beforeend", `<div class="panel"><h3>Moments</h3><div id="moments" style="display:flex;gap:14px;flex-wrap:wrap"></div></div>`);
+      el.insertAdjacentHTML("beforeend", `
+        <div class="panel">
+          <h3>Capture Playtest Observation &rarr; Scoped Agent Task</h3>
+          <p style="font-size:13px;opacity:.85">Separate what you directly observed from guesses or preferences, then turn it into a concrete, intent-checked, bounded task for your AI coding tool (no telemetry required).</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px">
+            <label>Observer <input id="pt-observer" type="text" value="creator" style="width:100%" /></label>
+            <label>Scene / Area <input id="pt-scene" type="text" placeholder="e.g. Room 2 corridor" style="width:100%" /></label>
+            <label>Inputs / State <input id="pt-inputs" type="text" placeholder="e.g. Dodge right after reload" style="width:100%" /></label>
+            <label>Expected Experience <input id="pt-expected" type="text" placeholder="e.g. Tense escape, not stuck" style="width:100%" /></label>
+          </div>
+          <label style="display:block;margin-bottom:6px">Direct Observation (what actually happened)
+            <textarea id="pt-obs" rows="2" style="width:100%" placeholder="e.g. Player got clipped twice in the doorway when trying to dodge past the archer"></textarea>
+          </label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px">
+            <label>Possible Diagnosis (hypothesis) <input id="pt-diag" type="text" placeholder="e.g. Doorway collider or dodge recovery" style="width:100%" /></label>
+            <label>Proposed Change (optional) <input id="pt-change" type="text" placeholder="e.g. Widen doorway or tune recovery" style="width:100%" /></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <button id="pt-save-btn">Save Playtest Note</button>
+            <button id="pt-task-btn">Build Scoped Agent Task</button>
+          </div>
+          <div id="pt-note-status" style="font-size:13px"></div>
+          <pre id="pt-task-out" style="display:none;white-space:pre-wrap;padding:10px;background:rgba(0,0,0,.25);border-radius:6px;max-height:360px;overflow:auto"></pre>
+        </div>
+        <div class="panel"><h3>Moments</h3><div id="moments" style="display:flex;gap:14px;flex-wrap:wrap"></div></div>
+      `);
       loadMoments();
+
+      const readPlaytestForm = () => ({
+        observer: document.getElementById("pt-observer").value.trim() || "creator",
+        scene: document.getElementById("pt-scene").value.trim(),
+        inputs: document.getElementById("pt-inputs").value.trim(),
+        expected_experience: document.getElementById("pt-expected").value.trim(),
+        findings: document.getElementById("pt-obs").value.trim(),
+        observations: document.getElementById("pt-obs").value.trim() ? [document.getElementById("pt-obs").value.trim()] : [],
+        diagnoses: document.getElementById("pt-diag").value.trim() ? [document.getElementById("pt-diag").value.trim()] : [],
+        proposed_changes: document.getElementById("pt-change").value.trim() ? [document.getElementById("pt-change").value.trim()] : [],
+      });
+
+      document.getElementById("pt-save-btn").addEventListener("click", async () => {
+        const payload = readPlaytestForm();
+        const statusEl = document.getElementById("pt-note-status");
+        if (!payload.findings) {
+          statusEl.textContent = "Describe a direct observation first.";
+          return;
+        }
+        try {
+          const res = await api("/api/playtests/note", payload);
+          statusEl.textContent = res.confirmation_note || `Saved ${res.record.id}.`;
+        } catch (err) {
+          statusEl.textContent = err.message;
+        }
+      });
+
+      document.getElementById("pt-task-btn").addEventListener("click", async () => {
+        const payload = readPlaytestForm();
+        const outEl = document.getElementById("pt-task-out");
+        const statusEl = document.getElementById("pt-note-status");
+        if (!payload.findings) {
+          statusEl.textContent = "Describe a direct observation first.";
+          return;
+        }
+        try {
+          const task = await api("/api/playtests/task", payload);
+          outEl.style.display = "block";
+          outEl.textContent = task.task_prompt;
+          statusEl.textContent = task.intent_conflicts?.length
+            ? `Scoped task ready (${task.intent_conflicts.length} creative intent conflict(s) flagged — review tradeoffs before editing).`
+            : "Scoped bounded agent task ready — copy and hand to your AI coding tool.";
+        } catch (err) {
+          statusEl.textContent = err.message;
+        }
+      });
 
       document.getElementById("bundle-upload").addEventListener("change", async (e) => {
         const file = e.target.files?.[0];

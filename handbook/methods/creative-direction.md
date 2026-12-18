@@ -28,6 +28,17 @@ The documents give reasons and the JSON file gives rules. When they disagree, as
 
 **Undecided is not the same as free.** In `STYLE.json`, `null` means that nobody has decided yet, and `"any"` means that somebody decided there is no limit. Only the first one is reported.
 
+## Preserving Creative Intent Across Iterations
+
+AI-assisted refinements naturally drift toward genre averages, smoothing out unusual pacing, deliberate friction, asymmetry, or narrative ambiguity until a distinctive game feels generic. Carry project-level creative intent forward in `ludic/STATE.json` (with `ludic intent-set`, `ludic intent-add`, `ludic intent-update`, and `ludic intent-check`, or MCP `ludic_intent`) so it flows automatically into `ludic/HANDOFF.md`, `ludic prompt`, and `ludic playtest-task`:
+
+- **Target player experience & emotional arc:** What the player should feel (`LUDIC-P07`) and how that feeling shifts.
+- **What this game must NOT become:** Explicit non-goals and anti-feelings that rule out genre-default bloat.
+- **Mutability status on commitments:** Mark each commitment as **`protected`** (core pillar or intentional departure—e.g. deliberate reload friction, asymmetric turn costs, no minimap), **`negotiable`** (tunable lever free to adjust), **`unresolved`** (open creative question), or **`revised`** (intentionally changed with recorded rationale).
+- **Present tradeoffs, never silently overrule:** When a potentially useful improvement clashes with a `protected` commitment, non-goal, or rejected decision (`ludic intent-check`), surface the tradeoff to the creator instead of quietly smoothing it away. Creators can always revise a prior commitment intentionally with `ludic intent-update <INT-ID> --status revised --reason "..."`.
+- **Never protect bugs or inaccessibility:** Distinguish intentional creative choices from accidental limitations, broken controls, soft-locks, or accessibility barriers (`LUDIC-F07`). Slow deliberate pacing can be protected; unreadable text or dropped inputs cannot.
+- **Keep decisions durable:** Record major accepted or rejected choices with `ludic decision --alternatives "..." --protection protected|negotiable` so rationale persists in `ludic/DECISIONS.md` and protected choices never scroll off `ludic/HANDOFF.md`.
+
 ## What a Program Can Check
 
 `ludic style-check` measures images, sounds and text sizes against the rules. `ludic style-check hero.png` checks one file before it goes into the game, and needs only the rules about that kind of file to be decided.

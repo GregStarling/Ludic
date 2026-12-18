@@ -75,7 +75,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
 | `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
 
-## Core Methods (`LUDIC-M01`–`LUDIC-M18`)
+## Core Methods (`LUDIC-M01`–`LUDIC-M19`)
 
 | ID | Method | Purpose |
 | :--- | :--- | :--- |
@@ -97,6 +97,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M16` | [Quality Benchmarks & Vertical Slices](methods/vertical-slice.md) | Verifying one representative slice across playability, feel, presentation, and performance before scaling |
 | `LUDIC-M17` | [Evidence-Based Visual Comparison](methods/visual-comparison.md) | Matched before/after captures, five-view checks, frame-by-frame analysis, and independent evaluation axes |
 | `LUDIC-M18` | [AI Generation Cost Controls](methods/generation-cost-controls.md) | `$0` default caps, human terminal authorization, pre-flight estimates, caching, and fidelity staging |
+| `LUDIC-M19` | [Motion Sketching & Authored Cinematics](methods/motion-sketching.md) | Low-cost previsualization, seeing-vs.-playing evidence rules, tool selection, and optional authored-sequence workflows |
 
 ## Game Design & Craft Vocabulary (`LUDIC-V00`–`LUDIC-V07`)
 

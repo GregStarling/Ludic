@@ -16,7 +16,7 @@ How players perceive state, feel crisp feedback, learn rules without text walls,
 ### VOC-061: Juice, Responsiveness & Feedback Hierarchy
 - **Layer:** Presentation & Feel
 - **Aliases:** action acknowledgment, immediate feedback, feedback hierarchy, screen shake, camera impulse, screen shake layers, visual effects (VFX), particles, trails, motion cues, haptics, rumble
-- **Sounds like:** "pressing a button doesn't feel like it does anything", "everything looks polished but feels boring to interact with", "I want hits to feel dramatic without overwhelming the screen"
+- **Sounds like:** "pressing a button doesn't feel like it does anything", "everything looks polished but feels boring to interact with", "I want hits to feel dramatic without overwhelming the screen", "the camera shake should make this chase feel more intense"
 - **Plain-English meaning:** Layering prompt, proportionate visual, audio, motion, and tactile feedback onto player actions—ranked so critical gameplay state stays crystal clear even with decorative effects disabled.
 - **Player outcome:** Every interaction feels tactile, responsive, and unmistakable within 1–2 frames.
 - **Fits best:** Every interactive game—from minimalist 2D puzzles to kinetic 3D action.
@@ -29,8 +29,8 @@ How players perceive state, feel crisp feedback, learn rules without text walls,
 
 ### VOC-062: Animation Feel Principles (Anticipation, Follow-Through, Squash & Stretch, Easing)
 - **Layer:** Presentation & Feel
-- **Aliases:** squash and stretch, anticipation, follow-through, easing, easing curves, overshoot, settle, secondary motion, animation state, state transition
-- **Sounds like:** "I want movement and objects to feel more alive", "UI panels and jumps look stiff and robotic", "everything starts and stops linearly"
+- **Aliases:** squash and stretch, anticipation, follow-through, easing, easing curves, overshoot, settle, secondary motion, animation state, state transition, perceived weight, heft
+- **Sounds like:** "I want movement and objects to feel more alive", "I want the character to feel heavier without making the controls frustrating", "UI panels and jumps look stiff and robotic", "everything starts and stops linearly"
 - **Plain-English meaning:** Applying classic motion curves (**easing**, **overshoot/settle**, **squash and stretch**, **anticipation**, **follow-through**, and **secondary motion**) so motion communicates mass, elasticity, and intent.
 - **Player outcome:** Even simple geometric shapes feel expressive, readable, and physically convincing (`LUDIC-P08`).
 - **Fits best:** Platformers, puzzles, UI feedback, action games, cozy toys, and stylized 2D/3D characters.

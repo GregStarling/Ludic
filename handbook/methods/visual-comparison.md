@@ -49,7 +49,7 @@ A single hero angle hides almost every practical game defect. Before accepting a
 - **Thumbnail-scale check (~160 px wide):** Shrink the player-camera screenshot to thumbnail size before touching micro-detail. If the 5 largest shapes, negative spaces, or exit sightlines fail to read at thumbnail size, surface textures will not save it (`SYM-16`, `SYM-18`).
 - **Grayscale contrast check:** Strip color saturation to verify figure-ground separation—interactive objects, hazards, and text must read by luminance contrast alone, not hue (`SYM-22`, `LUDIC-F07`).
 
-`ludic compare` generates a self-contained HTML viewer (`ludic/comparisons/<CMP-ID>/compare.html`) with side-by-side frames, per-step state diffs, pixel-change percentages, and instant **Thumbnail** and **Grayscale** toggles so you can run all three checks in seconds.
+`ludic compare` generates a self-contained HTML viewer (`ludic/comparisons/<CMP-ID>/compare.html`) supporting two or more controlled takes (`--takes`), frame sequences from any engine or sketching tool, synchronized playback and frame-stepping controls, per-step state diffs, pixel-change percentages, an explicit evidence-scope banner (separating visual evidence from playable feel per [`LUDIC-M19`](motion-sketching.md)), and instant **Thumbnail** and **Grayscale** toggles so you can run all three checks in seconds.
 
 ---
 
@@ -68,4 +68,4 @@ Evaluate alternatives along four independent axes so strength on one never excus
 
 - **Before committing a fix:** Use `ludic compare` inside a [Ludic Lab](ludic-lab.md) experiment (`LUDIC-M01`) to isolate one parameter or asset change.
 - **Before showing the user choices (`LUDIC-M11`):** Use `ludic options` to compare >=3 genuinely distinct versions, reject the weak ones citing what you actually saw or played (`ludic/comparisons/...` or `ludic/moments/...`), and present only the strongest candidate (or `none`).
-- **Honest labeling:** Always preserve the exact provenance label (`concept_art`, `motion_reference`, `offline_render`, `scripted_capture`, `live_gameplay_capture`, `playable_build` from `LUDIC-M09`). Never show a scripted capture or offline render as live human gameplay.
+- **Honest labeling:** Always preserve the exact provenance label (`concept_art`, `motion_sketch`, `motion_reference`, `offline_render`, `scripted_capture`, `live_gameplay_capture`, `playable_build` from `LUDIC-M09`). Never show a motion sketch, scripted capture, or offline render as live human gameplay.

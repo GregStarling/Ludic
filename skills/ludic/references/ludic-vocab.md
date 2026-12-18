@@ -23,7 +23,7 @@
 
 ### 2. "What is this mechanic called?" / "I saw an interaction I liked"
 1. Run `ludic vocab "<user's plain-English description>"` (with `--genre`, `--dimension`, `--stage` when known).
-2. Restate the player experience in plain English, present the **2–3 most relevant terms** with what each changes, when it hurts a game, tradeoffs, and epistemic footing (`LUDIC-H02`), and ask at most 2–3 clarifying questions without editing code.
+2. Restate the player experience in plain English, present the **2–3 most relevant terms** with what each changes, when it hurts a game, tradeoffs, and epistemic footing (`LUDIC-H02`), and ask at most 2–3 clarifying questions without editing code. When visual framing, timing, or motion feel is hard to picture in text alone, offer to demonstrate 2–3 controlled alternatives cheaply (`LUDIC-M19`) or as tunable variants in a Stage 4 toy.
 
 ### 3. "What possibilities am I not thinking of?" / "Help me add depth"
 1. Run `ludic vocab --explore --genre <g> --dimension <d> --feeling <f> --stage <s>` (or `--related <VOC-ID>` around an existing core mechanic).

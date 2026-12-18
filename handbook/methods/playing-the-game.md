@@ -142,8 +142,9 @@ Label every image, clip, or build with its exact origin so nobody mistakes conce
 | Label | What It Is | What to Preserve |
 | :--- | :--- | :--- |
 | `concept_art` | Generated still, painted target, or image edit | Source inputs, prompt/seed, design intent |
+| `motion_sketch` | Disposable low-fi animated or multi-frame previsualization testing framing, timing, or readability (`LUDIC-M19`) | Variable tested, fixed landmarks/timing, and what remains unvalidated until playable |
 | `motion_reference` | Generated video or animation study of a proposed move | Original input and target movement change |
 | `offline_render` | Film rendered offline from a 3D scene | Camera, scene version, and renderer |
 | `scripted_capture` | In-engine capture driven by programmed inputs (`ludic play`, `ludic verify-play`) | Build, seed, input script, and uncut take |
-| `live_gameplay_capture` | Human playing an actual build | Controls, working build, and uncut take |
+| `live_gameplay_capture` | Human playing an actual build (never a mockup, previsualization, or AI-generated trailer) | Controls, working build, and uncut take |
 | `playable_build` | Something another person can launch and control | Tested launch path, version, dependencies, known limits |

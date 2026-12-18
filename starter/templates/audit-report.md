@@ -16,10 +16,10 @@
 - **Greatest unrealized opportunity:**
 - **Immediate next action:**
 
-## 2. Ludic Scorecard
-_Embed summary from `ludic scorecard` (mark untested dimensions explicitly; separate AI vs. human evidence)._
+## 2. Ludic Scorecard & Separated Quality Layers
+_Embed summary from `ludic scorecard` (separate Functional/Technical checks, Design Coherence [AI vs. Designer judgment], and Human Player Experience; mark untested dimensions explicitly)._
 
-## 3. Strengths to Preserve
+## 3. Strengths & Protected Creative Intent to Preserve
 -
 
 ## 4. Ten-Second Audit (`LUDIC-P02`, `LUDIC-M04`)
@@ -27,8 +27,11 @@ _Embed summary from `ludic scorecard` (mark untested dimensions explicitly; sepa
 | :--- | :--- | :--- | :--- | :--- |
 | Segment 1 | | | | |
 
-## 5. Gap Analysis & Findings
-_Include findings formatted per `starter/templates/audit-finding.md`._
+## 5. Gap Analysis, Cross-System Seams & World Interactivity
+_Include findings formatted per `starter/templates/audit-finding.md`. Explicitly check:_
+- **Cross-system seams:** _Movement/camera/geometry/animation; combat/telegraphs/AI/recovery; layout/visibility/traversal/objectives; economy/dominant strategies; story/agency._
+- **World interactivity & discoverability:** _False affordances ("looks interactive, isn't"), inconsistent object rules, missing blocked-state feedback/recovery, decorative clarity, and deliberate restraint (not every prop should be interactable)._
+- **Narrative & world-state coherence *(narrative-driven genres only; skip otherwise)*:** _Canonical facts, character knowledge boundaries, prerequisites, persistent consequences, voice consistency._
 
 ## 6. Removal Recommendations
 | Target Feature / Complexity | Rationale | Expected Player Benefit |

@@ -57,8 +57,8 @@ How time-sensitive actions create readable commitment, counterplay, weight, and 
 
 ### VOC-019: Attack Telegraph & Anticipation Cues
 - **Layer:** Presentation & Rules
-- **Aliases:** wind-up cue, warning sign, anticipation, hazard indicator, area warning
-- **Sounds like:** "I want players to see an enemy attack coming", "enemies feel cheap and unavoidable", "I couldn't tell why I got hit"
+- **Aliases:** wind-up cue, wind-up window, warning sign, warning cue, anticipation, hazard indicator, area warning, boss telegraph
+- **Sounds like:** "I want players to see an enemy attack coming", "I want the boss to give the player a chance to recognize that something bad is about to happen", "enemies feel cheap and unavoidable", "I couldn't tell why I got hit"
 - **Plain-English meaning:** Communicating an upcoming threat's timing, direction, and reach in advance through clear silhouette posture, motion, sound, or ground markings.
 - **Player outcome:** Failure feels fair and learnable (`LUDIC-P05`) because players can recognize the cue and plan a response.
 - **Fits best:** Action combat, stealth, hazards, boss encounters, and timing puzzles.
@@ -169,7 +169,7 @@ How time-sensitive actions create readable commitment, counterplay, weight, and 
 
 ### VOC-027: Projectiles, Hitscan, Area of Effect (AoE) & Status Effects
 - **Layer:** Rules & Technical Implementation
-- **Aliases:** ranged attack, travel time, ballistic arc, instant ray shot, splash damage, damage over time (DoT), healing over time (HoT), debuff, buff, slow, burn
+- **Aliases:** ranged attack, travel time, ballistic arc, instant ray shot, splash damage, damage over time (DoT), healing over time (HoT), debuff, buff, slow debuff, burn
 - **Sounds like:** "should shots travel through the air or hit instantly?", "I want an ability that affects an area", "I want hits to slow or poison targets over time"
 - **Plain-English meaning:** Choosing whether ranged actions resolve instantaneously (**hitscan**) or travel through space (**projectile**), whether they affect zones (**AoE**), and whether they leave persistent rule-altering conditions (**status effects**).
 - **Player outcome:** Projectiles enable dodging and leading targets; hitscan rewards crisp aim; AoE and statuses reshape positioning and combos (`LUDIC-P04`).

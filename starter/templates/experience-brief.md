@@ -12,10 +12,15 @@ _Who does the player feel like in the moment-to-moment play?_
 - **Sensory/audio/camera reinforcement:**
 - **Anti-feelings to prevent:**
 
-## Design Pillars (3–5)
-1.
-2.
+## Design Pillars & Intentional Departures (3–5)
+_Distinguish **protected** commitments (including deliberate friction, unusual pacing, asymmetry, or ambiguity), **negotiable** tunables, and **unresolved** questions. Never protect crashes, bugs, or accessibility barriers. Record with `ludic intent-add` so downstream AI agents respect them._
+1. _Example (Protected Departure): "Manual two-step reload forces cover decisions—do not automate it."_
+2. _Example (Negotiable): "Enemy wave length is open to tuning after playtests."_
 3.
+
+## What This Game Must NOT Become (Explicit Non-Goals)
+- _Example: "Not a minimap-chasing open world; navigation uses sightlines and landmarks."_
+-
 
 ## Ideal Session Shape
 - **Target session length:**

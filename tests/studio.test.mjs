@@ -81,6 +81,33 @@ test("Ludic Studio serves UI, state/probe/tuning/telemetry APIs, runtime assets,
     const telBody = await telGet.json();
     assert.equal(telBody.live_analysis.attempts_started, 1);
 
+    const notePost = await fetch(`${url}/api/playtests/note`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: url },
+      body: JSON.stringify({
+        observer: "Maya",
+        scene: "Room 1",
+        inputs: "Jump near ledge",
+        expected_experience: "Crisp takeoff",
+        observations: ["Missed ledge jump twice by a hair"],
+        diagnoses: ["Missing coyote time"],
+      }),
+    });
+    assert.equal(notePost.status, 200);
+    const noteBody = await notePost.json();
+    assert.equal(noteBody.record.id, "PT-001");
+
+    const taskPost = await fetch(`${url}/api/playtests/task`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: url },
+      body: JSON.stringify({ playtest_id: "PT-001", max_attempts: 2 }),
+    });
+    assert.equal(taskPost.status, 200);
+    const taskBody = await taskPost.json();
+    assert.equal(taskBody.context.scene, "Room 1");
+    assert.equal(taskBody.bounded_contract.max_attempts, 2);
+    assert.match(taskBody.task_prompt, /Scoped Playtest Iteration Task \(PT-001\)/);
+
     // Nobody can confirm a person's decision through Studio, because any program can send it a request.
     assert.throws(() => requirePerson({ name: "Maya", at: new Date().toISOString(), via: "studio" }), /Only a person can do this/);
 

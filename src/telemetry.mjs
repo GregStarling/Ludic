@@ -261,11 +261,16 @@ export function describeBlindPair(pair) {
 
 const percent = (rate) => `${Math.round(rate * 100)}%`;
 
-export function analyzePlaytestBundle(bundle) {
+const DELIBERATE_PACING_GENRE = /\b(horror|survival|tactic|strategy|turn[- ]?based|puzzle|narrative|adventure|cozy|card|deckbuilder|rpg)\b/i;
+const REFLECTIVE_HESITATION_GENRE = /\b(puzzle|strategy|tactic|turn[- ]?based|narrative|adventure|card|deckbuilder|rpg|simulation)\b/i;
+const LINEAR_PROGRESSION_GENRE = /\b(narrative|adventure|puzzle|story|visual[- ]?novel)\b/i;
+
+export function analyzePlaytestBundle(bundle, { genre = "" } = {}) {
   const check = validatePlaytestBundle(bundle);
   if (!check.valid) {
     throw new Error(`Invalid playtest bundle: ${check.errors.join("; ")}`);
   }
+  const genreText = String(genre || bundle.genre || "").trim();
 
   const testers = new Set();
   const firstActionDeltas = [];
@@ -369,15 +374,20 @@ export function analyzePlaytestBundle(bundle) {
 
   const scorecardSignals = [];
   if (medianRetryMs !== null && medianRetryMs > 2000) {
+    const deliberateGenre = DELIBERATE_PACING_GENRE.test(genreText);
     scorecardSignals.push({
       dimension: "failure_quality",
-      signal: "warning",
-      summary: `After failing, players took a median ${medianRetryMs} ms (> 2000 ms) to play again, counted from the moment they could, so retrying has friction (LUDIC-P05).`,
+      signal: deliberateGenre ? "info" : "warning",
+      diagnostic_only: true,
+      summary: deliberateGenre
+        ? `After failing, players took a median ${medianRetryMs} ms to play again. In ${genreText}, confirm whether this pause supports intentional pacing or adds unwanted friction.`
+        : `After failing, players took a median ${medianRetryMs} ms (> 2000 ms) to play again, counted from the moment they could, so retrying has friction (LUDIC-P05).`,
     });
   } else if (medianRetryMs !== null) {
     scorecardSignals.push({
       dimension: "failure_quality",
       signal: "positive",
+      diagnostic_only: true,
       summary: `After failing, players played again within a median ${medianRetryMs} ms of being able to.`,
     });
   }
@@ -389,21 +399,30 @@ export function analyzePlaytestBundle(bundle) {
     scorecardSignals.push({
       dimension: "core_interaction",
       signal: "positive",
+      diagnostic_only: true,
       summary: `Players chose to play again in ${percent(voluntaryReplayRate)} of ${judged} session(s).`,
     });
   } else if (voluntaryReplayRate !== null && voluntaryReplayRate < 0.3 && totalAttempts > 0) {
+    const linearGenre = LINEAR_PROGRESSION_GENRE.test(genreText);
     scorecardSignals.push({
       dimension: "core_interaction",
-      signal: "warning",
-      summary: `Players chose to play again in only ${percent(voluntaryReplayRate)} of ${judged} session(s), which suggests a weak core loop pull.${unknownNote}`,
+      signal: linearGenre ? "info" : "warning",
+      diagnostic_only: true,
+      summary: linearGenre
+        ? `Players immediately replayed in ${percent(voluntaryReplayRate)} of ${judged} session(s). In ${genreText}, low immediate replay is often expected; evaluate progression pull and exit feedback instead.${unknownNote}`
+        : `Players chose to play again in only ${percent(voluntaryReplayRate)} of ${judged} session(s), which suggests a weak core loop pull.${unknownNote}`,
     });
   }
 
   if (sessionCount > 0 && hesitationCount / sessionCount >= 2) {
+    const reflectiveGenre = REFLECTIVE_HESITATION_GENRE.test(genreText);
     scorecardSignals.push({
       dimension: "clarity",
-      signal: "warning",
-      summary: `Players averaged ${(hesitationCount / sessionCount).toFixed(1)} hesitation spikes per session; check onboarding clarity.`,
+      signal: reflectiveGenre ? "info" : "warning",
+      diagnostic_only: true,
+      summary: reflectiveGenre
+        ? `Players averaged ${(hesitationCount / sessionCount).toFixed(1)} pauses (>=3s) per session. In ${genreText}, separate thoughtful deliberation from confusion using observation.`
+        : `Players averaged ${(hesitationCount / sessionCount).toFixed(1)} hesitation spikes per session; check onboarding clarity.`,
     });
   }
 
@@ -412,12 +431,15 @@ export function analyzePlaytestBundle(bundle) {
     scorecardSignals.push({
       dimension: "game_feel",
       signal: "warning",
+      diagnostic_only: true,
       summary: `5 of 100 frames took ${performance.p95_ms} ms or longer, so the game ran below 30 frames a second at times. Judge its feel again after that is fixed.`,
     });
   }
 
   return {
     game: bundle.game,
+    ...(genreText ? { genre: genreText } : {}),
+    diagnostic_note: "Quantitative telemetry signals are diagnostic evidence, not universal definitions of fun or defects. Interpret them alongside genre intent and human observation.",
     source: playSource(bundle),
     human_eligible: playSource(bundle) === "human",
     session_count: sessionCount,

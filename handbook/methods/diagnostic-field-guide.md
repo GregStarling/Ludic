@@ -397,7 +397,7 @@ Use this guide to move from a raw symptom to a testable hypothesis:
 - **Diagnostic questions:** Pick two different dialogue options in the same scene—what visibly, mechanically, or relationally differs within the next few minutes and in a later scene?
 - **Cheapest experiment ($0):** Build a 2-scene state table tracking one concrete promise/flag (`accepted`, `declined`, `kept`, `broken`) with one unmistakable reaction per state before expanding your dialogue system.
 - **Remedies & tradeoffs:** Match prompt wording faithfully to intent, use state flags + convergence (foldback) so branches stay maintainable while characters genuinely remember past choices, and reflect consequences through world/NPC behavior rather than only a single line. *Tradeoff:* Full divergent plot trees explode scope—deep reactive state within a converged spine usually feels richer.
-- **How to verify:** Exercise every branch path plus save/reload persistence, and ask testers whether choices felt honest and consequential.
+- **How to verify:** Exercise every branch path plus save/reload persistence, track canonical facts/knowledge boundaries in [`starter/templates/narrative-state-ledger.md`](../../starter/templates/narrative-state-ledger.md) if the game is narrative-driven, and ask testers whether choices felt honest and consequential.
 
 ---
 
@@ -442,3 +442,12 @@ Use this guide to move from a raw symptom to a testable hypothesis:
 - **Cheapest experiment ($0):** Inspect a grayscale screenshot (`ludic compare`) and run `ludic style-check` for contrast/text scale; add distinct icons/shapes to color-coded items and a hold-to-toggle option in Variant B.
 - **Remedies & tradeoffs:** Pair every color cue with shape/symbol/contrast, pair critical sounds with visual cues/captions, support action remapping + hold/toggle, and provide transparent comfort/assist toggles (`LUDIC-F07`). *Tradeoff:* Retrofitting remapping and redundant UI late costs more than building abstract bindings and shape-distinct silhouettes from Stage 4.
 - **How to verify:** Verify `ludic style-check` contrast/text checks, full playability muted and in grayscale, working remapping/reduced-motion toggles, and test with diverse human players.
+
+### SYM-39: "Players keep trying to interact with decorative props, or similar objects behave inconsistently"
+- **Also sounds like:** doors won't open, looks clickable, fake props, inconsistent crates, why can't I climb this, silent interact button
+- **Craft vocabulary:** False affordances, signifier contrast hierarchy, interaction grammar consistency, decorative separation, blocked-state feedback (`VOC-063`, `VOC-049`, `LUDIC-M04`).
+- **Competing root causes:** Decorative props share the same silhouette/contrast/highlight tier as real interactables; identical assets are interactive in one room and static in another; pressing interact on a locked or out-of-reach object gives zero audiovisual response.
+- **Diagnostic questions:** Watch a silent playtest (`LUDIC-P11`) for 3 minutes—which props do players walk up to or click expecting a reaction, and how do those props differ visually from genuine interactables?
+- **Cheapest experiment ($0):** Lower contrast/saturation on background dressing in one test room, add a consistent visual cue + blocked-state feedback on real interactables, and decide explicitly which props *should* stay decorative rather than making everything interactive.
+- **Remedies & tradeoffs:** Reserve peak contrast, clear framing, and hover/proximity prompts strictly for interactable objects; give unusable/locked objects honest feedback; distinguish decorative props visually instead of inflating scope by making every prop interactive. *Tradeoff:* Making every object interactive rarely improves a game and explodes testing cost—tie interactivity to core loop intent and player expectations.
+- **How to verify:** Observe new testers in the room: false clicks on background dressing drop sharply, and every visually identical object obeys the same interaction rule.

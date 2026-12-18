@@ -114,6 +114,7 @@ export const GENRE_WEIGHT_PRESETS = {
 
 export const EVIDENCE_TRACKS = [
   "ai_design",
+  "designer_judgment",
   "automated_technical",
   "human_playtest",
   "behavioral_observed",
@@ -346,6 +347,42 @@ export function evaluateScorecard(input, { playtests, unconfirmed = [] } = {}) {
     recommendation = "REVISIT_OR_PIVOT";
   }
 
+  const combineTracks = (keys) => {
+    let w = 0;
+    let sum = 0;
+    let count = 0;
+    for (const k of keys) {
+      const s = trackStats[k];
+      if (s && s.weight > 0 && s.average !== null) {
+        w += s.weight;
+        sum += s.average * s.weight;
+        count += s.count;
+      }
+    }
+    return { count, weight: w, average: w > 0 ? Number((sum / w).toFixed(2)) : null };
+  };
+
+  const qualityLayers = {
+    functional_and_technical: {
+      ...combineTracks(["automated_technical"]),
+      status: trackStats.automated_technical.count > 0 ? "measured" : "not_scored",
+    },
+    design_coherence: {
+      ...combineTracks(["ai_design", "designer_judgment"]),
+      ai_average: trackStats.ai_design.average,
+      designer_average: trackStats.designer_judgment.average,
+      status: trackStats.ai_design.count + trackStats.designer_judgment.count > 0 ? "assessed" : "not_scored",
+    },
+    player_experience: {
+      ...combineTracks(["human_playtest", "behavioral_observed"]),
+      validated: hasHumanEvidence,
+      human_share_pct: humanSharePct,
+      status: hasHumanEvidence ? "observed" : "unvalidated",
+    },
+    authority_note:
+      "Automated checks measure functional/technical behavior, AI and designer reviews evaluate design coherence, and only real human play validates player enjoyment. Final creative authority stays with the creator.",
+  };
+
   return {
     title: input.title || "Untitled Scorecard",
     date: input.date || new Date().toISOString().slice(0, 10),
@@ -362,6 +399,7 @@ export function evaluateScorecard(input, { playtests, unconfirmed = [] } = {}) {
     human_share_pct: humanSharePct,
     min_human_share_pct: MIN_HUMAN_SHARE_PCT,
     evidence_tracks: trackStats,
+    quality_layers: qualityLayers,
     contradictions,
     critical_weaknesses: criticalWeaknesses,
     override_triggered: overrideTriggered,

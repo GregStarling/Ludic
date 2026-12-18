@@ -43,8 +43,8 @@ How player intent turns into responsive motion, spatial perception, and physical
 
 ### VOC-003: Variable Jump Height & Jump Arc Shaping
 - **Layer:** Rules & Feel
-- **Aliases:** jump cut, asymmetric gravity, fall multiplier, apex hang-time, jump arc, air control
-- **Sounds like:** "a quick tap should make a small jump and holding should make a high one", "the jump feels too floaty", "I want more control while in the air"
+- **Aliases:** jump cut, asymmetric gravity, fall multiplier, apex hang-time, jump arc, air control, floaty jump
+- **Sounds like:** "a quick tap should make a small jump and holding should make a high one", "the jump feels too floaty", "I want jumping to feel more floaty, but not slow", "I want more control while in the air"
 - **Plain-English meaning:** Shaping rise, apex, and descent separately—typically cutting upward velocity on early button release and increasing gravity during descent, paired with tuned mid-air horizontal control.
 - **Player outcome:** Jumping feels crisp, expressive, and predictable across both short hops and full leaps.
 - **Fits best:** Platformers, action-adventure, and side-scrolling or 3D jump challenges.
@@ -57,8 +57,8 @@ How player intent turns into responsive motion, spatial perception, and physical
 
 ### VOC-004: Acceleration, Deceleration, Momentum & Friction
 - **Layer:** Rules & Feel
-- **Aliases:** traction, drag, inertia, turnaround boost, stopping distance, turn rate, locomotion envelope
-- **Sounds like:** "I want movement to start slowly and build speed", "I want the character to slide a little after releasing controls", "I want turning to feel instant, not like driving a boat"
+- **Aliases:** traction, drag, inertia, turnaround boost, stopping distance, turn rate, locomotion envelope, character weight, heavy movement
+- **Sounds like:** "I want movement to start slowly and build speed", "I want the character to slide a little after releasing controls", "I want turning to feel instant, not like driving a boat", "I want the character to feel heavier without making the controls frustrating"
 - **Plain-English meaning:** Governing how quickly velocity builds up, carries through direction changes, and settles to a stop across different surfaces or media.
 - **Player outcome:** Communicates character weight, surface identity (ice vs. grass vs. mud), and precision of stops and turns.
 - **Fits best:** Almost any continuous-movement game—action, platforming, top-down, driving, and traversal.
@@ -141,8 +141,8 @@ How player intent turns into responsive motion, spatial perception, and physical
 
 ### VOC-010: Camera Perspective & Framing (First-Person, Third-Person, Top-Down, Side, Isometric)
 - **Layer:** Presentation & Rules
-- **Aliases:** fixed camera, follow camera, orthographic vs perspective, field of view (FOV), zoom, camera framing, split screen
-- **Sounds like:** "how should the player see the game world?", "players can't judge jump depth", "I don't know if this should be top-down or side view"
+- **Aliases:** fixed camera, follow camera, orthographic vs perspective, field of view (FOV), dynamic FOV, zoom, camera zoom, camera framing, split screen
+- **Sounds like:** "how should the player see the game world?", "players can't judge jump depth", "I don't know if this should be top-down or side view", "the camera should make this chase feel more intense"
 - **Plain-English meaning:** Selecting viewpoint, projection, and framing based on the spatial information players need for their next ten seconds of decisions.
 - **Player outcome:** Makes distances, threats, affordances, and scale legible without fighting the camera.
 - **Fits best:** Fundamental Stage 2–3 decision for every visual game.
@@ -155,8 +155,8 @@ How player intent turns into responsive motion, spatial perception, and physical
 
 ### VOC-011: Camera Look-Ahead, Deadzone & Smoothing (Damping)
 - **Layer:** Presentation & Feel
-- **Aliases:** camera lag, follow smoothing, platform snapping, camera offset, camera window
-- **Sounds like:** "I keep running into things I couldn't see ahead", "the camera moves too fast and makes me dizzy", "I want the camera to follow smoothly without feeling disconnected"
+- **Aliases:** camera lag, follow smoothing, platform snapping, camera offset, camera window, camera follow, rigid vs damped camera, look-ahead camera
+- **Sounds like:** "I keep running into things I couldn't see ahead", "the camera moves too fast and makes me dizzy", "I want the camera to follow smoothly without feeling disconnected", "the camera should make this chase feel more intense"
 - **Plain-English meaning:** Giving the player a small movement deadzone so micro-adjustments don't bob the view, shifting framing forward in the direction of travel or aim, and smoothing motion gently.
 - **Player outcome:** Upcoming hazards and landmarks appear in time to react while keeping motion comfortable and grounded.
 - **Fits best:** Side-scrollers, top-down action, racing, exploration, and 3D follow-camera games.

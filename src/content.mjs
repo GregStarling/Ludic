@@ -52,11 +52,19 @@ function recordScopeChange(state, title, reason) {
   });
 }
 
-export function addContentItem(projectDir, { title, tier = "should", status = "planned", paths = [], reason } = {}) {
+export function addContentItem(projectDir, { title, tier = "should", status = "planned", paths = [], reason, exemplar_ref, variation } = {}) {
   checkItem({ title: title ?? "", tier, status, paths });
   return updateState(projectDir, (state) => {
     const { items } = contentOf(state);
-    const record = { id: `CT-${String(items.length + 1).padStart(3, "0")}`, title: title.trim(), tier, status, paths };
+    const record = {
+      id: `CT-${String(items.length + 1).padStart(3, "0")}`,
+      title: title.trim(),
+      tier,
+      status,
+      paths,
+      ...(filled(exemplar_ref) ? { exemplar_ref: exemplar_ref.trim() } : {}),
+      ...(filled(variation) ? { variation: variation.trim() } : {}),
+    };
     recordScopeChange(state, `Added ${record.id} (${tier}): ${record.title}`, reason);
     items.push(record);
     return { state, record };
@@ -77,6 +85,8 @@ export function updateContentItem(projectDir, id, { paths = [], reason, ...given
     if (changes.title && changes.title !== record.title) recordScopeChange(state, `Renamed ${id} from "${record.title}" to "${changes.title}"`, reason);
     // Saying where an agreed item is happens all the time, so it is recorded but needs no explanation.
     if (added.length) recordScopeChange(state, `${id} (${changes.title ?? record.title}) now also covers ${added.join(", ")}`, reason || "No reason given.");
+    if (changes.exemplar_ref !== undefined) changes.exemplar_ref = String(changes.exemplar_ref).trim() || undefined;
+    if (changes.variation !== undefined) changes.variation = String(changes.variation).trim() || undefined;
     Object.assign(record, changes, { paths: [...new Set([...(record.paths || []), ...paths])] });
     return { state, record };
   });
@@ -170,6 +180,16 @@ export function checkContent(projectDir, state, gameFiles) {
     const found = now.filter((f) => isCovered(item, f));
     if (item.tier === "cut" && found.length) add("cut_but_present", found[0], item.id, `${item.id} (${item.title}) was cut, but ${found.length} of its files are still in the game. Remove them, or put it back on the list.`);
     if (item.tier !== "cut" && item.status === "done" && item.paths?.length && !found.length) add("done_but_missing", item.paths[0], item.id, `${item.id} (${item.title}) is marked done, but nothing is at ${item.paths.join(", ")}.`);
+  }
+
+  // Advisory exemplar check when scaling content (never breaks existing workflows)
+  if (agreed.length >= 3 && state.vertical_slice?.variation_axes?.length) {
+    const withoutVariation = agreed.filter((item) => !filled(item.variation));
+    if (withoutVariation.length) {
+      notes.push(
+        `${withoutVariation.length} content item(s) (${withoutVariation.slice(0, 4).map((i) => i.id).join(", ")}) do not note how they meaningfully vary from exemplar "${state.vertical_slice.name}" (use --variation to avoid cosmetic reskins).`
+      );
+    }
   }
 
   const done = agreed.filter((item) => item.status === "done");

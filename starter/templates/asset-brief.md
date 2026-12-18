@@ -14,14 +14,18 @@ Complete before generating or commissioning an asset. Never bake gameplay collis
 - **Collision shape (owned by code/graybox):**
 - **Event trigger / zero-silence frame (for SFX/animation):**
 
-## 3. Acceptance Criteria & Technical Budget
-- **Palette / style rules (`ludic/STYLE.json`):**
-- **Max size / triangle count / texture size / loudness:**
-- **Back-face, lighting, or silhouette check (`LUDIC-M17`):**
-- **Graybox-swap test (`ludic verify-play` & `ludic feel`):**
+## 3. In-Game Production-Readiness Checklist (Generated ≠ Production-Ready)
+Do **not** mark an asset production-ready solely because it generated cleanly or looks appealing in an isolated preview. Verify inside the actual game scene:
+- [ ] **Silhouette & readability:** Recognizable at gameplay camera distance, motion speed, and 160 px thumbnail/grayscale (`LUDIC-M17`).
+- [ ] **Scale, alignment & pivots:** Matches world units, grounds cleanly on surfaces, and aligns with sockets (`ludic check-model`).
+- [ ] **Collision decoupling:** Gameplay collider remains owned by code/graybox; swapping visual asset preserves feel (`ludic verify-play` & `ludic feel`).
+- [ ] **Rigging & animation compatibility:** Skeleton hierarchy, skin weights (≤4/vertex), root motion, and event frames work in-engine.
+- [ ] **Materials, lighting & accessibility:** Reads cleanly under real scene lighting, meets `ludic/STYLE.json` contrast/palette rules, and preserves colorblind/grayscale cues.
+- [ ] **Runtime cost & conventions:** Meets triangle/texture/memory/loudness budgets (`ludic style-check`, `ludic perf-check`) and project naming rules.
 
 ## 4. Reference & Cost Plan (`LUDIC-M18`)
-- **Approved reference sheet / in-game screenshot attached:**
+- **Approved reference sheet / concept-vs-blockout comparison attached:**
+- **Missing reference material needed before generating/refining:** _List turnaround views, scale anchors, or lighting refs still missing._
 - **Source strategy:** `Local / Code ($0)` | `Free Licensed` | `Paid Generation (requires ludic spend-cap)`
 - **Estimated cost & `GEN-ID` (if paid):**
-- **Acceptance decision:** `Accept` | `Fix Locally` | `Reject (reason)`
+- **Acceptance decision:** `Accept (Production-Ready)` | `Keep as Blockout / Placeholder` | `Fix Locally` | `Reject (reason)`

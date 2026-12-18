@@ -191,6 +191,17 @@ export function diffAudits(baseline, current) {
   const preservedStrengths = [...baseStrengths].filter((s) => curStrengths.has(s));
   const lostStrengths = [...baseStrengths].filter((s) => !curStrengths.has(s));
 
+  const crossSystemFindings = (current.findings || [])
+    .filter((f) => Array.isArray(f.affected_systems) && f.affected_systems.length >= 2)
+    .map((f) => ({
+      id: f.id,
+      title: f.title,
+      severity: f.severity,
+      priority: f.priority,
+      affected_systems: f.affected_systems,
+      status: !baseMap.has(f.id) ? "new" : regressedSeverity.some((r) => r.id === f.id) ? "regressed" : "persisting",
+    }));
+
   return {
     baseline_audit_id: baseline.audit_id,
     current_audit_id: current.audit_id,
@@ -201,6 +212,7 @@ export function diffAudits(baseline, current) {
     persisting,
     regressed_severity: regressedSeverity,
     new_findings: newFindings,
+    cross_system_findings: crossSystemFindings,
     preserved_strengths: preservedStrengths,
     lost_strengths: lostStrengths,
   };

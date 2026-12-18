@@ -24,7 +24,8 @@ Creators—and AI agents that helped write the code—develop strong confirmatio
 
 ## Standards for Honest Criticism
 
-- **Protect genuine strengths:** Never invent complaints just to sound rigorous. If a core loop is genuinely tight and playtesters replay voluntarily, say so and defend it from unnecessary churn.
+- **Protect genuine strengths & creative intent:** Never invent complaints just to sound rigorous, and check `ludic intent` before recommending changes that flatten deliberate friction or intentional departures. If a core loop is genuinely tight and playtesters replay voluntarily, defend it from unnecessary churn.
+- **Inspect cross-system seams:** Watch for features that work alone yet fail together (e.g. camera vs. geometry, animation vs. responsiveness, progression vs. dominant strategies).
 - **Name removals explicitly:** Recommend cutting systems, modes, or UI when removal sharpens the game.
 - **Recommend pivot or abandonment when warranted:** Stopping a weak direction early is a success of the methodology, not a failure.
 

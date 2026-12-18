@@ -32,5 +32,6 @@ Ludic is a free, independently maintained game design and development methodolog
 - **Example Walkthroughs:**
   - [Ripple (short-session touch sensory puzzle)](docs/walkthroughs/01-ripple-sensory-puzzle.md)
   - [Ashfall Protocol (tactical & narrative game)](docs/walkthroughs/02-ashfall-tactical-narrative.md)
+  - [Motion Sketches, Controlled Comparisons & Seeing vs. Playing](docs/walkthroughs/03-motion-sketches-and-comparisons.md)
 - **Compatibility Matrix:** [adapters/COMPATIBILITY.md](adapters/COMPATIBILITY.md)
 - **Licensing Details:** [LICENSE.md](LICENSE.md)

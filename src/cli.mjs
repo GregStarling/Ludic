@@ -18,6 +18,8 @@ import {
   advanceStage,
   revisitStage,
   addExperiment,
+  recordExperimentAttempt,
+  concludeExperiment,
   addDecision,
   addPlaytest,
   confirmPlaytest,
@@ -85,17 +87,19 @@ import { startMcpStdioServer } from "./mcp.mjs";
 import { diagnoseSymptom, formatDiagnosis } from "./diagnose.mjs";
 import { lookupVocabulary, formatVocabulary, composeVocabPrompt } from "./vocab.mjs";
 import { verifyPlayability } from "./playability.mjs";
-import { compareImagePairs, compareRuns } from "./compare.mjs";
+import { compareImagePairs, compareRuns, compareSequences } from "./compare.mjs";
 import { askAboutSpendCap, planGeneration, reserveGeneration, setSpendCap, settleGeneration, spendStatus } from "./spend.mjs";
 import { setVerticalSlice, verticalSliceLine, verticalSliceSummary } from "./vertical-slice.mjs";
+import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProjectIntent, updateIntentCommitment } from "./intent.mjs";
+import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const SWITCHES = new Set(["all", "allow-remote", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "json", "mcp", "no-save", "override", "prompt", "reject", "release", "save", "shared-state", "version", "window"]);
-const REPEATABLE = new Set(["game-origin", "input", "path", "serve"]);
+const SWITCHES = new Set(["all", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "json", "mcp", "no-save", "override", "prompt", "reject", "release", "save", "shared-state", "version", "window"]);
+const REPEATABLE = new Set(["anti-feeling", "diagnosis", "experiential", "game-origin", "input", "keep-consistent", "not-this-game", "observation", "path", "preference", "proposed-change", "regression-check", "rejected", "serve", "technical", "vary"]);
 
 /** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
 function reportMcp(results) {
@@ -189,8 +193,8 @@ Project Lifecycle & State:
   init [--dir .] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale lightweight|standard|full]
   adopt [--dir .] [--stage 1..9] [--reason TEXT] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale ...]
   status [--dir .] [--json]
-  slice [--name TEXT] [--notes TEXT] [--dir .] [--json]
-      Shows or names the 4-axis vertical slice benchmark (playability, feel, style, performance; LUDIC-M16).
+  slice [--name TEXT] [--kind KIND] [--notes TEXT] [--experiential TEXT]... [--technical TEXT]... [--keep-consistent TEXT]... [--vary TEXT]... [--rejected "idea => why"]... [--ref PATH] [--append] [--dir .] [--json]
+      Shows or defines the 4-axis vertical slice / living exemplar reference (playability, feel, style, performance, invariants, variation axes, anti-examples; LUDIC-M16).
   render [--dir .]
   check [--dir .]
   criterion --stage N --id ID --status STATUS [--evidence-type TYPE] [--observer NAME] [--summary TEXT] [--ref FILE|ID] [--date YYYY-MM-DD] [--dir .]
@@ -202,13 +206,13 @@ Project Lifecycle & State:
       Runs Ludic's own check and saves the result. S08-C1 needs performance, S08-C2 style, and S09-C3 performance and assets.
   advance [--dir .] [--reason TEXT] [--override --rationale TEXT --authorized-by NAME]
   revisit --stage N --reason TEXT [--keep ID,ID --observer NAME] [--dir .]
-  experiment --hypothesis TEXT [--assumption TEXT] [--outcome TEXT] [--decision TEXT] [--learning TEXT] [--dir .]
-  decision --title TEXT --decision TEXT [--rationale TEXT] [--status TEXT] [--dir .]
-  playtest --observer NAME --findings TEXT [--hypothesis TEXT] [--testers N] [--contradicts-ai] [--dir .]
+  experiment --hypothesis TEXT [--assumption TEXT] [--variants TEXT] [--success-criteria TEXT] [--playtest PT-ID] [--baseline-checkpoint ID] [--variable TEXT] [--max-attempts N] [--stop-when TEXT] [--regression-check CMD]... [--proxy-vs-feel MODE] [--outcome TEXT] [--decision TEXT] [--learning TEXT] [--dir .]
+  decision --title TEXT --decision TEXT [--alternatives TEXT] [--rationale TEXT] [--status TEXT] [--protection protected|negotiable|unresolved] [--supersedes DEC-ID] [--dir .]
+  playtest --observer NAME --findings TEXT [--hypothesis TEXT] [--testers N] [--scene TEXT] [--state TEXT] [--inputs TEXT] [--moment FILE] [--expected TEXT] [--observation TEXT]... [--diagnosis TEXT]... [--preference TEXT]... [--proposed-change TEXT]... [--verified-outcome TEXT] [--contradicts-ai] [--dir .]
   backlog --title TEXT [--priority high|normal|low] [--category CAT] [--target-stage N] [--rationale TEXT] [--dir .]
   backlog-update <ID> [--status promoted|done|cut|deferred] [--reason TEXT] [--priority P] [--title TEXT] [--target-stage N] [--category CAT] [--rationale TEXT] [--dir .]
-  content --title TEXT [--tier must|should] [--status planned|in_progress|done] [--path FILE_OR_FOLDER]... [--reason TEXT] [--dir .]
-  content-update <ID> [--status planned|in_progress|done] [--tier must|should|cut] [--title TEXT] [--path FILE_OR_FOLDER]... [--reason TEXT] [--dir .]
+  content --title TEXT [--tier must|should] [--status planned|in_progress|done] [--path FILE_OR_FOLDER]... [--exemplar TEXT] [--variation TEXT] [--reason TEXT] [--dir .]
+  content-update <ID> [--status planned|in_progress|done] [--tier must|should|cut] [--title TEXT] [--path FILE_OR_FOLDER]... [--exemplar TEXT] [--variation TEXT] [--reason TEXT] [--dir .]
   content-freeze [--reason TEXT] [--dir .]
   playtest-confirm <PT-ID> [--dir .]
       A person who watched confirms a note made with "ludic playtest". Only then does a scorecard count it as human evidence.
@@ -265,8 +269,16 @@ Workbench (Runtime, Lab, Sim, Telemetry & Studio):
   tuning-diff --a <variantA> --b <variantB> [<ludic.tuning.json>] [--dir .]
   tuning-promote --variant <name> [--rationale TEXT] [--experiment ID] [--dir .]
   sim <sim-module.mjs> [--variant NAME] [--set name=number,...] [--runs 50] [--max-steps 500] [--seed 42] [--timeout 60] [--baseline <file.json>] [--out <file.json>] [--dir .] [--json]
-  playtest-analyze <bundle.json> [--json]
+  playtest-analyze <bundle.json> [--genre TEXT] [--json]
   playtest-ingest <bundle.json> [--observer NAME] [--hypothesis TEXT] [--contradicts-ai] [--dir .]
+  playtest-task [<PT-ID>] [--findings TEXT] [--observation TEXT]... [--diagnosis TEXT]... [--preference TEXT]... [--proposed-change TEXT]... [--scene TEXT] [--state TEXT] [--inputs TEXT] [--moment FILE] [--expected TEXT] [--max-attempts N] [--variable TEXT] [--context TEXT] [--dir .] [--json]
+  intent [--dir .] [--json]
+  intent-set [--experience TEXT] [--arc TEXT] [--anti-feeling TEXT]... [--not-this-game TEXT]... [--append] [--dir .]
+  intent-add --title TEXT --statement TEXT [--kind pillar|intentional_departure|non_goal|open_exploration] [--status protected|negotiable|unresolved] [--rationale TEXT] [--not-a-bug TEXT] [--dir .]
+  intent-update <INT-ID> [--status protected|negotiable|unresolved|revised] [--kind KIND] [--title TEXT] [--statement TEXT] [--rationale TEXT] [--not-a-bug TEXT] [--reason TEXT] [--dir .]
+  intent-check [<proposed change text>] [--proposal TEXT] [--dir .] [--json]
+  experiment-attempt <EXP-ID> --summary TEXT [--changes TEXT] [--metrics TEXT] [--side-effects TEXT] [--feel TEXT] [--checkpoint ID] [--dir .]
+  experiment-conclude <EXP-ID> [--outcome TEXT] --decision keep|revert|reject_proxy_mismatch|iterate|pivot [--learning TEXT] [--proxy-vs-feel aligned|proxy_up_feel_down|feel_up_proxy_flat] [--verified-outcome TEXT] [--dir .]
   studio [--dir .] [--port 4173] [--game-port N] [--game-origin URL] [--serve .ext] [--serve path] [--shared-state] [--host 127.0.0.1 [--allow-remote]]
   mcp [--dir .]
 
@@ -287,8 +299,8 @@ Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts 
       Shorthand for "ludic vocab --prompt": turns plain-English intent into a concise, copy-ready prompt with practitioner terms as leads, auto-pulling genre/engine/stage from ludic/STATE.json when present.
   verify-play [--spec FILE|JSON] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Verifies reproducible start, intended vs. alternative input divergence, and failure recovery (LUDIC-M09).
-  compare [--steps FILE|JSON] [--seed N] [--variant-a NAME] [--variant-b NAME] [--set-a name=number,...] [--set-b name=number,...] [--label-a TEXT] [--label-b TEXT] [--before IMG --after IMG] [--title TEXT] [--evidence-kind KIND] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
-      Runs matched before/after captures or compares two image files, writing ludic/comparisons/<ID>/compare.html (LUDIC-M17).
+  compare [--steps FILE|JSON] [--seed N] [--takes FILE|JSON] [--variant-a NAME] [--variant-b NAME] [--set-a name=number,...] [--set-b name=number,...] [--label-a TEXT] [--label-b TEXT] [--before IMG --after IMG] [--fps N] [--title TEXT] [--evidence-kind KIND] [--establishes TEXT] [--does-not-establish TEXT] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Runs 2..N matched captures, compares two images, or compares multi-frame motion sketches into ludic/comparisons/<ID>/compare.html (LUDIC-M17, LUDIC-M19).
 
 AI Generation Cost Controls (default cap is $0.00; creates no files until paid work is planned):
   spend [--dir .] [--json]
@@ -462,11 +474,81 @@ async function main() {
       break;
     }
     case "slice": {
-      const res = flags.name !== undefined
-        ? setVerticalSlice(dir, { name: flags.name, notes: flags.notes || "" })
+      const updating = [
+        flags.name,
+        flags.kind,
+        flags.notes,
+        flags.experiential,
+        flags.technical,
+        flags["keep-consistent"],
+        flags.vary,
+        flags.rejected,
+        flags.ref,
+      ].some((v) => v !== undefined);
+      const res = updating
+        ? setVerticalSlice(dir, {
+            name: flags.name,
+            kind: flags.kind,
+            notes: flags.notes,
+            experiential_criteria: flags.experiential,
+            technical_criteria: flags.technical,
+            invariants: flags["keep-consistent"],
+            variation_axes: flags.vary,
+            rejected_alternatives: flags.rejected,
+            reference_paths: flags.ref,
+            append: Boolean(flags.append),
+          })
         : verticalSliceSummary(dir, loadState(dir), { force: true });
       if (flags.json) console.log(JSON.stringify(res, null, 2));
       else console.log(verticalSliceLine(res));
+      break;
+    }
+    case "intent": {
+      const res = getProjectIntent(dir);
+      console.log(JSON.stringify(res, null, 2));
+      break;
+    }
+    case "intent-set": {
+      const { intent } = setProjectIntent(dir, {
+        player_experience: flags.experience,
+        emotional_arc: flags.arc,
+        anti_feelings: flags["anti-feeling"],
+        not_this_game: flags["not-this-game"],
+        append: Boolean(flags.append),
+      });
+      console.log(JSON.stringify(intent, null, 2));
+      break;
+    }
+    case "intent-add": {
+      const res = addIntentCommitment(dir, {
+        title: flags.title,
+        statement: flags.statement,
+        kind: flags.kind || "pillar",
+        status: flags.status || "protected",
+        rationale: flags.rationale || "",
+        not_a_bug_note: flags["not-a-bug"] || "",
+      });
+      console.log(JSON.stringify(res.record, null, 2));
+      if (res.guardrail_warning) console.error(`Note: ${res.guardrail_warning}`);
+      break;
+    }
+    case "intent-update": {
+      const { record } = updateIntentCommitment(dir, positional[1], {
+        title: flags.title,
+        statement: flags.statement,
+        kind: flags.kind,
+        status: flags.status,
+        rationale: flags.rationale,
+        not_a_bug_note: flags["not-a-bug"],
+        reason: flags.reason,
+      });
+      console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "intent-check": {
+      const proposal = positional.slice(1).join(" ") || flags.proposal || "";
+      const res = checkIntentConflicts(dir, proposal);
+      console.log(JSON.stringify(res, null, 2));
       break;
     }
     case "render": {
@@ -571,19 +653,57 @@ async function main() {
       const { record } = addExperiment(dir, {
         hypothesis: flags.hypothesis,
         assumption: flags.assumption,
+        variants: flags.variants,
+        success_criteria: flags["success-criteria"],
         outcome: flags.outcome,
         decision: flags.decision,
         learning: flags.learning,
+        playtest_ref: flags.playtest,
+        baseline_checkpoint: flags["baseline-checkpoint"],
+        isolated_variable: flags.variable,
+        max_attempts: flags["max-attempts"],
+        stop_condition: flags["stop-when"],
+        regression_checks: flags["regression-check"],
+        proxy_vs_feel: flags["proxy-vs-feel"],
       });
       console.log(JSON.stringify(record, null, 2));
+      break;
+    }
+    case "experiment-attempt": {
+      const res = recordExperimentAttempt(dir, positional[1], {
+        summary: flags.summary,
+        changes: flags.changes,
+        metrics: flags.metrics,
+        side_effects: flags["side-effects"],
+        feel_judgment: flags.feel,
+        checkpoint: flags.checkpoint,
+      });
+      console.log(JSON.stringify({ id: res.record.id, attempt: res.attempt, remaining_attempts: res.remaining_attempts, budget_reached: res.budget_reached }, null, 2));
+      if (res.budget_reached) {
+        console.error(`Attempt limit reached for ${res.record.id}. Stop iterating and review evidence with the creator before concluding with "ludic experiment-conclude ${res.record.id}".`);
+      }
+      break;
+    }
+    case "experiment-conclude": {
+      const { record, updated_playtest } = concludeExperiment(dir, positional[1], {
+        outcome: flags.outcome,
+        decision: flags.decision,
+        learning: flags.learning,
+        proxy_vs_feel: flags["proxy-vs-feel"],
+        verified_outcome: flags["verified-outcome"],
+      });
+      console.log(JSON.stringify({ experiment: record, ...(updated_playtest ? { updated_playtest_id: updated_playtest.id } : {}) }, null, 2));
       break;
     }
     case "decision": {
       const { record } = addDecision(dir, {
         title: flags.title,
         decision: flags.decision,
+        alternatives: flags.alternatives,
         rationale: flags.rationale,
         status: flags.status,
+        protection: flags.protection,
+        supersedes: flags.supersedes,
       });
       console.log(JSON.stringify(record, null, 2));
       break;
@@ -611,11 +731,45 @@ async function main() {
         testers: flags.testers ? Number(flags.testers) : 1,
         hypothesis: flags.hypothesis,
         findings: flags.findings,
+        observations: flags.observation,
+        diagnoses: flags.diagnosis,
+        preferences: flags.preference,
+        proposed_changes: flags["proposed-change"],
+        scene: flags.scene,
+        state_summary: flags.state,
+        inputs: flags.inputs,
+        moment_ref: flags.moment,
+        expected_experience: flags.expected,
+        verified_outcome: flags["verified-outcome"],
         contradicts_ai: Boolean(flags["contradicts-ai"]),
         played: describePlayedNow(dir),
       });
       console.log(JSON.stringify(record, null, 2));
       console.error(`Nobody has confirmed ${record.id} yet, so scorecards do not count it as human evidence. A person who watched confirms it in a terminal with "ludic playtest-confirm ${record.id}".`);
+      break;
+    }
+    case "playtest-task": {
+      const target = positional[1]
+        ? positional[1]
+        : {
+            findings: flags.findings || "",
+            observations: flags.observation,
+            diagnoses: flags.diagnosis,
+            preferences: flags.preference,
+            proposed_changes: flags["proposed-change"],
+            scene: flags.scene,
+            state_summary: flags.state,
+            inputs: flags.inputs,
+            moment_ref: flags.moment,
+            expected_experience: flags.expected,
+          };
+      const task = buildPlaytestTask(fs.existsSync(getStatePath(dir)) ? dir : null, target, {
+        maxAttempts: flags["max-attempts"] ? Number(flags["max-attempts"]) : 3,
+        isolatedVariable: flags.variable || "",
+        extraContext: flags.context || "",
+      });
+      if (flags.json) console.log(JSON.stringify(task, null, 2));
+      else console.log(task.task_prompt);
       break;
     }
     case "playtest-confirm": {
@@ -654,12 +808,28 @@ async function main() {
       break;
     }
     case "content": {
-      const { record } = addContentItem(dir, { title: flags.title, tier: flags.tier, status: flags.status, paths: flags.path, reason: flags.reason });
+      const { record } = addContentItem(dir, {
+        title: flags.title,
+        tier: flags.tier,
+        status: flags.status,
+        paths: flags.path,
+        reason: flags.reason,
+        exemplar_ref: flags.exemplar,
+        variation: flags.variation,
+      });
       console.log(JSON.stringify(record, null, 2));
       break;
     }
     case "content-update": {
-      const { record } = updateContentItem(dir, positional[1], { title: flags.title, tier: flags.tier, status: flags.status, paths: flags.path, reason: flags.reason });
+      const { record } = updateContentItem(dir, positional[1], {
+        title: flags.title,
+        tier: flags.tier,
+        status: flags.status,
+        paths: flags.path,
+        reason: flags.reason,
+        exemplar_ref: flags.exemplar,
+        variation: flags.variation,
+      });
       console.log(JSON.stringify(record, null, 2));
       break;
     }
@@ -1056,6 +1226,7 @@ async function main() {
     }
     case "compare": {
       let result;
+      const parseMaybeJson = (raw) => (raw.trim().startsWith("[") || raw.trim().startsWith("{") ? JSON.parse(raw) : readJsonFile(raw));
       if (flags.before || flags.after) {
         if (!flags.before || !flags.after) throw new Error("Image comparison requires both --before and --after.");
         result = await compareImagePairs(dir, {
@@ -1065,18 +1236,39 @@ async function main() {
           labelB: flags["label-b"] || "After",
           title: flags.title || "Visual Image Comparison",
           evidenceKind: flags["evidence-kind"] || "concept_art",
+          establishes: flags.establishes ?? null,
+          doesNotEstablish: flags["does-not-establish"] ?? null,
+        });
+      } else if (flags.takes && !flags.steps) {
+        const parsedTakes = parseMaybeJson(flags.takes);
+        const takesList = Array.isArray(parsedTakes) ? parsedTakes : parsedTakes.takes;
+        result = await compareSequences(dir, {
+          takes: takesList,
+          fps: flags.fps === undefined ? (parsedTakes.fps ?? 12) : Number(flags.fps),
+          frameLabels: Array.isArray(parsedTakes?.frame_labels) ? parsedTakes.frame_labels : null,
+          title: flags.title || parsedTakes?.title || "Motion Sketch Comparison",
+          evidenceKind: flags["evidence-kind"] || parsedTakes?.evidence_kind || "motion_sketch",
+          establishes: flags.establishes ?? parsedTakes?.establishes ?? null,
+          doesNotEstablish: flags["does-not-establish"] ?? parsedTakes?.does_not_establish ?? null,
         });
       } else {
         const given = flags.steps;
-        if (!given) throw new Error("compare needs either --steps FILE|JSON or --before IMG --after IMG.");
-        const parsed = given.trim().startsWith("[") || given.trim().startsWith("{") ? JSON.parse(given) : readJsonFile(given);
+        if (!given) throw new Error("compare needs --steps FILE|JSON, --takes FILE|JSON (for frame sequences), or --before IMG --after IMG.");
+        const parsed = parseMaybeJson(given);
         const steps = Array.isArray(parsed) ? parsed : parsed.steps;
+        let takesList = null;
+        if (flags.takes) {
+          const parsedTakes = parseMaybeJson(flags.takes);
+          takesList = Array.isArray(parsedTakes) ? parsedTakes : parsedTakes.takes;
+        }
         result = await compareRuns(dir, {
           page: flags.page,
           window: Boolean(flags.window),
           serve: flags.serve,
           steps,
+          takes: takesList,
           seed: flags.seed === undefined ? (parsed.seed ?? 7) : Number(flags.seed),
+          fps: flags.fps === undefined ? 6 : Number(flags.fps),
           variantA: flags["variant-a"] ?? null,
           variantB: flags["variant-b"] ?? null,
           setA: flags["set-a"] ? readValues(flags["set-a"]) : null,
@@ -1085,6 +1277,8 @@ async function main() {
           labelB: flags["label-b"] ?? null,
           title: flags.title || "Controlled Before/After Comparison",
           evidenceKind: flags["evidence-kind"] || "scripted_capture",
+          establishes: flags.establishes ?? null,
+          doesNotEstablish: flags["does-not-establish"] ?? null,
         });
       }
       const outJson = JSON.stringify(result, null, 2);
@@ -1145,7 +1339,8 @@ async function main() {
     }
     case "playtest-analyze": {
       const bundle = readJsonFile(positional[1]);
-      const analysis = analyzePlaytestBundle(bundle);
+      const genre = flags.genre || (fs.existsSync(getStatePath(dir)) ? loadState(dir).project?.genre : undefined);
+      const analysis = analyzePlaytestBundle(bundle, { genre });
       console.log(JSON.stringify(analysis, null, 2));
       break;
     }

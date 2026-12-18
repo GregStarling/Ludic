@@ -8,8 +8,20 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { describeBuild, findOlderEvidence } from "./build-info.mjs";
-import { getLudicVersion, loadState, checkDrift } from "./state.mjs";
+import { describeBuild, describePlayedNow, findOlderEvidence } from "./build-info.mjs";
+import { listCheckpoints, restoreCheckpoint, saveCheckpoint } from "./checkpoint.mjs";
+import {
+  addExperiment,
+  addPlaytest,
+  checkDrift,
+  concludeExperiment,
+  getLudicVersion,
+  getStatePath,
+  loadState,
+  recordExperimentAttempt,
+} from "./state.mjs";
+import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProjectIntent, updateIntentCommitment } from "./intent.mjs";
+import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { checkScopeCreep, probeGameProject } from "./probe.mjs";
 import { scoreProject } from "./score-project.mjs";
 import { analyzePlaytestBundle, ingestPlaytestBundle } from "./telemetry.mjs";
@@ -22,11 +34,11 @@ import { barLines } from "./bar.mjs";
 import { openPlay } from "./play-host.mjs";
 import { checkFeel, playBotsInGame } from "./play-checks.mjs";
 import { verifyPlayability } from "./playability.mjs";
-import { compareImagePairs, compareRuns } from "./compare.mjs";
+import { compareImagePairs, compareRuns, compareSequences } from "./compare.mjs";
 import { diagnoseSymptom } from "./diagnose.mjs";
 import { lookupVocabulary, composeVocabPrompt } from "./vocab.mjs";
 import { planGeneration, spendStatus } from "./spend.mjs";
-import { verticalSliceSummary } from "./vertical-slice.mjs";
+import { setVerticalSlice, verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -119,7 +131,7 @@ const PLAY_TOOLS = [
   },
   {
     name: "ludic_compare",
-    description: "Run controlled before/after captures with matched seed, steps, and viewport (or compare two image files) to inspect state diffs, pixel changes, and generate an HTML viewer.",
+    description: "Run controlled 2..N matched captures on a live web game, compare two static images, or compare multi-frame motion sketch sequences from any engine/tool with synchronized playback, pixel/state diffs, and an HTML viewer (LUDIC-M17, LUDIC-M19).",
     inputSchema: {
       type: "object",
       properties: {
@@ -127,6 +139,13 @@ const PLAY_TOOLS = [
         page: { type: "string" },
         seed: { type: "integer" },
         steps: { type: "array", items: PLAY_STEP },
+        takes: {
+          type: "array",
+          description: "2..N takes: either live run specs ({ label, variant, set, notes }) when paired with steps, or frame sequence specs ({ label, frames: [...], dir, conditions, notes }) for engine-agnostic motion sketches.",
+          items: { type: "object" },
+        },
+        fps: { type: "number", description: "Playback frames per second for multi-frame viewers" },
+        frame_labels: { type: "array", items: { type: "string" }, description: "Optional labels per frame in sequence comparisons" },
         variant_a: { type: "string" },
         variant_b: { type: "string" },
         set_a: NUMBERS,
@@ -134,7 +153,9 @@ const PLAY_TOOLS = [
         before: { type: "string", description: "Path to before image when comparing two static images" },
         after: { type: "string", description: "Path to after image when comparing two static images" },
         title: { type: "string" },
-        evidence_kind: { type: "string" },
+        evidence_kind: { type: "string", description: "Provenance label: concept_art, motion_sketch, motion_reference, offline_render, scripted_capture, live_gameplay_capture, or playable_build" },
+        establishes: { type: "string", description: "Explicit statement of what this comparison establishes" },
+        does_not_establish: { type: "string", description: "Explicit statement of what remains unvalidated" },
       },
     },
   },
@@ -355,6 +376,146 @@ export const MCP_TOOLS = [
       required: ["asset", "purpose", "provider", "model", "estimate_usd"],
     },
   },
+  {
+    name: "ludic_intent",
+    description: "Read, update, or check conflicts against the project's creative intent: target player experience, protected commitments, intentional departures/friction, negotiable areas, and explicit non-goals.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        action: { type: "string", enum: ["get", "set", "add", "update", "check"], description: "Default 'get'" },
+        id: { type: "string", description: "Commitment ID (INT-XXX) for action='update'" },
+        player_experience: { type: "string" },
+        emotional_arc: { type: "string" },
+        anti_feelings: { type: "array", items: { type: "string" } },
+        not_this_game: { type: "array", items: { type: "string" } },
+        title: { type: "string" },
+        statement: { type: "string" },
+        kind: { type: "string", enum: ["pillar", "intentional_departure", "non_goal", "open_exploration"] },
+        status: { type: "string", enum: ["protected", "negotiable", "unresolved", "revised"] },
+        rationale: { type: "string" },
+        not_a_bug_note: { type: "string" },
+        reason: { type: "string" },
+        proposal: { type: "string", description: "Proposed change text for action='check'" },
+        append: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "ludic_slice",
+    description: "Read or define the project's living exemplar / vertical slice (LUDIC-M16): 4-axis readiness, experiential & technical criteria, invariants, meaningful variation axes, and rejected alternatives.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        name: { type: "string" },
+        kind: { type: "string" },
+        notes: { type: "string" },
+        experiential_criteria: { type: "array", items: { type: "string" } },
+        technical_criteria: { type: "array", items: { type: "string" } },
+        invariants: { type: "array", items: { type: "string" } },
+        variation_axes: { type: "array", items: { type: "string" } },
+        rejected_alternatives: { type: "array", items: { type: "object" } },
+        reference_paths: { type: "array", items: { type: "string" } },
+        append: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "ludic_playtest_note",
+    description: "Record a structured playtest observation with reproducible context and separated layers (direct observations, possible diagnoses, subjective preferences, proposed changes). Still requires human confirmation via ludic playtest-confirm before scorecards count it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        observer: { type: "string" },
+        testers: { type: "integer" },
+        hypothesis: { type: "string" },
+        findings: { type: "string" },
+        observations: { type: "array", items: { type: "string" } },
+        diagnoses: { type: "array", items: { type: "string" } },
+        preferences: { type: "array", items: { type: "string" } },
+        proposed_changes: { type: "array", items: { type: "string" } },
+        scene: { type: "string" },
+        state_summary: { type: "string" },
+        inputs: { type: "string" },
+        moment_ref: { type: "string" },
+        expected_experience: { type: "string" },
+        contradicts_ai: { type: "boolean" },
+      },
+      required: ["observer"],
+    },
+  },
+  {
+    name: "ludic_playtest_task",
+    description: "Turn a logged playtest (PT-XXX) or plain-English playtest observation into a concrete, scoped, bounded AI task brief with diagnostic leads, creative-intent conflict checks, exemplar invariants, attempt caps, and regression gates.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        playtest_id: { type: "string", description: "Existing playtest ID such as PT-001" },
+        findings: { type: "string", description: "Ad-hoc plain-English observation if playtest_id is omitted" },
+        observations: { type: "array", items: { type: "string" } },
+        diagnoses: { type: "array", items: { type: "string" } },
+        preferences: { type: "array", items: { type: "string" } },
+        proposed_changes: { type: "array", items: { type: "string" } },
+        scene: { type: "string" },
+        state_summary: { type: "string" },
+        inputs: { type: "string" },
+        moment_ref: { type: "string" },
+        expected_experience: { type: "string" },
+        max_attempts: { type: "integer" },
+        isolated_variable: { type: "string" },
+        extra_context: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "ludic_experiment",
+    description: "Create a bounded Ludic Lab experiment, log an attempt (enforcing max_attempts), or conclude it (keep, revert, or reject_proxy_mismatch when metrics improve while feel worsens).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        action: { type: "string", enum: ["create", "attempt", "conclude"], description: "Default 'create'" },
+        id: { type: "string", description: "Experiment ID (EXP-XXX) for attempt/conclude" },
+        hypothesis: { type: "string" },
+        assumption: { type: "string" },
+        variants: { type: "array", items: { type: "string" } },
+        success_criteria: { type: "string" },
+        playtest_ref: { type: "string" },
+        baseline_checkpoint: { type: "string" },
+        isolated_variable: { type: "string" },
+        max_attempts: { type: "integer" },
+        stop_condition: { type: "string" },
+        regression_checks: { type: "array", items: { type: "string" } },
+        summary: { type: "string" },
+        changes: { type: "string" },
+        metrics: { type: "string" },
+        side_effects: { type: "string" },
+        feel_judgment: { type: "string" },
+        checkpoint: { type: "string" },
+        outcome: { type: "string" },
+        decision: { type: "string", enum: ["keep", "revert", "reject_proxy_mismatch", "iterate", "pivot"] },
+        learning: { type: "string" },
+        proxy_vs_feel: { type: "string", enum: ["aligned", "proxy_up_feel_down", "feel_up_proxy_flat"] },
+        verified_outcome: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "ludic_checkpoint",
+    description: "Save, list, or restore reversible Git checkpoints before and after bounded game changes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        action: { type: "string", enum: ["save", "list", "restore"], description: "Default 'list'" },
+        label: { type: "string" },
+        id: { type: "string" },
+      },
+    },
+  },
   ...PLAY_TOOLS,
 ];
 
@@ -444,18 +605,40 @@ async function runPlayTool(name, args, dir) {
   }
   if (name === "ludic_compare") {
     if (args.before || args.after) {
-      return withPicture(await compareImagePairs(dir, { before: args.before, after: args.after, title: args.title, evidenceKind: args.evidence_kind || "concept_art" }));
+      return withPicture(await compareImagePairs(dir, {
+        before: args.before,
+        after: args.after,
+        title: args.title,
+        evidenceKind: args.evidence_kind || "concept_art",
+        establishes: args.establishes ?? null,
+        doesNotEstablish: args.does_not_establish ?? null,
+      }));
+    }
+    if (Array.isArray(args.takes) && !args.steps) {
+      return withPicture(await compareSequences(dir, {
+        takes: args.takes,
+        fps: args.fps ?? 12,
+        frameLabels: args.frame_labels ?? null,
+        title: args.title || "Motion Sketch Comparison",
+        evidenceKind: args.evidence_kind || "motion_sketch",
+        establishes: args.establishes ?? null,
+        doesNotEstablish: args.does_not_establish ?? null,
+      }));
     }
     return withPicture(await compareRuns(dir, {
       page: args.page,
       seed: args.seed,
       steps: args.steps,
+      takes: args.takes ?? null,
+      fps: args.fps ?? 6,
       variantA: args.variant_a ?? null,
       variantB: args.variant_b ?? null,
       setA: args.set_a ?? null,
       setB: args.set_b ?? null,
       title: args.title,
       evidenceKind: args.evidence_kind || "scripted_capture",
+      establishes: args.establishes ?? null,
+      doesNotEstablish: args.does_not_establish ?? null,
     }));
   }
   if (name === "ludic_moments") {
@@ -505,7 +688,15 @@ async function executeTool(name, args = {}, context = {}) {
       const state = loadState(dir);
       const drift = checkDrift(dir);
       const slice = verticalSliceSummary(dir, state);
-      return { state, drift, older_evidence: findOlderEvidence(dir, state), bar: barLines(dir, state), ...(slice ? { vertical_slice: slice } : {}) };
+      const intent = getProjectIntent(dir, state);
+      return {
+        state,
+        drift,
+        older_evidence: findOlderEvidence(dir, state),
+        bar: barLines(dir, state),
+        ...(slice ? { vertical_slice: slice } : {}),
+        ...(intent.has_intent ? { intent } : {}),
+      };
     }
     case "ludic_taste": {
       return describeTaste({ about: args.about, all: args.all === true });
@@ -524,7 +715,9 @@ async function executeTool(name, args = {}, context = {}) {
       if (!bundle && args.bundle_path) {
         bundle = JSON.parse(fs.readFileSync(path.resolve(args.bundle_path), "utf8"));
       }
-      return analyzePlaytestBundle(bundle);
+      const dir = args.dir || defaultDir;
+      const genre = args.genre || (fs.existsSync(getStatePath(dir)) ? loadState(dir).project?.genre : undefined);
+      return analyzePlaytestBundle(bundle, { genre });
     }
     case "ludic_ingest_playtest": {
       return ingestPlaytestBundle(args.dir || defaultDir, args.bundle_path, {
@@ -658,6 +851,172 @@ async function executeTool(name, args = {}, context = {}) {
     }
     case "ludic_spend_status": {
       return spendStatus(args.dir || defaultDir);
+    }
+    case "ludic_intent": {
+      const dir = args.dir || defaultDir;
+      const action = args.action || "get";
+      if (action === "get") return getProjectIntent(dir);
+      if (action === "set") {
+        return setProjectIntent(dir, {
+          player_experience: args.player_experience,
+          emotional_arc: args.emotional_arc,
+          anti_feelings: args.anti_feelings,
+          not_this_game: args.not_this_game,
+          append: Boolean(args.append),
+        }).intent;
+      }
+      if (action === "add") {
+        const res = addIntentCommitment(dir, {
+          title: args.title,
+          statement: args.statement,
+          kind: args.kind || "pillar",
+          status: args.status || "protected",
+          rationale: args.rationale || "",
+          not_a_bug_note: args.not_a_bug_note || "",
+        });
+        return { record: res.record, ...(res.guardrail_warning ? { guardrail_warning: res.guardrail_warning } : {}) };
+      }
+      if (action === "update") {
+        return updateIntentCommitment(dir, args.id, {
+          title: args.title,
+          statement: args.statement,
+          kind: args.kind,
+          status: args.status,
+          rationale: args.rationale,
+          not_a_bug_note: args.not_a_bug_note,
+          reason: args.reason,
+        }).record;
+      }
+      if (action === "check") {
+        return checkIntentConflicts(dir, args.proposal || "");
+      }
+      throw new Error(`Unknown ludic_intent action "${action}".`);
+    }
+    case "ludic_slice": {
+      const dir = args.dir || defaultDir;
+      const updating = [
+        args.name,
+        args.kind,
+        args.notes,
+        args.experiential_criteria,
+        args.technical_criteria,
+        args.invariants,
+        args.variation_axes,
+        args.rejected_alternatives,
+        args.reference_paths,
+      ].some((v) => v !== undefined);
+      return updating
+        ? setVerticalSlice(dir, {
+            name: args.name,
+            kind: args.kind,
+            notes: args.notes,
+            experiential_criteria: args.experiential_criteria,
+            technical_criteria: args.technical_criteria,
+            invariants: args.invariants,
+            variation_axes: args.variation_axes,
+            rejected_alternatives: args.rejected_alternatives,
+            reference_paths: args.reference_paths,
+            append: Boolean(args.append),
+          })
+        : verticalSliceSummary(dir, loadState(dir), { force: true });
+    }
+    case "ludic_playtest_note": {
+      const dir = args.dir || defaultDir;
+      const { record } = addPlaytest(dir, {
+        observer: args.observer,
+        testers: args.testers ?? 1,
+        hypothesis: args.hypothesis,
+        findings: args.findings,
+        observations: args.observations,
+        diagnoses: args.diagnoses,
+        preferences: args.preferences,
+        proposed_changes: args.proposed_changes,
+        scene: args.scene,
+        state_summary: args.state_summary,
+        inputs: args.inputs,
+        moment_ref: args.moment_ref,
+        expected_experience: args.expected_experience,
+        contradicts_ai: Boolean(args.contradicts_ai),
+        played: describePlayedNow(dir),
+      });
+      return {
+        record,
+        confirmation_note: `Scorecards do not count ${record.id} as human evidence until a person confirms it in a terminal with "ludic playtest-confirm ${record.id}".`,
+      };
+    }
+    case "ludic_playtest_task": {
+      const dir = args.dir || defaultDir;
+      const target = args.playtest_id
+        ? args.playtest_id
+        : {
+            findings: args.findings || "",
+            observations: args.observations,
+            diagnoses: args.diagnoses,
+            preferences: args.preferences,
+            proposed_changes: args.proposed_changes,
+            scene: args.scene,
+            state_summary: args.state_summary,
+            inputs: args.inputs,
+            moment_ref: args.moment_ref,
+            expected_experience: args.expected_experience,
+          };
+      return buildPlaytestTask(fs.existsSync(getStatePath(dir)) ? dir : null, target, {
+        maxAttempts: args.max_attempts ?? 3,
+        isolatedVariable: args.isolated_variable || "",
+        extraContext: args.extra_context || "",
+        repoRoot,
+      });
+    }
+    case "ludic_experiment": {
+      const dir = args.dir || defaultDir;
+      const action = args.action || "create";
+      if (action === "create") {
+        return addExperiment(dir, {
+          hypothesis: args.hypothesis,
+          assumption: args.assumption,
+          variants: args.variants,
+          success_criteria: args.success_criteria,
+          playtest_ref: args.playtest_ref,
+          baseline_checkpoint: args.baseline_checkpoint,
+          isolated_variable: args.isolated_variable,
+          max_attempts: args.max_attempts,
+          stop_condition: args.stop_condition,
+          regression_checks: args.regression_checks,
+          outcome: args.outcome,
+          decision: args.decision,
+          learning: args.learning,
+        }).record;
+      }
+      if (action === "attempt") {
+        const res = recordExperimentAttempt(dir, args.id, {
+          summary: args.summary,
+          changes: args.changes,
+          metrics: args.metrics,
+          side_effects: args.side_effects,
+          feel_judgment: args.feel_judgment,
+          checkpoint: args.checkpoint,
+        });
+        return { id: res.record.id, attempt: res.attempt, remaining_attempts: res.remaining_attempts, budget_reached: res.budget_reached };
+      }
+      if (action === "conclude") {
+        const { record, updated_playtest } = concludeExperiment(dir, args.id, {
+          outcome: args.outcome,
+          decision: args.decision,
+          learning: args.learning,
+          proxy_vs_feel: args.proxy_vs_feel,
+          verified_outcome: args.verified_outcome,
+        });
+        return { experiment: record, ...(updated_playtest ? { updated_playtest_id: updated_playtest.id } : {}) };
+      }
+      throw new Error(`Unknown ludic_experiment action "${action}".`);
+    }
+    case "ludic_checkpoint": {
+      const dir = args.dir || defaultDir;
+      const action = args.action || "list";
+      if (action === "save") return saveCheckpoint(dir, args.label);
+      if (action === "list") return listCheckpoints(dir);
+      if (action === "restore") return restoreCheckpoint(dir, args.id);
+      throw new Error(`Unknown ludic_checkpoint action "${action}".`);
     }
     case "ludic_spend_plan": {
       return planGeneration(args.dir || defaultDir, {

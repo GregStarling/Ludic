@@ -70,6 +70,54 @@ export function checkLimits(facts, limits) {
   return { findings, missed, notes };
 }
 
+const COLLISION_NAME = /(?:^|[_-])(ucx|ubx|usp|ucp|col|colonly|collider|collision)(?:$|[_-])/i;
+
+function summarizeModelReadiness(facts) {
+  let bounds = null;
+  if (typeof facts.pose === "function") {
+    try {
+      const pts = facts.pose();
+      if (Array.isArray(pts) && pts.length >= 3) {
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+        for (let i = 0; i + 2 < pts.length; i += 3) {
+          const x = pts[i], y = pts[i + 1], z = pts[i + 2];
+          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        }
+        if (Number.isFinite(minX)) {
+          const r = (v) => Number(v.toFixed(4));
+          const cx = (minX + maxX) / 2;
+          const cy = (minY + maxY) / 2;
+          const cz = (minZ + maxZ) / 2;
+          bounds = {
+            min: [r(minX), r(minY), r(minZ)],
+            max: [r(maxX), r(maxY), r(maxZ)],
+            center: [r(cx), r(cy), r(cz)],
+            bottom_z_m: r(minZ),
+            origin_offset_xy_m: r(Math.hypot(cx, cy)),
+            pivot_grounded: Math.abs(minZ) <= 0.05,
+          };
+        }
+      }
+    } catch {
+      bounds = null;
+    }
+  }
+  const hasCollisionMesh = (facts.objects || []).some((o) => COLLISION_NAME.test(String(o.name || "")));
+  return {
+    ...(bounds ? { bounds_m: bounds } : {}),
+    material_count: (facts.materials || []).length,
+    has_rig: (facts.bones || 0) > 0,
+    clip_count: (facts.clips || []).length,
+    has_collision_mesh: hasCollisionMesh,
+    production_ready_note:
+      "Geometry checks alone do not make an asset production-ready. Verify silhouette readability, scale/alignment, collision decoupling, rigging/animation compatibility, materials under scene light, accessibility, and runtime cost inside the real game.",
+  };
+}
+
 /** Looks for common faults. A model that could not be read completely is "unchecked", never "passed". */
 export function checkModel(file, limits = {}) {
   let facts;
@@ -111,5 +159,12 @@ export function checkModel(file, limits = {}) {
   const open = facts.objects.filter((o) => !o.closed && !o.mixedFaces && !o.noArea).map((o) => o.name);
   if (open.length) notes.push(`whether ${open.join(", ")} has faces that point the wrong way, because it has open edges; check the .blend`);
   const unread = [...facts.unchecked, ...missed];
-  return { file, status: statusOf(findings, unread), findings, not_checked: [...notes, ...unread], facts };
+  return {
+    file,
+    status: statusOf(findings, unread),
+    findings,
+    not_checked: [...notes, ...unread],
+    readiness: summarizeModelReadiness(facts),
+    facts,
+  };
 }

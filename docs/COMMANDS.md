@@ -42,7 +42,8 @@
 | `/ludic prompt` | Turn plain-English intent into a concise, practitioner-termed AI prompt ready to copy or execute on `yes`/`run` (`LUDIC-V00`) |
 | `/ludic vocab` / `/ludic learn` | Translate plain-English intent into craft vocabulary, discover tailored possibilities, learn tradeoffs, or draft a Mechanic Card (`LUDIC-V00`) |
 | `/ludic verify` | Prove reproducible starts, divergent input outcomes, and recovery on the real game (`LUDIC-M09`) |
-| `/ludic compare` | Capture matched before/after frames and state deltas into an HTML viewer (`LUDIC-M17`) |
+| `/ludic compare` | Capture matched 2..N takes or motion-sketch sequences and state deltas into a synchronized HTML viewer (`LUDIC-M17`, `LUDIC-M19`) |
+| `/ludic sketch` | Choose the cheapest valid visual/motion sketch (or playable toy), compare controlled alternatives, or plan an optional cutscene/trailer (`LUDIC-M19`) |
 | `/ludic spend` | Track `$0`-default AI generation budgets, pre-flight estimates, and cache hits (`LUDIC-M18`) |
 
 ## Natural-Language Equivalents
@@ -62,6 +63,7 @@
 - *"What is this mechanic called?"* / *"What possibilities am I not thinking of?"* / *"Teach me game design terms"* → `/ludic vocab`
 - *"Prove this is genuinely playable, not faked"* → `/ludic verify`
 - *"Show before and after side by side"* → `/ludic compare`
+- *"Show me what you mean"* / *"Sketch three camera options"* / *"Plan a cutscene or trailer"* → `/ludic sketch`
 
 ## Non-Slash Fallback
 
@@ -72,7 +74,8 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | Command | Purpose |
 | :--- | :--- |
 | `ludic probe --dir <game>` | Read-only engine detection and static game-feel/accessibility/scope probes |
-| `ludic slice [--name TEXT]` | Show or name the 4-axis vertical slice benchmark (`playability`, `feel`, `style`, `performance`; `LUDIC-M16`) |
+| `ludic slice [--name TEXT] [--kind KIND] [--keep-consistent TEXT] [--vary TEXT] [--rejected "idea => why"] [--ref PATH]` | Show or define the 4-axis vertical slice / living exemplar reference (`playability`, `feel`, `style`, `performance`, invariants, variation axes, anti-examples; `LUDIC-M16`) |
+| `ludic intent` / `intent-set` / `intent-add` / `intent-update <ID>` / `intent-check <TEXT>` | Preserve project creative intent (target player experience, protected commitments, intentional departures/friction, negotiable/unresolved areas, non-goals) and surface tradeoff conflicts before changing protected choices (`LUDIC-M07`) |
 | `ludic scope-check --dir <game>` | In Stages 1–4, find production work that is too early. In Stages 5–9, find features and files that are not on the content list, and show what is finished and what is left |
 | `ludic content --title TEXT --tier must\|should --path <file or folder>` / `content-update <ID>` | List what the game will contain. Repeat `--path` for several places. Use `--status done` or `--tier cut` later |
 | `ludic content-freeze` | Freeze the list in a project that was already in production. Entering Stage 8 does this by itself |
@@ -91,7 +94,9 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic export-model <file.blend> --target unity\|unreal\|godot\|web --out <folder>` | Export a Blender model with the settings and file type that engine needs. Finds Blender by itself, or use `--blender <path>` or `LUDIC_BLENDER` |
 | `ludic check-model <file> --max-triangles N --max-size METRES --max-texture PIXELS` | Find faults in an `.fbx`, `.glb`, `.gltf` or `.blend` model. The limits are optional. The status is `unchecked`, not `passed`, when Ludic could not read or compare part of it, and for a `.blend` when Blender is missing |
 | `ludic sim <sim.mjs>` | Run seeded bot personas (`random`, `greedy`, `cautious`, `aggressive`, `noop`) and regression diffs. Uses the project's tuning file and active variant, or `--variant B` or `--set jumpVelocity=400` |
-| `ludic playtest-analyze <bundle.json>` / `playtest-ingest` | Analyze behavioral playtest telemetry and archive/ingest human playtest bundles |
+| `ludic playtest-analyze <bundle.json> [--genre TEXT]` / `playtest-ingest` | Analyze genre-aware behavioral playtest telemetry and archive/ingest human playtest bundles |
+| `ludic playtest-task [<PT-ID>] [--findings TEXT] [--max-attempts N]` | Turn a logged playtest note or plain-English observation into a concrete, intent-checked, bounded AI agent task (`LUDIC-M01`) |
+| `ludic experiment-attempt <EXP-ID>` / `experiment-conclude <EXP-ID>` | Log bounded refinement attempts (enforcing `--max-attempts`) and conclude (`keep`, `revert`, or `reject_proxy_mismatch`) while updating linked playtests (`LUDIC-M01`) |
 | `ludic playtest-confirm <PT-ID>` | A person who watched confirms a note made with `ludic playtest`. Only then does a scorecard count it as human evidence. [Why](../handbook/methods/ludic-scorecard.md) |
 | `ludic criterion --stage N --id ID --status complete --evidence-type TYPE --summary TEXT --ref FILE\|ID` | Complete a criterion. The ref must be a file in the project or a saved record such as `DEC-001`; separate several with commas |
 | `ludic criterion --stage N --id ID --status waived\|inapplicable --summary REASON --observer NAME` | Leave a criterion out. The name is the person who decided it |
@@ -111,7 +116,7 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic prompt "<plain English>" [--genre TEXT] [--dimension 2d\|3d] [--stage N] [--engine TEXT] [--mode auto\|build\|diagnose\|audit\|learn] [--dir .] [--json]` | Turn plain-English intent into a concise copy-ready prompt with matched craft terms as leads, auto-pulling genre/engine/stage from `ludic/STATE.json` read-only |
 | `ludic vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d\|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--prompt]` | Search or explore the Game Design & Craft Vocabulary (`LUDIC-V00`–`V07`), surface tradeoffs, flag inapplicable techniques, or compose a prompt (`--prompt`) |
 | `ludic verify-play [--spec FILE\|JSON] [--seed N]` | Verify reproducible start, intended vs. alternative input divergence, and failure recovery (`LUDIC-M09`) |
-| `ludic compare [--steps FILE\|JSON] [--set-b k=v] \| [--before IMG --after IMG]` | Capture matched before/after screenshots, pixel diffs, state deltas, and `compare.html` (`LUDIC-M17`) |
+| `ludic compare [--steps FILE\|JSON] [--takes FILE\|JSON] [--set-b k=v] \| [--before IMG --after IMG]` | Capture matched 2..N takes, compare two images, or compare multi-frame motion sketches into a synchronized `compare.html` viewer (`LUDIC-M17`, `LUDIC-M19`) |
 | `ludic spend` / `spend-cap` / `spend-plan` / `spend-reserve` / `spend-settle` | `$0`-default AI generation cost controls with human terminal cap authorization, SHA-256 input caching, and timeout locking (`LUDIC-M18`) |
 | `ludic studio --dir <game> --port 4173` | Launch local Ludic Studio browser dashboard and live telemetry bridge |
 | `ludic studio --game-origin http://localhost:5173` | Also accept play data from a game running on its own address |

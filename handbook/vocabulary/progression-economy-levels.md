@@ -151,4 +151,4 @@ How games sustain interest across minutes and sessions through meaningful growth
 - **Related & alternatives:** `VOC-049` (Environmental Storytelling), `VOC-050` (Fail Forward), `SYM-34`.
 - **Applies to:** `dimension: 2d, 3d` | `genres: narrative, rpg, adventure, simulation, cozy` | `feelings: connected, curious, tense, clever` | `stages: 2, 3, 5, 6, 8`
 - **Epistemic tier:** Practitioner heuristic (interactive narrative craft; foldback/state-driven narrative design).
-- **How to evaluate:** Technical: exercise every flag branch plus save/reload persistence. Human: ask players whether choices matched their intent and whether later reactions made them care (`SYM-34`).
+- **How to evaluate:** Technical: exercise every flag branch plus save/reload persistence (optionally track canonical facts, character knowledge boundaries, and voice examples in `starter/templates/narrative-state-ledger.md` for narrative-driven projects). Human: ask players whether choices matched their intent and whether later reactions made them care (`SYM-34`).

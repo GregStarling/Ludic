@@ -89,6 +89,9 @@ Adapt checks to your game's visual format without forcing 3D rules onto 2D games
 - Trim leading silence so the impact transient lands on frame 0 of the gameplay event.
 - Confirm non-clipping loudness (`ludic style-check`) and keep core gameplay readable with audio muted (`LUDIC-F07`).
 
+### Optional Authored Cutscenes, Tutorials & Trailers
+- Only author video or cinematic sequences when they genuinely serve the game; follow [`LUDIC-M19`](motion-sketching.md#7-optional-workflow-authored-cinematics-cutscenes-tutorials--trailers) to block cheaply first, separate appearance from motion guides, keep `$0`-default spend controls (`LUDIC-M18`), and never label generated video as captured gameplay.
+
 ---
 
 ## What Only a Person Can Approve

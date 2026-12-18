@@ -9,7 +9,7 @@ import http from "node:http";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { isTesterId, testerIdFor } from "./privacy.mjs";
-import { assertRecordsWritable, checkDrift, getLudicDir, getStatePath, loadState, validateState } from "./state.mjs";
+import { addPlaytest, assertRecordsWritable, checkDrift, getLudicDir, getStatePath, loadState, validateState } from "./state.mjs";
 import { probeGameProject } from "./probe.mjs";
 import {
   diffVariants,
@@ -19,7 +19,8 @@ import {
   resolveTuningPath,
   validateTuningConfig,
 } from "./tuning.mjs";
-import { cleanPlayedBuild, cleanPlayedTuning, createStamp, stampPath } from "./build-info.mjs";
+import { cleanPlayedBuild, cleanPlayedTuning, createStamp, describePlayedNow, stampPath } from "./build-info.mjs";
+import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { PLAY_SOURCES, analyzePlaytestBundle, ingestPlaytestBundle, isConfirmed } from "./telemetry.mjs";
 import { listPlaytests } from "./score-project.mjs";
 import { evaluateScorecard } from "./scorecard.mjs";
@@ -820,8 +821,9 @@ export function createStudioServer({
 
       if (req.method === "GET" && rawUrl === "/api/telemetry") {
         const liveBundle = buildLiveBundle();
+        const projectGenre = fs.existsSync(getStatePath(absProjectDir)) ? loadState(absProjectDir).project?.genre : undefined;
         const liveAnalysis =
-          liveBundle.sessions.length > 0 ? analyzePlaytestBundle(liveBundle) : null;
+          liveBundle.sessions.length > 0 ? analyzePlaytestBundle(liveBundle, { genre: projectGenre }) : null;
         sendJson(res, 200, {
           live_bundle: liveBundle,
           live_analysis: liveAnalysis,
@@ -833,6 +835,60 @@ export function createStudioServer({
           archived: loadArchivedPlaytests(),
           max_upload_bytes: MAX_UPLOAD_BYTES,
         });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/playtests/note") {
+        const body = await readBody(req, 64 * 1024);
+        const result = locked(() =>
+          addPlaytest(absProjectDir, {
+            observer: body.observer || "creator",
+            testers: body.testers ? Number(body.testers) : 1,
+            hypothesis: body.hypothesis || "",
+            findings: body.findings || "",
+            observations: body.observations,
+            diagnoses: body.diagnoses,
+            preferences: body.preferences,
+            proposed_changes: body.proposed_changes,
+            scene: body.scene,
+            state_summary: body.state_summary,
+            inputs: body.inputs,
+            moment_ref: body.moment_ref,
+            expected_experience: body.expected_experience,
+            contradicts_ai: Boolean(body.contradicts_ai),
+            played: describePlayedNow(absProjectDir),
+          })
+        );
+        sendJson(res, 200, {
+          record: result.record,
+          confirmation_note: `Saved ${result.record.id}. Scorecards count it as human evidence after terminal confirmation: ludic playtest-confirm ${result.record.id}`,
+        });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/playtests/task") {
+        const body = await readBody(req, 64 * 1024);
+        const hasState = fs.existsSync(getStatePath(absProjectDir));
+        const target = body.playtest_id
+          ? String(body.playtest_id)
+          : {
+              findings: body.findings || "",
+              observations: body.observations,
+              diagnoses: body.diagnoses,
+              preferences: body.preferences,
+              proposed_changes: body.proposed_changes,
+              scene: body.scene,
+              state_summary: body.state_summary,
+              inputs: body.inputs,
+              moment_ref: body.moment_ref,
+              expected_experience: body.expected_experience,
+            };
+        const task = buildPlaytestTask(hasState ? absProjectDir : null, target, {
+          maxAttempts: body.max_attempts ? Number(body.max_attempts) : 3,
+          isolatedVariable: body.isolated_variable || "",
+          extraContext: body.extra_context || "",
+        });
+        sendJson(res, 200, task);
         return;
       }
 

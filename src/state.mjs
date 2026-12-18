@@ -696,8 +696,37 @@ function moveBackToStage(state, target, targetDef, reason, keep, observer) {
   return state;
 }
 
+function appendProjectMarkdownLog(projectDir, filename, section) {
+  try {
+    const file = path.join(getLudicDir(projectDir), filename);
+    if (!fs.existsSync(file)) return;
+    const existing = fs.readFileSync(file, "utf8");
+    const prefix = existing.endsWith("\n\n") ? "" : existing.endsWith("\n") ? "\n" : "\n\n";
+    writeFileAtomic(file, existing + prefix + section.trimEnd() + "\n");
+  } catch {
+    // Never fail state persistence because an optional markdown log could not be appended
+  }
+}
+
+function cleanTextList(value) {
+  if (!value) return [];
+  const arr = Array.isArray(value)
+    ? value
+    : String(value)
+        .split(/[;\n]/)
+        .map((s) => s.trim());
+  return arr.map((s) => String(s ?? "").trim()).filter(Boolean);
+}
+
 export function addExperiment(projectDir, exp) {
-  return updateState(projectDir, (state) => {
+  const maxAttempts =
+    exp.max_attempts !== undefined && exp.max_attempts !== null && exp.max_attempts !== ""
+      ? Number(exp.max_attempts)
+      : undefined;
+  if (maxAttempts !== undefined && (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20)) {
+    throw new Error("max_attempts must be a whole number between 1 and 20.");
+  }
+  const result = updateState(projectDir, (state) => {
     const id = exp.id || `EXP-${String(state.experiments.length + 1).padStart(3, "0")}`;
     const record = {
       id,
@@ -705,32 +734,167 @@ export function addExperiment(projectDir, exp) {
       stage: exp.stage ?? state.lifecycle.current_stage,
       hypothesis: exp.hypothesis || "Unspecified hypothesis",
       assumption: exp.assumption || "",
-      variants: exp.variants || [],
+      variants: cleanTextList(exp.variants),
       success_criteria: exp.success_criteria || "",
       outcome: exp.outcome || "planned",
       decision: exp.decision || "pending",
       learning: exp.learning || "",
+      ...(exp.playtest_ref ? { playtest_ref: String(exp.playtest_ref).trim() } : {}),
+      ...(exp.baseline_checkpoint ? { baseline_checkpoint: String(exp.baseline_checkpoint).trim() } : {}),
+      ...(exp.isolated_variable ? { isolated_variable: String(exp.isolated_variable).trim() } : {}),
+      ...(maxAttempts !== undefined ? { max_attempts: maxAttempts } : {}),
+      ...(exp.stop_condition ? { stop_condition: String(exp.stop_condition).trim() } : {}),
+      ...(cleanTextList(exp.regression_checks).length ? { regression_checks: cleanTextList(exp.regression_checks) } : {}),
+      ...(exp.proxy_vs_feel ? { proxy_vs_feel: String(exp.proxy_vs_feel).trim() } : {}),
+      ...(Array.isArray(exp.attempts) ? { attempts: exp.attempts } : {}),
     };
     state.experiments.push(record);
     return { state, record };
   });
+
+  const r = result.record;
+  const md = [
+    `## ${r.id} — ${r.hypothesis} (${r.date})`,
+    `- **Stage:** ${r.stage} | **Outcome:** ${r.outcome} | **Decision:** ${r.decision}`,
+    ...(r.playtest_ref ? [`- **Playtest Ref:** ${r.playtest_ref}`] : []),
+    ...(r.baseline_checkpoint ? [`- **Baseline Checkpoint:** ${r.baseline_checkpoint}`] : []),
+    ...(r.isolated_variable ? [`- **Isolated Variable:** ${r.isolated_variable}`] : []),
+    ...(r.variants.length ? [`- **Variants:** ${r.variants.join("; ")}`] : []),
+    ...(r.success_criteria ? [`- **Success Criteria:** ${r.success_criteria}`] : []),
+    ...(r.max_attempts ? [`- **Attempt Limit:** ${r.max_attempts}${r.stop_condition ? ` | **Stop When:** ${r.stop_condition}` : ""}`] : []),
+    ...(r.learning ? [`- **Learning:** ${r.learning}`] : []),
+  ].join("\n");
+  appendProjectMarkdownLog(projectDir, "EXPERIMENTS.md", md);
+  return result;
+}
+
+/** Logs one bounded refinement attempt against an experiment and enforces max_attempts. */
+export function recordExperimentAttempt(projectDir, id, attempt = {}) {
+  if (!id) throw new Error('Say which experiment, e.g. ludic experiment-attempt EXP-001 --summary "...".');
+  const summary = String(attempt.summary ?? "").trim();
+  if (!summary) throw new Error("An experiment attempt needs --summary TEXT describing what was tried and observed.");
+  return updateState(projectDir, (state) => {
+    const exp = state.experiments.find((e) => e.id === id);
+    if (!exp) throw new Error(`There is no experiment ${id}.`);
+    exp.attempts = Array.isArray(exp.attempts) ? exp.attempts : [];
+    const cap = exp.max_attempts ?? null;
+    if (cap !== null && exp.attempts.length >= cap) {
+      throw new Error(
+        `Experiment ${id} already reached its bounded limit of ${cap} attempt(s). Stop iterating, review evidence with the creator, and run "ludic experiment-conclude ${id}" (keep, revert, or reject_proxy_mismatch).`
+      );
+    }
+    const entry = {
+      number: exp.attempts.length + 1,
+      date: new Date().toISOString().slice(0, 10),
+      summary,
+      ...(attempt.changes ? { changes: String(attempt.changes).trim() } : {}),
+      ...(attempt.metrics ? { metrics: String(attempt.metrics).trim() } : {}),
+      ...(attempt.side_effects ? { side_effects: String(attempt.side_effects).trim() } : {}),
+      ...(attempt.feel_judgment ? { feel_judgment: String(attempt.feel_judgment).trim() } : {}),
+      ...(attempt.checkpoint ? { checkpoint: String(attempt.checkpoint).trim() } : {}),
+    };
+    exp.attempts.push(entry);
+    if (exp.outcome === "planned") exp.outcome = "running";
+    const remaining = cap !== null ? Math.max(0, cap - exp.attempts.length) : null;
+    return { state, record: exp, attempt: entry, remaining_attempts: remaining, budget_reached: remaining === 0 };
+  });
+}
+
+/** Concludes a bounded experiment, preserving proxy-vs-feel rejections and updating linked playtests. */
+export function concludeExperiment(
+  projectDir,
+  id,
+  { outcome, decision, learning = "", proxy_vs_feel, verified_outcome } = {}
+) {
+  if (!id) throw new Error('Say which experiment, e.g. ludic experiment-conclude EXP-001 --decision keep --learning "...".');
+  const validDecisions = ["keep", "revert", "reject_proxy_mismatch", "iterate", "pivot"];
+  if (decision && !validDecisions.includes(decision)) {
+    throw new Error(`Unknown experiment decision "${decision}". Use: ${validDecisions.join(", ")}.`);
+  }
+  const validProxy = ["aligned", "proxy_up_feel_down", "feel_up_proxy_flat"];
+  if (proxy_vs_feel && !validProxy.includes(proxy_vs_feel)) {
+    throw new Error(`Unknown proxy_vs_feel "${proxy_vs_feel}". Use: ${validProxy.join(", ")}.`);
+  }
+  const result = updateState(projectDir, (state) => {
+    const exp = state.experiments.find((e) => e.id === id);
+    if (!exp) throw new Error(`There is no experiment ${id}.`);
+    exp.decision = decision || exp.decision || "keep";
+    exp.outcome =
+      outcome ||
+      (exp.decision === "keep"
+        ? "validated"
+        : exp.decision === "reject_proxy_mismatch"
+          ? "rejected_proxy_mismatch"
+          : exp.decision === "revert"
+            ? "reverted"
+            : "concluded");
+    if (learning) exp.learning = String(learning).trim();
+    if (proxy_vs_feel) exp.proxy_vs_feel = proxy_vs_feel;
+    else if (exp.decision === "reject_proxy_mismatch") exp.proxy_vs_feel = "proxy_up_feel_down";
+    exp.concluded_at = new Date().toISOString().slice(0, 10);
+
+    let updatedPlaytest = null;
+    if (exp.playtest_ref) {
+      const pt = state.playtests.find((p) => p.id === exp.playtest_ref);
+      if (pt) {
+        pt.verified_outcome =
+          String(verified_outcome ?? "").trim() ||
+          `${exp.id} (${exp.decision}${exp.proxy_vs_feel ? `, ${exp.proxy_vs_feel}` : ""}): ${exp.learning || exp.outcome}`;
+        updatedPlaytest = pt;
+      }
+    }
+    return { state, record: exp, updated_playtest: updatedPlaytest };
+  });
+
+  const r = result.record;
+  const note = [
+    `### ${r.id} Conclusion (${r.concluded_at})`,
+    `- **Outcome:** ${r.outcome} | **Decision:** ${r.decision}${r.proxy_vs_feel ? ` | **Proxy vs Feel:** ${r.proxy_vs_feel}` : ""}`,
+    ...(r.learning ? [`- **Learning:** ${r.learning}`] : []),
+    ...(r.decision === "reject_proxy_mismatch" && r.baseline_checkpoint
+      ? [`- **Reversal Note:** Metric improved while feel worsened; revert to \`${r.baseline_checkpoint}\` via \`ludic checkpoint-restore ${r.baseline_checkpoint}\`.`]
+      : []),
+  ].join("\n");
+  appendProjectMarkdownLog(projectDir, "EXPERIMENTS.md", note);
+  return result;
 }
 
 export function addDecision(projectDir, dec) {
-  return updateState(projectDir, (state) => {
+  const protection = dec.protection ? String(dec.protection).trim() : undefined;
+  if (protection && !["protected", "negotiable", "unresolved"].includes(protection)) {
+    throw new Error(`Unknown decision protection "${protection}". Use: protected, negotiable, unresolved.`);
+  }
+  const result = updateState(projectDir, (state) => {
     const id = dec.id || `DEC-${String(state.decisions.length + 1).padStart(3, "0")}`;
     const record = {
       id,
       date: dec.date || new Date().toISOString().slice(0, 10),
       title: dec.title || "Decision",
       decision: dec.decision || "",
-      alternatives: dec.alternatives || [],
+      alternatives: cleanTextList(dec.alternatives),
       rationale: dec.rationale || "",
       status: dec.status || "accepted",
+      ...(protection ? { protection } : {}),
+      ...(dec.supersedes ? { supersedes: String(dec.supersedes).trim() } : {}),
     };
+    if (record.supersedes) {
+      const older = state.decisions.find((d) => d.id === record.supersedes);
+      if (older) older.status = "superseded";
+    }
     state.decisions.push(record);
     return { state, record };
   });
+
+  const r = result.record;
+  const md = [
+    `## ${r.id} — ${r.title} (${r.date})`,
+    `- **Status:** ${r.status}${r.protection ? ` | **Protection:** ${r.protection}` : ""}${r.supersedes ? ` | **Supersedes:** ${r.supersedes}` : ""}`,
+    `- **Decision:** ${r.decision}`,
+    ...(r.alternatives.length ? [`- **Alternatives Considered:** ${r.alternatives.join("; ")}`] : []),
+    ...(r.rationale ? [`- **Rationale:** ${r.rationale}`] : []),
+  ].join("\n");
+  appendProjectMarkdownLog(projectDir, "DECISIONS.md", md);
+  return result;
 }
 
 /** Saves an evaluated scorecard, so Studio can show it and a criterion can cite it. */
@@ -743,10 +907,26 @@ export function addScorecard(projectDir, result) {
 }
 
 export function addPlaytest(projectDir, pt) {
-  if (![pt.observer, pt.findings].every((text) => String(text ?? "").trim())) {
+  const observations = cleanTextList(pt.observations);
+  const findingsText = String(pt.findings ?? "").trim() || observations.join("; ");
+  if (![pt.observer, findingsText].every((text) => String(text ?? "").trim())) {
     throw new Error("A playtest needs who watched (--observer NAME) and what they saw (--findings TEXT).");
   }
-  return updateState(projectDir, (state) => {
+  const diagnoses = cleanTextList(pt.diagnoses);
+  const preferences = cleanTextList(pt.preferences);
+  const proposedChanges = cleanTextList(pt.proposed_changes);
+  const rawCtx = pt.context && typeof pt.context === "object" ? pt.context : {};
+  const context = {
+    ...(rawCtx.scene || pt.scene ? { scene: String(rawCtx.scene ?? pt.scene).trim() } : {}),
+    ...(rawCtx.state_summary || pt.state_summary ? { state_summary: String(rawCtx.state_summary ?? pt.state_summary).trim() } : {}),
+    ...(rawCtx.inputs || pt.inputs ? { inputs: String(rawCtx.inputs ?? pt.inputs).trim() } : {}),
+    ...(rawCtx.moment_ref || pt.moment_ref ? { moment_ref: String(rawCtx.moment_ref ?? pt.moment_ref).trim() } : {}),
+    ...(rawCtx.expected_experience || pt.expected_experience
+      ? { expected_experience: String(rawCtx.expected_experience ?? pt.expected_experience).trim() }
+      : {}),
+  };
+
+  const result = updateState(projectDir, (state) => {
     const id = pt.id || `PT-${String(state.playtests.length + 1).padStart(3, "0")}`;
     const record = {
       id,
@@ -755,8 +935,14 @@ export function addPlaytest(projectDir, pt) {
       observer: pt.observer,
       testers: pt.testers || 1,
       hypothesis: pt.hypothesis || "",
-      findings: pt.findings,
+      findings: findingsText,
       contradicts_ai: Boolean(pt.contradicts_ai),
+      ...(observations.length ? { observations } : {}),
+      ...(diagnoses.length ? { diagnoses } : {}),
+      ...(preferences.length ? { preferences } : {}),
+      ...(proposedChanges.length ? { proposed_changes: proposedChanges } : {}),
+      ...(Object.keys(context).length ? { context } : {}),
+      ...(pt.verified_outcome ? { verified_outcome: String(pt.verified_outcome).trim() } : {}),
       ...(pt.played ? { played: pt.played } : {}),
       ...(pt.played_at ? { played_at: pt.played_at } : {}),
       ...(pt.session_ids?.length ? { session_ids: pt.session_ids } : {}),
@@ -766,6 +952,24 @@ export function addPlaytest(projectDir, pt) {
     state.playtests.push(record);
     return { state, record };
   });
+
+  if (!pt.bundle) {
+    const r = result.record;
+    const md = [
+      `## ${r.id} — Playtest Note (${r.date})`,
+      `- **Observer:** ${r.observer} | **Testers:** ${r.testers} | **Stage:** ${r.stage}${r.contradicts_ai ? " | **Contradicts AI:** yes" : ""}`,
+      ...(r.context?.scene ? [`- **Scene / Moment:** ${r.context.scene}${r.context.moment_ref ? ` (${r.context.moment_ref})` : ""}`] : []),
+      ...(r.context?.expected_experience ? [`- **Expected Experience:** ${r.context.expected_experience}`] : []),
+      ...(r.context?.inputs ? [`- **Inputs / State:** ${r.context.inputs}${r.context.state_summary ? ` — ${r.context.state_summary}` : ""}`] : []),
+      `- **Direct Observations:** ${(r.observations?.length ? r.observations : [r.findings]).join("; ")}`,
+      ...(r.diagnoses?.length ? [`- **Possible Diagnoses (Hypotheses):** ${r.diagnoses.join("; ")}`] : []),
+      ...(r.preferences?.length ? [`- **Subjective Preferences:** ${r.preferences.join("; ")}`] : []),
+      ...(r.proposed_changes?.length ? [`- **Proposed Changes:** ${r.proposed_changes.join("; ")}`] : []),
+      ...(r.verified_outcome ? [`- **Verified Outcome:** ${r.verified_outcome}`] : []),
+    ].join("\n");
+    appendProjectMarkdownLog(projectDir, "PLAYTESTS.md", md);
+  }
+  return result;
 }
 
 /** True when a playtest is evidence about people: it holds play data that a person confirmed, or a person confirmed the note. */

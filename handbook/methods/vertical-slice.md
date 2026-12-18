@@ -59,10 +59,13 @@ Stop adding content immediately and investigate (`LUDIC-P12`, `ludic revisit`) i
 
 ---
 
-## Using the Benchmark as Production Scales
+## Using the Benchmark as a Living Exemplar
 
-Once your golden slice is verified:
+Before scaling content—whether for a solo creator building a 2D game or a team building a 3D world—make the validated slice a **living reference** (`ludic slice` / MCP `ludic_slice` and [`starter/templates/vertical-slice.md`](../../starter/templates/vertical-slice.md)):
 
-- Keep it playable as a **reference scene**—never break it silently while expanding the rest of the game (`ludic feel`, `ludic perf-check --baseline`, `ludic verify-play`).
-- Compare procedural or batch-generated levels against the hand-built slice (`LUDIC-M17`): check navigation clarity, sightlines, scale anchors, and frame pacing.
-- Only unlock bulk asset generation (`LUDIC-M18`) after the vertical slice proves the art style, rig, and performance budget work together in real play.
+- **Experiential & technical criteria:** Record *why* the exemplar succeeds in both player experience and engineering/performance terms, plus the dependencies and tests backing it.
+- **Invariants vs. meaningful variation:** State explicitly what must stay consistent (`--keep-consistent`, e.g. sightline rules, hit-stop cadence, camera clearance) and what must vary across new content (`--vary`, e.g. spatial twist, enemy pairing, environmental hazard) so subsequent AI-assisted content produces genuine variety rather than cosmetic reskins. Track each derivative's planned twist via `ludic content --variation "..."`.
+- **Rejected alternatives (anti-examples):** Log approaches that looked plausible on paper but failed in play (`--rejected "idea => why it failed"`) so future agents do not repeat dead ends.
+- **Independent work against shared references:** Independent levels, encounters, puzzles, or assets can be produced in parallel against the same exemplar invariants, then evaluated before integration.
+- **An approved exemplar never guarantees derivative quality:** Every new level, encounter, asset, or combination still requires individual and cross-system validation (`ludic feel`, `ludic perf-check --baseline`, `ludic verify-play`, `LUDIC-M17`).
+- **Earn the right to scale:** Only unlock bulk content or asset generation (`LUDIC-M18`) after the fundamental mechanic is genuinely enjoyable—more content is never the remedy for a weak core loop.

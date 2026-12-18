@@ -39,7 +39,8 @@
 | `/ludic prompt` | Read `ludic-vocab` + `LUDIC-V00`, run `ludic prompt "<plain English>"` to compose a concise, practitioner-termed prompt ready to copy or execute on `yes`/`run`. |
 | `/ludic vocab` / `/ludic learn` | Read `ludic-vocab` + `LUDIC-V00`, run `ludic vocab` to translate plain English to craft terms, explore possibilities, teach concepts, or draft Mechanic Cards (read-only). |
 | `/ludic verify` | Read `ludic-play` + `LUDIC-M09`, run `ludic verify-play` to test reproducible start, input divergence, and failure recovery. |
-| `/ludic compare` | Read `LUDIC-M17`, run `ludic compare` to generate matched before/after captures, state diffs, and `compare.html`. |
+| `/ludic compare` | Read `LUDIC-M17` / `LUDIC-M19`, run `ludic compare` to generate matched 2..N before/after captures or frame-sequence motion sketches with `compare.html`. |
+| `/ludic sketch` | Read `ludic-sketch` + `LUDIC-M19`, choose the cheapest valid visual/motion sketch (or switch to a playable toy when feel is tested), compare controlled alternatives, or plan an optional cutscene/trailer. |
 | `/ludic spend` | Read `LUDIC-M18`, run `ludic spend` or `ludic spend-plan` (`$0` default cap; only a person raises it via `ludic spend-cap`). |
 
 ## Natural-Language Intent Mapping
@@ -64,6 +65,7 @@
 - *"What is this mechanic called?"* / *"I want jumping to feel forgiving"* / *"Teach me about game mechanics"* / *"What possibilities am I not thinking of?"* → `/ludic vocab` (`LUDIC-V00`).
 - *"Is this actually playable or faked?"* / *"Walk past test"* → `/ludic verify` (`ludic verify-play`, `LUDIC-M09`).
 - *"Compare before and after"* / *"Show both takes side by side"* → `/ludic compare` (`ludic compare`, `LUDIC-M17`).
+- *"Show me what you mean"* / *"Sketch three camera options"* / *"Compare boss attack wind-up timings"* / *"Plan a cutscene or trailer"* → `/ludic sketch` (`LUDIC-M19`).
 - *"How much will generating assets cost?"* → `/ludic spend` (`ludic spend-plan`, `LUDIC-M18`).
 
 ## Non-Slash Fallback

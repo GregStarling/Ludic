@@ -13,6 +13,7 @@
 - **Variants compared:**
   - *Variant A:*
   - *Variant B:*
+- **Representation used (`LUDIC-M19`):** `annotated_frame` | `frame_strip` | `motion_sketch` | `engine_preview` | `playable_toy`
 - **Evaluation method:**
 - **Pre-set success criteria:**
 - **Implementation cost:**
@@ -20,6 +21,7 @@
 ## Evidence
 - **Observations:**
 - **Results:**
+- **What this does NOT establish (`LUDIC-M09`, `LUDIC-M19`):**
 - **Limitations:**
 - **Confidence:** `low` | `medium` | `high`
 

@@ -16,7 +16,7 @@ import { STAGE_DEFINITIONS } from "./stages.mjs";
 import { assertRecordsWritable, getStatePath, registerCheck } from "./state.mjs";
 import { sha256, undoOnFailure, withProjectLock, writeJsonAtomic } from "./store.mjs";
 
-export const EVIDENCE_TYPES = ["ai_design", "automated_technical", "human_playtest", "behavioral_observed", "document"];
+export const EVIDENCE_TYPES = ["ai_design", "designer_judgment", "automated_technical", "human_playtest", "behavioral_observed", "document"];
 /** Checks that Ludic does itself. Imported when they run, because they need the project records too. */
 const BUILT_IN = {
   performance: { name: "perf-check", reads: ["BUDGET.json"], run: async (root) => (await import("./perf.mjs")).checkPerformance(root, { current: true }) },

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "./handbook.mjs";
 import { diagnoseSymptom } from "./diagnose.mjs";
+import { checkIntentConflicts, getProjectIntent } from "./intent.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VOCAB_DIR_REL = path.join("handbook", "vocabulary");
@@ -30,21 +31,23 @@ const FIELD_MAP = {
 
 const STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do", "does", "for",
-  "from", "get", "had", "has", "have", "how", "i", "if", "in", "into", "is", "it",
-  "its", "just", "like", "make", "me", "my", "no", "not", "of", "on", "or", "our",
-  "out", "player", "players", "really", "should", "so", "some", "something", "that",
-  "the", "their", "them", "then", "there", "they", "thing", "things", "this", "to",
-  "too", "up", "us", "want", "way", "we", "what", "when", "where", "which", "who",
-  "why", "will", "with", "without", "would", "you", "your", "game", "games", "feel",
-  "feels", "feeling",
+  "from", "get", "give", "gives", "had", "has", "have", "how", "i", "if", "in", "into",
+  "is", "it", "its", "just", "like", "make", "making", "me", "more", "my", "no", "not",
+  "of", "on", "or", "our", "out", "player", "players", "really", "should", "so", "some",
+  "something", "that", "the", "their", "them", "then", "there", "they", "thing", "things",
+  "this", "to", "too", "up", "us", "want", "way", "we", "what", "when", "where", "which",
+  "who", "why", "will", "with", "without", "would", "you", "your", "game", "games", "feel",
+  "feels", "feeling", "about", "happen", "bad",
 ]);
 
 const SYNONYMS = {
   coyote: ["ledge", "edge", "forgiving", "grace", "late", "jump", "platform"],
   buffer: ["buffering", "early", "landing", "queue", "eaten", "dropped", "ignored"],
-  jump: ["jumping", "hop", "arc", "floaty", "gravity", "air", "fall", "leap"],
+  jump: ["jumping", "hop", "floaty", "gravity", "fall", "leap"],
   movement: ["move", "moving", "locomotion", "slide", "sliding", "ice", "momentum", "friction", "inertia", "acceleration", "turn"],
-  camera: ["view", "framing", "look", "ahead", "dizzy", "nausea", "occlude", "occlusion", "wall", "clip", "perspective", "fov"],
+  weight: ["heavy", "heavier", "heft", "weighty", "weightless", "inertia", "momentum", "follow-through"],
+  camera: ["view", "framing", "look", "ahead", "dizzy", "nausea", "occlude", "occlusion", "wall", "clip", "perspective", "fov", "zoom", "damped", "rigid", "intense"],
+  telegraph: ["windup", "wind-up", "warning", "warn", "anticipate", "anticipation", "recognize", "boss", "incoming", "tell"],
   orthogonal: ["differentiation", "different", "situational", "weapon", "weapons", "upgrade", "upgrades", "distinct", "niche", "stat"],
   dominant: ["repetitive", "same", "optimal", "boring", "spam", "degenerate", "tactic", "depth"],
   random: ["rng", "luck", "chance", "coin", "flip", "uncertainty", "procgen", "procedural", "seed", "seeded"],
@@ -85,6 +88,8 @@ for (const [root, variants] of Object.entries(SYNONYMS)) {
 function stem(word) {
   let w = word;
   if (w.length > 5 && w.endsWith("ing")) w = w.slice(0, -3);
+  else if (w.length > 5 && w.endsWith("iest")) w = w.slice(0, -4) + "y";
+  else if (w.length > 4 && w.endsWith("ier")) w = w.slice(0, -3) + "y";
   else if (w.length > 4 && w.endsWith("ies")) w = w.slice(0, -3) + "y";
   else if (w.length > 4 && w.endsWith("es") && /(s|x|z|ch|sh)es$/.test(w)) w = w.slice(0, -2);
   else if (w.length > 4 && w.endsWith("ed")) w = w.slice(0, -2);
@@ -335,11 +340,24 @@ function scoreConcept(concept, tokens, rawQuery, ctx) {
     else {
       const bareTerm = termL.replace(/\s*\([^)]*\)/g, "").trim();
       const bareAliases = aliasesL.map((a) => a.replace(/\s*\([^)]*\)/g, "").trim());
-      const contained = [...new Set([bareTerm, ...bareAliases])].filter((a) => a.length >= 5 && rawQuery.includes(a));
-      if (contained.length) score += Math.min(40, 28 + contained.length * 4);
+      const phraseHits = [...new Set([bareTerm, ...bareAliases])].filter(
+        (a) => a.includes(" ") && a.length >= 6 && rawQuery.includes(a)
+      );
+      if (phraseHits.length) {
+        score += Math.min(40, 28 + phraseHits.length * 4);
+      } else {
+        const singleHits = [...new Set([bareTerm, ...bareAliases])].filter(
+          (a) => !a.includes(" ") && a.length >= 6 && new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(rawQuery)
+        );
+        if (singleHits.length) score += Math.min(20, 12 + singleHits.length * 3);
+      }
     }
 
     if (soundsL.includes(rawQuery) && rawQuery.length >= 4) score += 26;
+    else if (concept.sounds_like.some((s) => {
+      const sl = s.toLowerCase();
+      return sl.length >= 12 && rawQuery.includes(sl);
+    })) score += 26;
     if (meaningL.includes(rawQuery) && rawQuery.length >= 4) score += 16;
   }
 
@@ -765,12 +783,17 @@ export function readProjectContext(projectDir) {
       return !s || s.toLowerCase() === "unspecified" ? "" : s;
     };
     const stageNum = Number(raw?.lifecycle?.current_stage);
+    const intent = getProjectIntent(projectDir, raw);
+    const vs = raw?.vertical_slice && raw.vertical_slice.name ? raw.vertical_slice : null;
     return {
       name: clean(raw?.project?.name),
       genre: clean(raw?.project?.genre),
       engine: clean(raw?.project?.engine),
       platform: clean(raw?.project?.platform),
       stage: Number.isInteger(stageNum) && stageNum >= 1 && stageNum <= 9 ? stageNum : undefined,
+      intent: intent.has_intent ? intent : null,
+      exemplar: vs,
+      raw_state: raw,
       source_file: stateFile,
     };
   } catch {
@@ -864,7 +887,7 @@ export function composeVocabPrompt(
   const resolved = {
     genre: String(genre ?? "").trim() || projectCtx?.genre || "",
     dimension: String(dimension ?? "").trim().toLowerCase() || "",
-    feeling: String(feeling ?? "").trim() || "",
+    feeling: String(feeling ?? "").trim() || projectCtx?.intent?.player_experience || "",
     stage: stage !== undefined && stage !== null && stage !== "" ? Number(stage) : projectCtx?.stage,
     engine: String(engine ?? "").trim() || projectCtx?.engine || "",
     platform: String(platform ?? "").trim() || projectCtx?.platform || "",
@@ -922,6 +945,14 @@ export function composeVocabPrompt(
     guardrails.push(`${cleanTermName(misfitMatch.term)}: ${misfitMatch.context_warning}${altNote}`);
   }
 
+  const intentCheck =
+    projectCtx?.intent?.has_intent && projectCtx?.raw_state
+      ? checkIntentConflicts(projectCtx.raw_state, trimmedQuery)
+      : { has_conflicts: false, conflicts: [] };
+  for (const conflict of intentCheck.conflicts) {
+    guardrails.push(`Intent tradeoff (${conflict.source_id}): ${conflict.tradeoff_prompt}`);
+  }
+
   const sentences = [];
   const goalSentence = /[.!?]$/.test(trimmedQuery) ? trimmedQuery : `${trimmedQuery}.`;
   sentences.push(contextLine ? `${goalSentence} ${contextLine}` : goalSentence);
@@ -972,9 +1003,48 @@ export function composeVocabPrompt(
         `Inspect the existing code and engine facilities first, reusing what works and avoiding unrelated refactors. As leads to consider, look at ${leads}.`
       );
       sentences.push(
-        "Build or propose the smallest testable version first with key timing/feel values exposed as tunable hypotheses rather than hardcoded guesses, verify behavior and edge cases technically, and report what still needs hands-on human playtesting."
+        "Build or propose the smallest testable version first (or demonstrate 2–3 controlled alternatives via a quick motion sketch or tunable variants) with key timing/feel values exposed as tunable hypotheses rather than hardcoded guesses, verify behavior and edge cases technically, and report what still needs hands-on human playtesting."
       );
     }
+  }
+
+  if (intentCheck.has_conflicts) {
+    const summary = intentCheck.conflicts
+      .slice(0, 2)
+      .map((c) => `${c.source_id} ("${c.title}": ${c.statement})`)
+      .join("; ");
+    sentences.push(
+      `Tradeoff check: this request overlaps with protected project intent — ${summary}. Surface the tradeoff to the creator instead of silently overruling it, or confirm an intentional revision before proceeding.`
+    );
+  }
+
+  if (projectCtx?.intent?.has_intent && effectiveMode !== "learn") {
+    const preserve = projectCtx.intent.protected_commitments
+      .filter((c) => c.kind !== "non_goal")
+      .slice(0, 3)
+      .map((c) => c.title);
+    const avoid = [...projectCtx.intent.not_this_game, ...projectCtx.intent.anti_feelings].slice(0, 3);
+    const parts = [];
+    if (preserve.length) parts.push(`preserve ${joinNatural(preserve)}`);
+    if (avoid.length) parts.push(`avoid ${joinNatural(avoid)}`);
+    if (parts.length) {
+      sentences.push(`Honor creative intent (${parts.join("; ")}), without treating bugs or accessibility barriers as protected choices.`);
+    }
+  }
+
+  if (
+    projectCtx?.exemplar &&
+    effectiveMode === "build" &&
+    (projectCtx.exemplar.invariants?.length || projectCtx.exemplar.variation_axes?.length)
+  ) {
+    const ex = projectCtx.exemplar;
+    const exParts = [];
+    if (ex.invariants?.length) exParts.push(`keep consistent: ${ex.invariants.slice(0, 3).join("; ")}`);
+    if (ex.variation_axes?.length) exParts.push(`vary meaningfully (avoid cosmetic reskins): ${ex.variation_axes.slice(0, 2).join("; ")}`);
+    if (ex.rejected_alternatives?.length) {
+      exParts.push(`avoid rejected approaches like ${ex.rejected_alternatives.slice(0, 2).map((r) => r.idea).join("; ")}`);
+    }
+    sentences.push(`Guide work against living exemplar "${ex.name}" (${exParts.join("; ")}), and validate the new output individually.`);
   }
 
   const promptText = sentences.join(" ");
@@ -1005,6 +1075,8 @@ export function composeVocabPrompt(
     })),
     ...(lookup.explore_next?.length ? { adjacent_terms: lookup.explore_next } : {}),
     ...(lookup.related_symptoms?.length ? { related_symptoms: lookup.related_symptoms } : {}),
+    ...(intentCheck.has_conflicts ? { intent_conflicts: intentCheck.conflicts } : {}),
+    ...(projectCtx?.exemplar?.name ? { exemplar: { name: projectCtx.exemplar.name, invariants: projectCtx.exemplar.invariants || [], variation_axes: projectCtx.exemplar.variation_axes || [] } } : {}),
     guardrails,
   };
 }
