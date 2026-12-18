@@ -25,10 +25,11 @@ Translate experiential goals into concrete, minimal, interacting rules and desig
 - [`LUDIC-P05`](../principles/P05-instructive-failure.md) — Make failure instructive
 - [`LUDIC-P09`](../principles/P09-overlapping-loops.md) — Overlapping gameplay loops
 - [`LUDIC-F01`](../frameworks/mda-and-three-cs.md) & [`LUDIC-F05`](../frameworks/emergence-and-level-design.md)
+- [`LUDIC-V00`](../vocabulary/INDEX.md) — Game Design & Craft Vocabulary Guide (four vocabulary layers, activity vs. decision, feeling-first discovery, outcomes before techniques)
 
 ## 5. Responsibilities (Human vs. AI)
-- **Human:** Chooses core verbs, control feel targets, and genre-specific tradeoffs.
-- **AI:** Drafts interaction matrices, catches isolated mechanics, checks Three Cs, and scopes the smallest viable Stage 4 toy.
+- **Human:** Chooses core verbs, intended feelings, control feel targets, and genre-specific tradeoffs—using plain English without needing textbook terms first (`LUDIC-V00`).
+- **AI:** Translates plain-English intent into craft vocabulary, drafts testable Mechanic Cards separating player-facing behavior from technical implementation options, catches isolated mechanics, checks Three Cs, and scopes the smallest viable Stage 4 toy.
 
 ## 6. Actionable Checklist
 - `S03-C1` Next-ten-seconds loop and primary/secondary verbs specified.
@@ -49,6 +50,7 @@ Translate experiential goals into concrete, minimal, interacting rules and desig
 ## 10. Common Failure Modes
 - Bloated verb lists with empty interaction-matrix cells.
 - Designing mechanics that ignore camera constraints or input friction.
+- Jumping straight to technical implementations (e.g., "add raycasts and GOAP") or magic tuning numbers before agreeing on player-visible behavior, edge cases, and testable acceptance criteria (`LUDIC-V00`).
 
 ## 11. Advancement Criteria
 Required Stage 3 criteria complete; Stage 4 toy hypothesis clearly defined.

@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "./handbook.mjs";
+import { lookupVocabulary, formatVocabulary } from "./vocab.mjs";
 
 function measureText(text) {
   const bytes = Buffer.byteLength(text, "utf8");
@@ -112,6 +113,34 @@ export function measureContextCosts(repoRoot) {
         "skills/ludic/references/ludic-critique.md",
         "handbook/methods/ludic-critic.md",
       ]),
+    },
+    {
+      name: "vocab_targeted_lookup",
+      label: "/ludic vocab targeted retrieval (SKILL + vocab ref + 3 retrieved concepts)",
+      stats: (() => {
+        const base = readFilesTotal(repoRoot, [
+          "skills/ludic/SKILL.md",
+          "skills/ludic/references/ludic-vocab.md",
+        ]);
+        let retrieved = "";
+        try {
+          retrieved = formatVocabulary(
+            lookupVocabulary("jumping off a ledge feels unfair", { limit: 3, repoRoot })
+          );
+        } catch {
+          retrieved = "";
+        }
+        const extra = measureText(retrieved);
+        return {
+          bytes: base.bytes + extra.bytes,
+          lines: base.lines + extra.lines,
+          words: base.words + extra.words,
+          est_tokens_chars4: base.est_tokens_chars4 + extra.est_tokens_chars4,
+          est_tokens_words13: base.est_tokens_words13 + extra.est_tokens_words13,
+          file_count: base.file_count,
+          missing: base.missing,
+        };
+      })(),
     },
     {
       name: "full_handbook_baseline",

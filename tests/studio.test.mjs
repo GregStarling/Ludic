@@ -37,6 +37,23 @@ test("Ludic Studio serves UI, state/probe/tuning/telemetry APIs, runtime assets,
     const probeBody = await probeRes.json();
     assert.equal(probeBody.detected.engine, "web");
 
+    const promptGet = await fetch(`${url}/api/prompt?q=${encodeURIComponent("jumping near ledges feels unfair")}&dimension=2d`);
+    assert.equal(promptGet.status, 200);
+    const promptBody = await promptGet.json();
+    assert.equal(promptBody.context.pulled_from_state, true);
+    assert.equal(promptBody.context.genre, "action");
+    assert.ok(promptBody.matched_terms.some((t) => t.id === "VOC-001"));
+    assert.match(promptBody.prompt_text, /Coyote Time/i);
+
+    const promptPost = await fetch(`${url}/api/prompt`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: url },
+      body: JSON.stringify({ query: "global illumination", dimension: "2d" }),
+    });
+    assert.equal(promptPost.status, 200);
+    const promptPostBody = await promptPost.json();
+    assert.ok(promptPostBody.guardrails.length >= 1);
+
     const tuningGet = await fetch(`${url}/api/tuning`);
     const tuningJson = await tuningGet.json();
     assert.equal(tuningJson.exists, true);

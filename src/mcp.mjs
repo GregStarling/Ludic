@@ -24,6 +24,7 @@ import { checkFeel, playBotsInGame } from "./play-checks.mjs";
 import { verifyPlayability } from "./playability.mjs";
 import { compareImagePairs, compareRuns } from "./compare.mjs";
 import { diagnoseSymptom } from "./diagnose.mjs";
+import { lookupVocabulary, composeVocabPrompt } from "./vocab.mjs";
 import { planGeneration, spendStatus } from "./spend.mjs";
 import { verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
@@ -284,6 +285,48 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: "ludic_vocab",
+    description: "Translate plain-English intent or craft terms into decision-oriented Ludic vocabulary (LUDIC-V00..V07), explore unknown possibilities by feeling/genre/dimension/stage, inspect related concept graphs, and surface context-specific misfit warnings without loading the full handbook.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Plain-English description of desired experience, mechanic, or technical term/alias" },
+        id: { type: "string", description: "Exact vocabulary ID such as VOC-001 or VOC-031" },
+        domain: { type: "string", description: "Optional domain filter (e.g. Controls, Combat, Decisions, Progression, AI, Feel, Visual)" },
+        genre: { type: "string", description: "Optional genre context (e.g. puzzle, platformer, cozy, tactics, roguelite, stealth, narrative)" },
+        dimension: { type: "string", enum: ["2d", "3d"], description: "Optional game dimension context to filter possibilities and flag 2D/3D misfits" },
+        feeling: { type: "string", description: "Optional target feeling (e.g. clever, tense, relaxed, powerful, curious, strategic, precise, creative, connected, delighted)" },
+        stage: { type: "integer", description: "Optional Ludic lifecycle stage (1..9) to flag premature techniques" },
+        related: { type: "string", description: "Explore directly connected concepts around a VOC-XXX ID" },
+        explore: { type: "boolean", description: "Explore tailored possibilities and inapplicable guardrails for the given profile" },
+        as_prompt: { type: "boolean", description: "When true, compose a concise copy-ready AI prompt with matched terms as leads" },
+        mode: { type: "string", enum: ["auto", "build", "diagnose", "audit", "learn"], description: "Prompt framing mode when as_prompt is true (default auto)" },
+        engine: { type: "string", description: "Optional engine name (auto-pulled from ludic/STATE.json when dir is provided)" },
+        dir: { type: "string", description: "Optional project directory for read-only genre/engine/stage auto-pull when as_prompt is true" },
+        limit: { type: "integer", description: "Maximum results (default 5 for search, 6 for explore, 3 for prompt)" },
+      },
+    },
+  },
+  {
+    name: "ludic_prompt",
+    description: "Turn a creator's plain-English game idea or problem into a concise, copy-ready prompt with matched practitioner terms as leads and context guardrails (read-only; auto-pulls genre/engine/stage from ludic/STATE.json when present).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Plain-English description of what the creator wants or what feels wrong" },
+        dir: { type: "string", description: "Optional project directory for read-only genre/engine/stage auto-pull" },
+        genre: { type: "string", description: "Optional genre override" },
+        dimension: { type: "string", enum: ["2d", "3d"], description: "Optional 2D/3D context" },
+        feeling: { type: "string", description: "Optional target feeling" },
+        stage: { type: "integer", description: "Optional Ludic lifecycle stage (1..9) override" },
+        engine: { type: "string", description: "Optional engine override" },
+        mode: { type: "string", enum: ["auto", "build", "diagnose", "audit", "learn"], description: "Prompt framing mode (default auto)" },
+        limit: { type: "integer", description: "Maximum matched craft terms to include (default 3)" },
+      },
+      required: ["query"],
+    },
+  },
+  {
     name: "ludic_spend_status",
     description: "Read the project's external AI generation spend cap ($0 default), billed total, reserved headroom, and cache reuse summary (creates no files if unused).",
     inputSchema: {
@@ -525,14 +568,35 @@ async function executeTool(name, args = {}, context = {}) {
         filtered = filtered.filter((e) => String(e.stages).includes(String(args.stage)));
       }
       if (args.query) {
-        const q = String(args.query).toLowerCase();
-        filtered = filtered.filter(
-          (e) =>
-            e.title.toLowerCase().includes(q) ||
-            e.summary.toLowerCase().includes(q) ||
-            e.content.toLowerCase().includes(q)
-        );
+        const q = String(args.query).toLowerCase().trim();
+        const terms = q.replace(/[^a-z0-9+]+/g, " ").trim().split(/\s+/).filter((w) => w.length >= 2);
+        filtered = filtered
+          .map((e) => {
+            const titleL = e.title.toLowerCase();
+            const sumL = e.summary.toLowerCase();
+            const bodyL = e.content.toLowerCase();
+            let score = 0;
+            if (titleL.includes(q)) score += 20;
+            if (sumL.includes(q)) score += 12;
+            if (bodyL.includes(q)) score += 6;
+            for (const t of terms) {
+              if (titleL.includes(t)) score += 5;
+              if (sumL.includes(t)) score += 3;
+              if (bodyL.includes(t)) score += 1;
+            }
+            return { ...e, _score: score };
+          })
+          .filter((e) => e._score > 0)
+          .sort((a, b) => b._score - a._score || a.id.localeCompare(b.id));
       }
+      const vocabHits = args.query
+        ? lookupVocabulary(args.query, { limit: 3, includeSymptoms: false, repoRoot }).matches.map((m) => ({
+            id: m.id,
+            term: m.term,
+            handbook_id: m.handbook_id,
+            meaning: m.meaning,
+          }))
+        : [];
       return {
         matches: filtered.slice(0, 10).map((e) => ({
           id: e.id,
@@ -541,12 +605,53 @@ async function executeTool(name, args = {}, context = {}) {
           path: e.rel,
           summary: e.summary,
         })),
+        ...(vocabHits.length ? { vocabulary_matches: vocabHits } : {}),
       };
     }
     case "ludic_diagnose": {
       return diagnoseSymptom(args.query || "", {
         discipline: args.discipline,
         id: args.id,
+        limit: args.limit,
+        repoRoot,
+      });
+    }
+    case "ludic_vocab": {
+      if (args.as_prompt) {
+        return composeVocabPrompt(args.query || "", {
+          dir: args.dir || defaultDir,
+          genre: args.genre,
+          dimension: args.dimension,
+          feeling: args.feeling,
+          stage: args.stage,
+          engine: args.engine,
+          mode: args.mode || "auto",
+          limit: args.limit,
+          repoRoot,
+        });
+      }
+      return lookupVocabulary(args.query || "", {
+        id: args.id,
+        domain: args.domain,
+        genre: args.genre,
+        dimension: args.dimension,
+        feeling: args.feeling,
+        stage: args.stage,
+        related: args.related,
+        explore: Boolean(args.explore),
+        limit: args.limit,
+        repoRoot,
+      });
+    }
+    case "ludic_prompt": {
+      return composeVocabPrompt(args.query || "", {
+        dir: args.dir || defaultDir,
+        genre: args.genre,
+        dimension: args.dimension,
+        feeling: args.feeling,
+        stage: args.stage,
+        engine: args.engine,
+        mode: args.mode || "auto",
         limit: args.limit,
         repoRoot,
       });

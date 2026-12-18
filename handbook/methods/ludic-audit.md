@@ -44,7 +44,7 @@ Ludic Audit reviews any existing game—built with or without Ludic, documented 
 13. Technical experience → *Game feel (latency/pacing), Failure quality (stability)*
 14. Missing opportunities → *Distinctiveness, Emergent depth, Core interaction*
 
-*Note:* An absent feature may be deliberate simplicity—distinguish **intentional restraint** from **missing capability**.
+*Note:* An absent feature may be deliberate simplicity—distinguish **intentional restraint** and **inapplicable techniques** from **missing capability**. Never score a game down for omitting mechanics or rendering technologies that do not serve its genre, dimension (2D vs. 3D), aesthetic, platform, or maturity (e.g., never penalize a 2D puzzle or cozy game for lacking 3D global illumination, combat, or multiplayer). When checking Area 14 (*Missing opportunities*), filter candidate possibilities by the game's actual context (`ludic vocab --explore --genre <g> --dimension <2d|3d>`) and run the **Removal Test** (`LUDIC-M03`, `LUDIC-P04`) before proposing new mechanics.
 
 ## The Ten-Second Audit
 

@@ -39,6 +39,8 @@
 | `/ludic bar` | Write the bar for great, test it with players, and see whether the game passed |
 | `/ludic taste` | Show what you like and dislike in games, and record more of it in your own words |
 | `/ludic diagnose` | Map a plain-English complaint to craft vocabulary, root causes, and cheap `$0` experiments (`LUDIC-M13`) |
+| `/ludic prompt` | Turn plain-English intent into a concise, practitioner-termed AI prompt ready to copy or execute on `yes`/`run` (`LUDIC-V00`) |
+| `/ludic vocab` / `/ludic learn` | Translate plain-English intent into craft vocabulary, discover tailored possibilities, learn tradeoffs, or draft a Mechanic Card (`LUDIC-V00`) |
 | `/ludic verify` | Prove reproducible starts, divergent input outcomes, and recovery on the real game (`LUDIC-M09`) |
 | `/ludic compare` | Capture matched before/after frames and state deltas into an HTML viewer (`LUDIC-M17`) |
 | `/ludic spend` | Track `$0`-default AI generation budgets, pre-flight estimates, and cache hits (`LUDIC-M18`) |
@@ -56,6 +58,8 @@
 - *"Compare this version against the previous audit"* → `/ludic audit regression`
 - *"Get my game ready for Steam"* / *"Ship this game"* → `/ludic ship`
 - *"My jump feels floaty"* / *"Something looks wrong"* → `/ludic diagnose`
+- *"Turn this into a prompt to build"* / *"Describe this in game-dev terms for the AI"* → `/ludic prompt`
+- *"What is this mechanic called?"* / *"What possibilities am I not thinking of?"* / *"Teach me game design terms"* → `/ludic vocab`
 - *"Prove this is genuinely playable, not faked"* → `/ludic verify`
 - *"Show before and after side by side"* → `/ludic compare`
 
@@ -104,6 +108,8 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic feel [--save]` | Measure how the real web game answers to inputs, and fail when that changed since the last `--save` |
 | `ludic replay <recording.json> [--variant B]` | Repeat a recorded run, or see what another variant changes in it |
 | `ludic diagnose [<query>] [--discipline TEXT] [--id SYM-XX]` | Search the Diagnostic Field Guide (`LUDIC-M13`) by symptom, discipline, or ID |
+| `ludic prompt "<plain English>" [--genre TEXT] [--dimension 2d\|3d] [--stage N] [--engine TEXT] [--mode auto\|build\|diagnose\|audit\|learn] [--dir .] [--json]` | Turn plain-English intent into a concise copy-ready prompt with matched craft terms as leads, auto-pulling genre/engine/stage from `ludic/STATE.json` read-only |
+| `ludic vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d\|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--prompt]` | Search or explore the Game Design & Craft Vocabulary (`LUDIC-V00`–`V07`), surface tradeoffs, flag inapplicable techniques, or compose a prompt (`--prompt`) |
 | `ludic verify-play [--spec FILE\|JSON] [--seed N]` | Verify reproducible start, intended vs. alternative input divergence, and failure recovery (`LUDIC-M09`) |
 | `ludic compare [--steps FILE\|JSON] [--set-b k=v] \| [--before IMG --after IMG]` | Capture matched before/after screenshots, pixel diffs, state deltas, and `compare.html` (`LUDIC-M17`) |
 | `ludic spend` / `spend-cap` / `spend-plan` / `spend-reserve` / `spend-settle` | `$0`-default AI generation cost controls with human terminal cap authorization, SHA-256 input caching, and timeout locking (`LUDIC-M18`) |

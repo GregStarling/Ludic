@@ -19,7 +19,7 @@ Every Markdown file under `handbook/` uses YAML frontmatter with:
 ---
 id: LUDIC-P03
 title: Build a Toy Before Building a Game
-category: principle   # overview | philosophy | sources | architecture | framework | principle | lifecycle | method
+category: principle   # overview | philosophy | sources | architecture | framework | principle | lifecycle | method | vocabulary
 license: CC-BY-4.0
 stages: [3, 4]        # applicable lifecycle stages 1..9
 summary: One-sentence description for search indexes and progressive disclosure.
@@ -43,4 +43,5 @@ summary: One-sentence description for search indexes and progressive disclosure.
 - `handbook/principles/<slug>.md` → `/principles/<slug>`
 - `handbook/lifecycle/<slug>.md` → `/lifecycle/<slug>`
 - `handbook/methods/<slug>.md` → `/methods/<slug>`
+- `handbook/vocabulary/<slug>.md` → `/vocabulary/<slug>`
 - Stable ID redirect support: `/id/LUDIC-P03` → `/principles/P03-toy-before-game`

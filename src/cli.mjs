@@ -83,6 +83,7 @@ import { playSteps } from "./play-host.mjs";
 import { checkFeel, playBotsInGame, replayInGame } from "./play-checks.mjs";
 import { startMcpStdioServer } from "./mcp.mjs";
 import { diagnoseSymptom, formatDiagnosis } from "./diagnose.mjs";
+import { lookupVocabulary, formatVocabulary, composeVocabPrompt } from "./vocab.mjs";
 import { verifyPlayability } from "./playability.mjs";
 import { compareImagePairs, compareRuns } from "./compare.mjs";
 import { askAboutSpendCap, planGeneration, reserveGeneration, setSpendCap, settleGeneration, spendStatus } from "./spend.mjs";
@@ -93,7 +94,7 @@ import { STORES, prepareStore } from "./stores.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const SWITCHES = new Set(["all", "allow-remote", "capture", "compare", "contradicts-ai", "force", "give-up", "help", "json", "mcp", "no-save", "override", "reject", "release", "save", "shared-state", "version", "window"]);
+const SWITCHES = new Set(["all", "allow-remote", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "json", "mcp", "no-save", "override", "prompt", "reject", "release", "save", "shared-state", "version", "window"]);
 const REPEATABLE = new Set(["game-origin", "input", "path", "serve"]);
 
 /** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
@@ -280,6 +281,10 @@ Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts 
       Plays a recording again. With --variant it says when and how the run would differ.
   diagnose [<query>] [--discipline TEXT] [--id SYM-XX] [--limit N] [--json]
       Searches the Diagnostic Field Guide (LUDIC-M13) by plain-English symptom, craft discipline, or symptom ID.
+  vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--prompt] [--mode auto|build|diagnose|audit|learn] [--engine TEXT] [--dir .] [--limit N] [--json]
+      Translates plain-English intent or craft terms into decision-oriented vocabulary (LUDIC-V00..V07), explores unknown possibilities, flags inapplicable techniques, or composes a copy-ready AI prompt (--prompt).
+  prompt <plain-English description> [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--engine TEXT] [--mode auto|build|diagnose|audit|learn] [--dir .] [--limit N] [--json]
+      Shorthand for "ludic vocab --prompt": turns plain-English intent into a concise, copy-ready prompt with practitioner terms as leads, auto-pulling genre/engine/stage from ludic/STATE.json when present.
   verify-play [--spec FILE|JSON] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Verifies reproducible start, intended vs. alternative input divergence, and failure recovery (LUDIC-M09).
   compare [--steps FILE|JSON] [--seed N] [--variant-a NAME] [--variant-b NAME] [--set-a name=number,...] [--set-b name=number,...] [--label-a TEXT] [--label-b TEXT] [--before IMG --after IMG] [--title TEXT] [--evidence-kind KIND] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
@@ -988,6 +993,56 @@ async function main() {
       });
       if (flags.json) console.log(JSON.stringify(res, null, 2));
       else console.log(formatDiagnosis(res));
+      break;
+    }
+    case "vocab": {
+      const query = positional.slice(1).join(" ");
+      if (flags.prompt) {
+        const res = composeVocabPrompt(query, {
+          dir,
+          genre: flags.genre,
+          dimension: flags.dimension,
+          feeling: flags.feeling,
+          stage: flags.stage === undefined ? undefined : Number(flags.stage),
+          engine: flags.engine,
+          platform: flags.platform,
+          mode: flags.mode || "auto",
+          limit: flags.limit === undefined ? undefined : Number(flags.limit),
+        });
+        if (flags.json) console.log(JSON.stringify(res, null, 2));
+        else console.log(res.prompt_text);
+        break;
+      }
+      const res = lookupVocabulary(query, {
+        id: flags.id,
+        domain: flags.domain,
+        genre: flags.genre,
+        dimension: flags.dimension,
+        feeling: flags.feeling,
+        stage: flags.stage === undefined ? undefined : Number(flags.stage),
+        related: flags.related,
+        explore: Boolean(flags.explore),
+        limit: flags.limit === undefined ? undefined : Number(flags.limit),
+      });
+      if (flags.json) console.log(JSON.stringify(res, null, 2));
+      else console.log(formatVocabulary(res));
+      break;
+    }
+    case "prompt": {
+      const query = positional.slice(1).join(" ");
+      const res = composeVocabPrompt(query, {
+        dir,
+        genre: flags.genre,
+        dimension: flags.dimension,
+        feeling: flags.feeling,
+        stage: flags.stage === undefined ? undefined : Number(flags.stage),
+        engine: flags.engine,
+        platform: flags.platform,
+        mode: flags.mode || "auto",
+        limit: flags.limit === undefined ? undefined : Number(flags.limit),
+      });
+      if (flags.json) console.log(JSON.stringify(res, null, 2));
+      else console.log(res.prompt_text);
       break;
     }
     case "verify-play": {

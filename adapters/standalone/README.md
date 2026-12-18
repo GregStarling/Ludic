@@ -3,7 +3,7 @@
 Ludic requires **zero AI tools** to be useful. Every framework, principle, stage checklist, rubric, and template stands on its own in plain Markdown.
 
 ## 1. Learn Game Design Craft
-Start at [`handbook/INDEX.md`](../../handbook/INDEX.md). Read [`PHILOSOPHY.md`](../../handbook/PHILOSOPHY.md), then pick principles (`LUDIC-P01`–`P13`) or frameworks (`LUDIC-F01`–`F07`) matching your current design problem.
+Start at [`handbook/INDEX.md`](../../handbook/INDEX.md). Read [`PHILOSOPHY.md`](../../handbook/PHILOSOPHY.md), browse [`handbook/vocabulary/INDEX.md`](../../handbook/vocabulary/INDEX.md) (`LUDIC-V00`–`V07`) to translate ideas into craft terms and discover possibilities, or pick principles (`LUDIC-P01`–`P13`) and frameworks (`LUDIC-F01`–`F07`) matching your current design problem.
 
 ## 2. Create a New Game
 Copy [`starter/project/`](../../starter/project/) into a `ludic/` folder inside your game repository (or run `node /path/to/Ludic/bin/ludic.mjs init --dir /path/to/game`).

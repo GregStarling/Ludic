@@ -34,6 +34,16 @@ const SYNONYMS = {
   dead: ["empty", "copied", "sterile", "artificial", "silent"],
   unfair: ["cheap", "instant", "unavoidable", "telegraph"],
   clipped: ["clipping", "tunneling", "wall", "stuck", "snag"],
+  puzzle: ["guessing", "unsolvable", "aha", "clue", "stuck", "hint", "undo"],
+  money: ["gold", "currency", "inflation", "prices", "sink", "faucet", "resources", "oversupply"],
+  grind: ["grinding", "farming", "chore", "rewards", "progression", "checklist"],
+  story: ["choices", "hollow", "dialogue", "promise", "branching", "cosmetic", "forgotten"],
+  ai: ["omniscient", "guards", "clump", "pathfinding", "navmesh", "stealth", "npc"],
+  multiplayer: ["online", "jumpy", "jitter", "rubber", "banding", "netcode", "desync", "latency"],
+  rhythm: ["beat", "sync", "calibration", "timing", "early", "late", "bluetooth"],
+  colorblind: ["colors", "muted", "captions", "assist", "remap", "fatigue", "accessibility"],
+  lighting: ["flat", "interior", "interiors", "detached", "floating", "contact", "shadows", "ao"],
+  popin: ["pop", "pops", "lod", "tiling", "repeating", "terrain", "distant", "impostor"],
 };
 
 const SYNONYM_LOOKUP = new Map();
@@ -42,13 +52,25 @@ for (const [root, variants] of Object.entries(SYNONYMS)) {
   for (const v of variants) SYNONYM_LOOKUP.set(v, [root, ...variants]);
 }
 
+const STOP_WORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do", "does", "for",
+  "from", "get", "has", "have", "how", "if", "in", "into", "is", "it", "its", "just",
+  "like", "make", "making", "me", "my", "of", "on", "or", "our", "out", "player",
+  "players", "really", "should", "so", "some", "something", "that", "the", "their",
+  "them", "then", "there", "they", "this", "to", "too", "want", "way", "we", "what",
+  "when", "where", "which", "who", "why", "will", "with", "without", "would", "you",
+  "your", "game", "games", "feel", "feels", "feeling",
+]);
+
 function tokenize(text) {
-  return String(text ?? "")
+  const raw = String(text ?? "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(/\s+/)
     .filter((w) => w.length >= 2);
+  const filtered = raw.filter((w) => !STOP_WORDS.has(w));
+  return filtered.length ? filtered : raw;
 }
 
 /** Parses handbook/methods/diagnostic-field-guide.md into disciplines and symptom records. */

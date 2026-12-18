@@ -271,6 +271,24 @@ Use this guide to move from a raw symptom to a testable hypothesis:
 - **Remedies & tradeoffs:** Enforce one integer `pixel_scale` across sprites/UI, use nearest-neighbor sampling without mipmap blur, and snap camera/sprites to the pixel grid (or render to a low-res integer render target). *Tradeoff:* Strict pixel snapping at low resolutions can make slow movement look stepped unless upscaled cleanly at 1080p+.
 - **How to verify:** `ludic style-check` passes `pixel_scale` across all sprites, and slow diagonal camera pans show zero shimmer in `ludic compare`.
 
+### SYM-39: "Interiors look flat or objects seem to float detached from the floor"
+- **Also sounds like:** artificial lighting, pitch-black shadows, objects floating, no grounding, disconnected props, flat room
+- **Craft vocabulary:** Contact shadows, ambient occlusion (baked AO / SSAO / GTAO), global illumination (baked lightmaps + light probes / IBL), motivated lighting, drop/blob shadow (`VOC-072`, `VOC-073`, `VOC-074`).
+- **Competing root causes:** Missing contact shadow or blob shadow beneath objects/characters; zero indirect bounce or sky-light fill leaving shadowed faces pitch black; shadow-map bias set too high causing detached shadows (*peter-panning*); uniform unmotivated ambient light flattening form.
+- **Diagnostic questions:** Put one prop on a plain floor under your normal camera—is there a subtle darkening right where it touches the ground? Are shadowed walls readable or crushed black?
+- **Cheapest experiment ($0):** Test adding a simple grounded contact/blob shadow or baked AO + one low-intensity sky/fill light (`VOC-073`, `VOC-074`) on Variant B before reaching for dynamic global illumination or ray tracing.
+- **Remedies & tradeoffs:** Start with motivated key lighting + subtle sky/IBL fill + contact/blob shadow (or baked lightmaps + light probes on mobile/web). *Tradeoff:* Dynamic GI (`SSGI`/`DDGI`/`Lumen`) and ray-traced AO cost heavy GPU time and are inappropriate for 2D, stylized, or modest hardware.
+- **How to verify:** Compare identical camera angles in `ludic compare` and verify `p95_ms` stays inside `ludic/BUDGET.json` on the weakest target device (`ludic perf-check`).
+
+### SYM-40: "Distant geometry pops in suddenly or terrain textures repeat visibly"
+- **Also sounds like:** LOD pop-in, texture tiling grid, repeated ground pattern, sudden tree swap, billboard snap
+- **Craft vocabulary:** Level of detail (LOD / HLOD), dithered LOD transition, impostors, anti-tiling / stochastic texturing, triplanar mapping, macro noise / vertex blending (`VOC-076`, `VOC-077`, `VOC-078`).
+- **Competing root causes:** LOD distance thresholds are too close to the player camera without hysteresis or cross-fade/dithering; single small tileable ground texture lacks macro color/roughness variation or vertex-blended layers; steep cliff faces stretch planar UVs without triplanar projection.
+- **Diagnostic questions:** At what camera distance does the pop occur, and does the silhouette jump abruptly? From medium height, can you trace an obvious repeating checkerboard grid across the terrain?
+- **Cheapest experiment ($0):** Push the LOD0→LOD1 distance slightly back (or enable dithered LOD cross-fade) and blend one macro roughness/tint layer over the terrain in Variant B; compare on a straight approach run (`ludic compare`).
+- **Remedies & tradeoffs:** Tune LOD thresholds with hysteresis/dithered fades, break tiling with macro noise, decals, or 2-layer vertex/height blending, and reserve triplanar shaders for steep cliffs. *Tradeoff:* Higher LOD distances and multi-layer blending increase vertex/fragment cost—verify against `ludic/BUDGET.json`.
+- **How to verify:** Capture a smooth forward approach pan (`ludic compare`) checking for visible jumps, and confirm frame pacing via `ludic perf-check`.
+
 ---
 
 ## Audio & Spatial Presence
@@ -340,3 +358,87 @@ Use this guide to move from a raw symptom to a testable hypothesis:
 - **Cheapest experiment ($0):** Run `ludic verify-play` (`LUDIC-M09`) testing reproducible start, intended path, walk-past/refusal path, and failure recovery—all through ordinary controls.
 - **Remedies & tradeoffs:** Strip away automatic camera tours and canned sequences; build one honest graybox verb with two meaningful choices, a real miss state, and instant reset before adding any more art (`LUDIC-P03`, `LUDIC-P08`). *Tradeoff:* Stepping back from polished visuals to graybox feels humbling, yet saves weeks of wasted production.
 - **How to verify:** `ludic verify-play` passes divergence and recovery checks, and an unguided human plays, fails, recovers, and understands the controls (`LUDIC-M09`, `LUDIC-P11`).
+
+---
+
+## Puzzles, Strategy & Economies
+
+### SYM-31: "Puzzles feel like blind guessing or players cannot solve them without help"
+- **Also sounds like:** unfair puzzle, opaque rules, trial and error, stuck on puzzle, unsolvable generated level, no aha moment
+- **Craft vocabulary:** Insight puzzle, constraint readability, affordance/signifier, undo/rewind, graduated hint, solver validation, Kishōtenketsu scaffolding (`VOC-035`, `VOC-036`, `VOC-038`).
+- **Competing root causes:** A required rule or state interaction was never demonstrated safely before being tested (`SYM-19`); legal vs. illegal connections lack clear visual signifiers; generated puzzle has no valid solution; extraneous red-herring pieces overload working memory (`LUDIC-F03`).
+- **Diagnostic questions:** Can a first-time player explain *why* their last move failed or succeeded? Have you verified that every generated or authored state actually has a clean solution?
+- **Cheapest experiment ($0):** Run a solver or hand-verify solvability first, then strip one non-essential piece and add immediate connection/legality preview feedback in Variant B before adding a hint button.
+- **Remedies & tradeoffs:** Teach one rule per tiny introductory room, preview valid interactions immediately, add multi-step undo (`VOC-038`), and validate procedural puzzles with a deterministic solver + fallback (`VOC-035`). *Tradeoff:* Heavy automatic hints rob the "aha" breakthrough—fix rule legibility first, then offer graduated optional nudges.
+- **How to verify:** Verify deterministic solvability and undo state restoration, then silently observe a fresh tester (`LUDIC-P11`) noting where they deduce vs. guess.
+
+### SYM-32: "Players have so much money or resources that prices stop mattering"
+- **Also sounds like:** economy inflation, meaningless gold, resource oversupply, buy everything, broken shop, infinite money loop
+- **Craft vocabulary:** Resource economy, sources (faucets) vs. sinks, scarcity, opportunity cost, exchange conversion, upkeep (`VOC-044`, `VOC-033`).
+- **Competing root causes:** Recurring income (faucets) grows exponentially while meaningful spending options (sinks) run dry; a repeatable buy/craft/sell conversion prints infinite currency; upgrades are purely additive with no opportunity cost or competing needs.
+- **Diagnostic questions:** At minute 10 or mid-game, does the player still have to choose between two appealing purchases—or can they afford everything in the shop at once?
+- **Cheapest experiment ($0):** Log net currency earned vs. spent per stage across 20 runs (`ludic sim`), then test adding one meaningful recurring or situational sink (or tightening one faucet) in Variant B.
+- **Remedies & tradeoffs:** Audit every faucet and sink, block infinite conversion loops, and offer competing situational sinks (consumables, rerolls, build pivots, optional risk wagers). *Tradeoff:* Harsh mandatory upkeep taxes feel like chores in relaxed games—prefer appealing voluntary tradeoffs over punitive drains.
+- **How to verify:** Confirm net resource trajectories stay bounded across simulated mid/late runs (`ludic sim`), and check whether human players pause to weigh purchases.
+
+### SYM-33: "Progression feels like a boring grind or players rush rewards and ignore the game"
+- **Also sounds like:** repetitive farming, chore loop, extrinsic trap, forced grinding, checklist fatigue, meta-progression wall
+- **Craft vocabulary:** Intrinsic vs. extrinsic motivation, horizontal vs. vertical progression, grind, skill progression, toy removal test (`VOC-042`, `VOC-046`, `LUDIC-P03`).
+- **Competing root causes:** Core 10-second interaction is weak without progress bars; enemies/levels scale vertically so players must farm stats before skill can win; rewards pay out faster for safe repetitive behavior than for engaging play.
+- **Diagnostic questions:** If you temporarily hide XP, gold, achievements, and daily quests, do testers still enjoy playing for two minutes?
+- **Cheapest experiment ($0):** Run the **removal test** (`LUDIC-P03`, `LUDIC-M03`): strip rewards in a safe test build and watch what players voluntarily repeat—or replace one "+10% damage" upgrade with a distinct horizontal tool (`VOC-031`).
+- **Remedies & tradeoffs:** Fix the core verb first (`LUDIC-P02`), favor horizontal unlocks that open new decisions over raw stat gates, and align scoring/rewards with expressive play. *Tradeoff:* Removing familiar XP bars can surprise RPG players—keep clear milestones tied to mastery or discovery rather than repetition.
+- **How to verify:** Compare voluntary engagement with rewards deemphasized, and verify new unlocks expand viable playstyles without obsoleting starter tools.
+
+### SYM-34: "Story choices feel hollow, misleading, or forgotten later"
+- **Also sounds like:** fake branching, dialogue mismatch, character didn't say what I meant, cosmetic choices, forgotten promise
+- **Craft vocabulary:** Narrative agency, state flags, conditional/reactive dialogue, delayed consequences, convergence/foldback (`VOC-051`).
+- **Competing root causes:** Choice labels summarize tone poorly so the spoken line surprises the player; choices immediately merge back with zero tracked state flag or reactive acknowledgment; consequences happen so late players forgot the choice.
+- **Diagnostic questions:** Pick two different dialogue options in the same scene—what visibly, mechanically, or relationally differs within the next few minutes and in a later scene?
+- **Cheapest experiment ($0):** Build a 2-scene state table tracking one concrete promise/flag (`accepted`, `declined`, `kept`, `broken`) with one unmistakable reaction per state before expanding your dialogue system.
+- **Remedies & tradeoffs:** Match prompt wording faithfully to intent, use state flags + convergence (foldback) so branches stay maintainable while characters genuinely remember past choices, and reflect consequences through world/NPC behavior rather than only a single line. *Tradeoff:* Full divergent plot trees explode scope—deep reactive state within a converged spine usually feels richer.
+- **How to verify:** Exercise every branch path plus save/reload persistence, and ask testers whether choices felt honest and consequential.
+
+---
+
+## Enemies, NPCs & Multiplayer
+
+### SYM-35: "Enemies feel omniscient, or NPCs clump together and get stuck"
+- **Also sounds like:** AI cheats, guards magically know where I am, enemies stuck in doorway, crowded NPCs, dumb pathfinding
+- **Craft vocabulary:** Perception system (line of sight / noise radius), suspicion & investigation state, last known position, finite state machine (FSM), navmesh, local avoidance / separation (`VOC-052`, `VOC-053`, `VOC-054`).
+- **Competing root causes:** Agents read the player's true coordinates directly instead of bounded sight/sound perception and last-known position; pathfinding ignores dynamic obstacles or lacks local separation/avoidance so agents wedge in doorways; overly complex AI hides unreadable transitions.
+- **Diagnostic questions:** If you break line of sight behind a wall and move quietly, does the enemy search where it last saw you or walk straight to your new hiding spot? Draw agent paths in a doorway—do they fight for the same point?
+- **Cheapest experiment ($0):** Draw perception cones, last-known-position markers, and navmesh paths in a single test room; test a simple 4-state FSM (`patrol → suspect → investigate → return`) plus basic local separation force (`VOC-052`, `VOC-054`).
+- **Remedies & tradeoffs:** Restrict NPCs to explicit sensory inputs and last-known positions, signal state shifts audibly/visibly, and separate global route finding (navmesh/A*) from local crowd separation. *Tradeoff:* Strict perception can look briefly oblivious if hearing/peripheral vision are too narrow—tune and telegraph detection clearly.
+- **How to verify:** Test broken sightlines, distractions, interrupted searches, and 10 agents passing a doorway (`ludic verify-play`), then confirm human players can read and outsmart patrols fairly.
+
+### SYM-36: "Online player movement looks jumpy, or remote hits feel unfair"
+- **Also sounds like:** network jitter, rubber-banding, teleporting players, laggy hits, shot behind cover, multiplayer desync
+- **Craft vocabulary:** Network latency & jitter, server authority, client-side prediction, reconciliation, snapshot interpolation, lag compensation (`VOC-058`).
+- **Competing root causes:** Remote entities snap directly to raw arriving packets without snapshot interpolation; local input waits a full round-trip before moving (missing client-side prediction); client and server disagree on physics timestep or collision causing constant reconciliation snaps; uncompensated delay makes hit registration diverge from what the player saw.
+- **Diagnostic questions:** Does jitter happen only on remote players (interpolation) or on your own character (prediction/reconciliation mismatch)? Does it reproduce at 0 ms local loopback or only under 100 ms artificial latency?
+- **Cheapest experiment ($0):** Add deterministic network emulation (e.g., 100 ms delay + 20 ms jitter + 2% loss) on a two-client local test before tuning gameplay, and log server vs. predicted client state deltas.
+- **Remedies & tradeoffs:** Use fixed timesteps across client/server, interpolate remote snapshots smoothly, predict local inputs with gentle error smoothing, and explicitly choose lag-compensation tradeoffs for the genre. *Tradeoff:* Deeper interpolation buffers smooth remote motion at the cost of extra visual delay; never add networking before proving multiplayer value locally (`VOC-057`).
+- **How to verify:** Test under simulated latency/jitter/loss and confirm smooth remote motion, bounded reconciliation corrections, and agreed hit rules.
+
+---
+
+## Accessibility & Timing
+
+### SYM-37: "Rhythm or timed inputs miss even when the player swears they hit on beat"
+- **Also sounds like:** off-beat timing, audio sync drift, rhythm misses, Bluetooth delay, early/late unclear
+- **Craft vocabulary:** Audio-clock synchronization, beat map, timing window, input/display latency, latency calibration, redundant cues (`VOC-030`, `VOC-068`).
+- **Competing root causes:** Note evaluation tracks `dt`/frame counts that drift from actual audio playback time; uncalibrated speaker/Bluetooth/display latency shifts perceived beats by 50–200 ms; feedback only says "Miss" without showing whether the player was early or late.
+- **Diagnostic questions:** Log raw `inputTime - beatAudioTime` in milliseconds over 20 taps—are misses clustered consistently early/late (calibration/sync offset) or scattered wildly (timing window/clarity)?
+- **Cheapest experiment ($0):** Print millisecond early/late offsets on a 10-beat test strip anchored directly to the audio engine's playback clock, and add a simple offset calibration slider before changing difficulty.
+- **Remedies & tradeoffs:** Anchor beats to the actual audio clock, expose audio/visual offset calibration, display clear early/late feedback (without relying on color or audio alone), and offer adjustable timing windows (`VOC-066`). *Tradeoff:* Wide assist windows lower competitive score precision—keep default and assist modes clearly labeled.
+- **How to verify:** Test just inside/outside windows, pause/resume sync, and wired vs. wireless audio; confirm testers can tell early from late and adjust smoothly.
+
+### SYM-38: "Players can't distinguish colors, miss audio-only warnings, or struggle with holds and timing"
+- **Also sounds like:** colorblind unreadable, hard to play muted, hand fatigue from holding button, too fast to react, dizzying effects
+- **Craft vocabulary:** Redundant cues (shape/pattern/label + color), captions/visual audio cues, input remapping, hold/toggle alternative, assist mode, reduced motion (`VOC-066`, `VOC-067`, `VOC-068`, `VOC-069`, `LUDIC-F07`).
+- **Competing root causes:** Teams, puzzle pieces, or readiness rely solely on hue (e.g., red vs. green); hazards telegraph only by sound; actions require continuous button holds or rapid mashing; high-speed timing has no optional speed/window assist; camera shake/flashes have no comfort toggle.
+- **Diagnostic questions:** Play one full round in grayscale with audio muted and one hand on the keyboard—what essential information disappears or causes strain?
+- **Cheapest experiment ($0):** Inspect a grayscale screenshot (`ludic compare`) and run `ludic style-check` for contrast/text scale; add distinct icons/shapes to color-coded items and a hold-to-toggle option in Variant B.
+- **Remedies & tradeoffs:** Pair every color cue with shape/symbol/contrast, pair critical sounds with visual cues/captions, support action remapping + hold/toggle, and provide transparent comfort/assist toggles (`LUDIC-F07`). *Tradeoff:* Retrofitting remapping and redundant UI late costs more than building abstract bindings and shape-distinct silhouettes from Stage 4.
+- **How to verify:** Verify `ludic style-check` contrast/text checks, full playability muted and in grayscale, working remapping/reduced-motion toggles, and test with diverse human players.

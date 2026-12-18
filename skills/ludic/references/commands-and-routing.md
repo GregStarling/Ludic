@@ -36,6 +36,8 @@
 | `/ludic bar` | Read `ludic-playtest` + `LUDIC-M10`, run `ludic bar` and do the next step it names with the user. A person confirms results and overrides. |
 | `/ludic taste` | Read `LUDIC-M11`, run `ludic taste`, and note what the user likes, dislikes or overrules with `ludic taste-add`. They confirm it in their own terminal. |
 | `/ludic diagnose` | Read `ludic-diagnose` + `LUDIC-M13`, run `ludic diagnose "<symptom>"` to map complaints to causes and cheap `$0` experiments. |
+| `/ludic prompt` | Read `ludic-vocab` + `LUDIC-V00`, run `ludic prompt "<plain English>"` to compose a concise, practitioner-termed prompt ready to copy or execute on `yes`/`run`. |
+| `/ludic vocab` / `/ludic learn` | Read `ludic-vocab` + `LUDIC-V00`, run `ludic vocab` to translate plain English to craft terms, explore possibilities, teach concepts, or draft Mechanic Cards (read-only). |
 | `/ludic verify` | Read `ludic-play` + `LUDIC-M09`, run `ludic verify-play` to test reproducible start, input divergence, and failure recovery. |
 | `/ludic compare` | Read `LUDIC-M17`, run `ludic compare` to generate matched before/after captures, state diffs, and `compare.html`. |
 | `/ludic spend` | Read `LUDIC-M18`, run `ludic spend` or `ludic spend-plan` (`$0` default cap; only a person raises it via `ludic spend-cap`). |
@@ -58,6 +60,8 @@
 - *"I don't like this"* / *"I prefer the other one"* / *"Remember that I hate this"* → `/ludic taste`.
 - *"Show me some options"* → several versions with `ludic options-new`, only the best shown (`LUDIC-M11`).
 - *"Something feels off"* / *"My jump feels floaty"* / *"It looks like a miniature"* → `/ludic diagnose` (`LUDIC-M13`).
+- *"Turn this into a prompt for the AI"* / *"Help me describe this mechanic so the AI can build it"* → `/ludic prompt` (`LUDIC-V00`).
+- *"What is this mechanic called?"* / *"I want jumping to feel forgiving"* / *"Teach me about game mechanics"* / *"What possibilities am I not thinking of?"* → `/ludic vocab` (`LUDIC-V00`).
 - *"Is this actually playable or faked?"* / *"Walk past test"* → `/ludic verify` (`ludic verify-play`, `LUDIC-M09`).
 - *"Compare before and after"* / *"Show both takes side by side"* → `/ludic compare` (`ludic compare`, `LUDIC-M17`).
 - *"How much will generating assets cost?"* → `/ludic spend` (`ludic spend-plan`, `LUDIC-M18`).

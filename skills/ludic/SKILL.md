@@ -4,12 +4,14 @@ description: >-
   Guides game design, prototyping, playtesting, and read-only existing-game
   audits using the Ludic methodology ("Find the Fun"). Use when the user asks
   to design or evaluate a game, run "/ludic", "$ludic", "/ludic audit", "/ludic
-  new", "/ludic adopt", "/ludic ship", or asks "find the fun", "why isn't my
-  game fun", "audit my game", "what should I remove from this game", "review
-  this against the Ludic Handbook", "build my game", "is my game fast enough",
-  "ship my game", or "get my game ready for Steam, itch.io, the App Store or
-  Google Play". Do not use for non-game software, UI-only web product design
-  systems, general non-game code audits, or releasing anything but a game.
+  new", "/ludic adopt", "/ludic ship", "/ludic prompt", "/ludic vocab", or asks
+  "find the fun", "why isn't my game fun", "audit my game", "what is this
+  mechanic called", "turn this into a game prompt", "what should I remove from
+  this game", "review this against the Ludic Handbook", "build my game", "is my
+  game fast enough", "ship my game", or "get my game ready for Steam, itch.io,
+  the App Store or Google Play". Do not use for non-game software, UI-only web
+  product design systems, general non-game code audits, or releasing anything
+  but a game.
 ---
 
 # Ludic Director
@@ -63,6 +65,7 @@ Read **only** the reference matching the active request or stage:
 - Auditing any existing game (`/ludic audit*`, `/ludic gaps`, `/ludic improve`): [ludic-audit.md](references/ludic-audit.md)
 - Playing, seeing and comparing the real game yourself, before you say how it behaves: [ludic-play.md](references/ludic-play.md)
 - Symptom-to-hypothesis troubleshooting, craft vocabulary, and cheap experiments: [ludic-diagnose.md](references/ludic-diagnose.md)
+- Plain-English prompt composer (`/ludic prompt`), vocabulary discovery, possibilities & Mechanic Cards: [ludic-vocab.md](references/ludic-vocab.md)
 - Live tuning, toy scaffolds, headless bot sims, probes, telemetry & Studio: [ludic-workbench.md](references/ludic-workbench.md)
 
 ## Decision Gates & Continuity

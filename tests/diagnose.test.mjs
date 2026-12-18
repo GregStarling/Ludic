@@ -9,11 +9,11 @@ import { handleMcpRequest } from "../src/mcp.mjs";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = path.join(REPO, "bin", "ludic.mjs");
 
-test("loadDiagnosticGuide parses all 13 disciplines and complete symptom entries from handbook", () => {
+test("loadDiagnosticGuide parses all 16 disciplines and complete symptom entries from handbook", () => {
   const guide = loadDiagnosticGuide(REPO);
   assert.equal(guide.handbook_id, "LUDIC-M13");
-  assert.equal(guide.disciplines.length, 13);
-  assert.ok(guide.symptoms.length >= 28, `Expected >= 28 symptoms, got ${guide.symptoms.length}`);
+  assert.equal(guide.disciplines.length, 16);
+  assert.ok(guide.symptoms.length >= 40, `Expected >= 40 symptoms, got ${guide.symptoms.length}`);
 
   for (const sym of guide.symptoms) {
     assert.match(sym.id, /^SYM-\d{2}$/);
@@ -39,6 +39,16 @@ test("diagnoseSymptom maps plain-English novice descriptions to accurate craft e
     ["every sound is present yet the scene feels dead", "SYM-25"],
     ["works on my machine fails on tester pc", "SYM-29"],
     ["looks amazing in clips but isn't actually playable", "SYM-30"],
+    ["puzzles feel like blind guessing", "SYM-31"],
+    ["players have so much money prices stop mattering", "SYM-32"],
+    ["progression feels like a boring grind", "SYM-33"],
+    ["story choices feel hollow and forgotten", "SYM-34"],
+    ["enemies feel omniscient and NPCs clump in doorways", "SYM-35"],
+    ["online player movement looks jumpy", "SYM-36"],
+    ["rhythm taps miss even when hit on beat", "SYM-37"],
+    ["players can't distinguish colors or struggle with holds", "SYM-38"],
+    ["interiors look flat and objects float detached from the floor", "SYM-39"],
+    ["distant geometry pops in suddenly and terrain repeats visibly", "SYM-40"],
   ];
 
   for (const [query, expectedId] of cases) {

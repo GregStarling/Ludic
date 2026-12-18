@@ -97,3 +97,18 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M16` | [Quality Benchmarks & Vertical Slices](methods/vertical-slice.md) | Verifying one representative slice across playability, feel, presentation, and performance before scaling |
 | `LUDIC-M17` | [Evidence-Based Visual Comparison](methods/visual-comparison.md) | Matched before/after captures, five-view checks, frame-by-frame analysis, and independent evaluation axes |
 | `LUDIC-M18` | [AI Generation Cost Controls](methods/generation-cost-controls.md) | `$0` default caps, human terminal authorization, pre-flight estimates, caching, and fidelity staging |
+
+## Game Design & Craft Vocabulary (`LUDIC-V00`–`LUDIC-V07`)
+
+Retrievable on demand via `ludic vocab` or MCP `ludic_vocab` (a menu of possibilities and tradeoffs—never a feature checklist).
+
+| ID | Module | Focus |
+| :--- | :--- | :--- |
+| `LUDIC-V00` | [Vocabulary Guide](vocabulary/INDEX.md) | Four vocabulary layers, activity vs. decision, feeling-first possibility map, recipe menu, genre shorthand |
+| `LUDIC-V01` | [Controls, Movement & Camera](vocabulary/controls-movement-camera.md) | Input forgiveness, jump arcs, locomotion, traversal, camera framing/occlusion, physics & vehicle handling |
+| `LUDIC-V02` | [Actions, Combat & Timing](vocabulary/actions-combat-timing.md) | Action phases, hit stop, hitboxes, telegraphs, parry/i-frames, cooldowns, encounter patterns, rhythm |
+| `LUDIC-V03` | [Decisions, Puzzles & Systems](vocabulary/decisions-puzzles-systems.md) | Orthogonal differentiation, feedback loops, randomness, PCG, emergence, puzzles, tactics, deckbuilding, sandbox |
+| `LUDIC-V04` | [Progression, Economy, Levels & Narrative](vocabulary/progression-economy-levels.md) | Skill/horizontal/vertical growth, sinks/inflation, topology, signposting, checkpoints, reactive narrative |
+| `LUDIC-V05` | [AI, Multiplayer & Engineering Craft](vocabulary/ai-multiplayer-engineering.md) | Perception/suspicion, FSM/BT/Utility/GOAP, pathfinding, co-op, netcode, fixed timesteps, test harnesses |
+| `LUDIC-V06` | [Feel, Readability, Audio & Accessibility](vocabulary/feel-readability-accessibility.md) | Juice, motion principles, affordances, HUD/diegetic UI, onboarding, assist modes, spatial & adaptive audio |
+| `LUDIC-V07` | [Visual Craft, Rendering & Performance](vocabulary/visual-rendering-performance.md) | Lighting, GI, shadows/AO, reflections, PBR materials, LOD/culling, atmosphere/water/foliage, AA, animation/VFX, budgets |

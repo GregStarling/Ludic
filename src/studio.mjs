@@ -28,6 +28,7 @@ import { barLines } from "./bar.mjs";
 import { createLiveStore, liveDir } from "./live-store.mjs";
 import { findMomentPicture, forgetMoments, listMoments, nameTester, saveMoment } from "./moments.mjs";
 import { createLiveLink } from "./live-link.mjs";
+import { composeVocabPrompt } from "./vocab.mjs";
 import { contentRefusal, createGuard, gameFileRefusal, headersFor, parseServeOptions } from "./studio-guard.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -693,6 +694,53 @@ export function createStudioServer({
 
       if (req.method === "GET" && rawUrl === "/api/probe") {
         sendJson(res, 200, probeGameProject(absProjectDir));
+        return;
+      }
+
+      if ((req.method === "GET" || req.method === "POST") && rawUrl === "/api/prompt") {
+        let params;
+        if (req.method === "GET") {
+          const qs = new URL(req.url || "/api/prompt", "http://127.0.0.1").searchParams;
+          params = {
+            query: qs.get("q") || qs.get("query") || "",
+            genre: qs.get("genre") || undefined,
+            dimension: qs.get("dimension") || undefined,
+            feeling: qs.get("feeling") || undefined,
+            stage: qs.get("stage") || undefined,
+            engine: qs.get("engine") || undefined,
+            mode: qs.get("mode") || "auto",
+            limit: qs.get("limit") || undefined,
+          };
+        } else {
+          const body = await readBody(req, 64 * 1024);
+          params = {
+            query: body.query ?? body.q ?? "",
+            genre: body.genre || undefined,
+            dimension: body.dimension || undefined,
+            feeling: body.feeling || undefined,
+            stage: body.stage !== undefined && body.stage !== "" ? body.stage : undefined,
+            engine: body.engine || undefined,
+            mode: body.mode || "auto",
+            limit: body.limit || undefined,
+          };
+        }
+        if (String(params.query).length > MAX_TEXT) {
+          throw httpError(400, `Description is too long (limit ${MAX_TEXT} characters).`);
+        }
+        sendJson(
+          res,
+          200,
+          composeVocabPrompt(params.query, {
+            dir: absProjectDir,
+            genre: params.genre,
+            dimension: params.dimension,
+            feeling: params.feeling,
+            stage: params.stage === undefined ? undefined : Number(params.stage),
+            engine: params.engine,
+            mode: params.mode,
+            limit: params.limit === undefined ? undefined : Number(params.limit),
+          })
+        );
         return;
       }
 

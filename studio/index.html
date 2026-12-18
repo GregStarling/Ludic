@@ -45,7 +45,11 @@
     #refused { margin: 12px 24px; padding: 12px; border: 1px solid var(--warn); border-radius: 8px; }
     #refused ul { margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
     select { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; font: inherit; }
-    input[type="text"] { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; }
+    input[type="text"], textarea { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; font: inherit; }
+    textarea { width: 100%; min-height: 92px; resize: vertical; }
+    .prompt-box { background: #070b16; border: 1px solid #374151; border-radius: 8px; padding: 14px; white-space: pre-wrap; line-height: 1.6; }
+    .chip { background: #1f2937; color: var(--text); border: 1px solid #374151; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    .chip:hover { border-color: var(--accent); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
       a { color: #a5b4fc; }
   </style>
@@ -65,6 +69,7 @@
     <button data-tab="playtests">Playtests &amp; Telemetry</button>
     <button data-tab="probe">Audit Probe</button>
     <button data-tab="matrix">Interaction Matrix</button>
+    <button data-tab="prompt">Prompt Composer</button>
   </nav>
 
   <div id="notice" role="alert" hidden style="margin:12px 24px;padding:12px;border-radius:8px;background:#7f1d1d;color:#fff"></div>
@@ -76,6 +81,7 @@
     <section id="tab-playtests" class="tab"></section>
     <section id="tab-probe" class="tab"></section>
     <section id="tab-matrix" class="tab"></section>
+    <section id="tab-prompt" class="tab"></section>
   </main>
 
   <script>
@@ -517,6 +523,108 @@
       renderMatrix();
     }
 
+    function loadPromptComposer(stateData) {
+      const el = document.getElementById("tab-prompt");
+      const st = stateData?.initialized ? stateData.state : null;
+      const clean = (v) => (v && String(v).toLowerCase() !== "unspecified" ? String(v) : "");
+      const defGenre = clean(st?.project?.genre);
+      const defEngine = clean(st?.project?.engine);
+      const defStage = st?.lifecycle?.current_stage ? String(st.lifecycle.current_stage) : "";
+      const examples = [
+        "I want jumping to feel forgiving near ledges without making the game easy",
+        "Players always pick the biggest upgrade—I want each option to shine in a different situation",
+        "I want guards to hear a noise, investigate it, then go back to patrolling",
+        "Interiors look flat and objects look like they float off the floor",
+      ];
+
+      el.innerHTML = `
+        <div class="panel">
+          <h3 style="margin-top:0">Plain-English Prompt Composer</h3>
+          <p style="color:var(--muted);margin-top:4px">Describe what you want players to experience—or what feels wrong—in ordinary words. Ludic injects the right craft terms as leads, adds context guardrails, and builds a short copy-ready prompt for any AI.</p>
+          ${st ? `<p style="margin:6px 0 12px"><span class="badge ok">Auto-pulled from STATE.json</span> <span class="mono" style="color:var(--muted)">${esc([defGenre || "genre: any", defEngine || "engine: any", defStage ? `Stage ${defStage}` : ""].filter(Boolean).join(" · "))}</span></p>` : ""}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" id="prompt-examples">
+            ${examples.map((ex, i) => `<button type="button" class="chip" data-example="${i}">${esc(ex)}</button>`).join("")}
+          </div>
+          <label for="prompt-input" style="display:block;margin-bottom:6px;font-weight:600">What do you want to build or fix?</label>
+          <textarea id="prompt-input" placeholder="Example: I want jumping to feel forgiving when I step off a ledge, without making the game easy."></textarea>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
+            <label>Dimension <select id="prompt-dimension"><option value="">Any</option><option value="2d">2D</option><option value="3d">3D</option></select></label>
+            <label>Mode <select id="prompt-mode"><option value="auto">Auto</option><option value="build">Build</option><option value="diagnose">Diagnose</option><option value="audit">Audit</option><option value="learn">Learn</option></select></label>
+            <label>Genre <input type="text" id="prompt-genre" value="${esc(defGenre)}" placeholder="e.g. platformer, puzzle, cozy" style="width:170px" /></label>
+            <label>Stage <select id="prompt-stage"><option value="">Auto</option>${[1,2,3,4,5,6,7,8,9].map((n) => `<option value="${n}"${defStage === String(n) ? " selected" : ""}>Stage ${n}</option>`).join("")}</select></label>
+            <button type="button" class="btn" id="prompt-build-btn">Compose Prompt</button>
+          </div>
+        </div>
+        <div id="prompt-result"></div>
+      `;
+
+      async function compose() {
+        const query = (document.getElementById("prompt-input").value || "").trim();
+        const out = document.getElementById("prompt-result");
+        if (!query) {
+          out.innerHTML = `<div class="panel"><p style="color:var(--muted)">Type a plain-English description above (or click one of the examples) and press <strong>Compose Prompt</strong>.</p></div>`;
+          return;
+        }
+        try {
+          const data = await api("/api/prompt", {
+            query,
+            dimension: document.getElementById("prompt-dimension").value || undefined,
+            mode: document.getElementById("prompt-mode").value || "auto",
+            genre: (document.getElementById("prompt-genre").value || "").trim() || undefined,
+            stage: document.getElementById("prompt-stage").value || undefined,
+          });
+          showNotice("");
+          out.innerHTML = `
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+                <div><strong>Ready-to-Send AI Prompt</strong> <span class="badge">${esc(data.mode)}</span></div>
+                <button type="button" class="btn" id="prompt-copy-btn">Copy Prompt</button>
+              </div>
+              <div class="prompt-box" id="prompt-output-text">${esc(data.prompt_text)}</div>
+              ${data.guardrails?.length ? `<div class="panel" style="border-color:var(--warn);margin-top:12px;margin-bottom:0"><strong>Context Caution:</strong><ul>${data.guardrails.map((g) => `<li>${esc(g)}</li>`).join("")}</ul></div>` : ""}
+            </div>
+            ${data.matched_terms?.length ? `
+              <div class="panel">
+                <h3 style="margin-top:0">Matched Craft Terms</h3>
+                <table>
+                  <tr><th>ID</th><th>Term</th><th>Plain-English Meaning</th><th>Avoid When</th></tr>
+                  ${data.matched_terms.map((m) => `<tr><td class="mono">${esc(m.id)}</td><td><strong>${esc(m.term)}</strong><br /><span class="badge">${esc(m.handbook_id)}</span></td><td>${esc(m.meaning)}</td><td style="color:var(--muted)">${esc(m.avoid_when)}</td></tr>`).join("")}
+                </table>
+              </div>
+            ` : ""}
+            ${data.related_symptoms?.length ? `<div class="panel"><strong>Related Diagnostic Symptoms:</strong><ul>${data.related_symptoms.map((s) => `<li><span class="mono">${esc(s.id)}</span> [${esc(s.discipline)}]: "${esc(s.symptom)}"</li>`).join("")}</ul></div>` : ""}
+          `;
+          const copyBtn = document.getElementById("prompt-copy-btn");
+          if (copyBtn) {
+            copyBtn.onclick = async () => {
+              try {
+                if (navigator.clipboard?.writeText) {
+                  await navigator.clipboard.writeText(data.prompt_text);
+                  copyBtn.textContent = "Copied!";
+                  setTimeout(() => { copyBtn.textContent = "Copy Prompt"; }, 1800);
+                }
+              } catch {
+                showNotice("Could not access clipboard automatically—select and copy the prompt text directly.");
+              }
+            };
+          }
+        } catch (err) {
+          showNotice(err.message);
+        }
+      }
+
+      document.getElementById("prompt-build-btn").onclick = compose;
+      document.getElementById("prompt-input").addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") compose();
+      });
+      el.querySelectorAll("[data-example]").forEach((btn) => {
+        btn.onclick = () => {
+          document.getElementById("prompt-input").value = examples[Number(btn.dataset.example)] || "";
+          compose();
+        };
+      });
+    }
+
     (async () => {
       // Remove anything a game from an older Studio left behind at this address.
       try {
@@ -530,6 +638,7 @@
         fill(["playtests"], loadPlaytests),
         fill(["probe"], loadProbe),
         fill(["matrix"], loadMatrix),
+        fill(["prompt"], () => loadPromptComposer(stateData)),
       ]);
       showRefusedFiles();
       setInterval(() => document.hidden || (showRefusedFiles(), showGames(), loadMoments()), 2000);

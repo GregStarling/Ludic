@@ -19,9 +19,9 @@
 1. Read `handbook/methods/ludic-audit.md` (`LUDIC-M04`) and `handbook/methods/ludic-scorecard.md` (`LUDIC-M02`).
 2. **Discover the project:** Inspect repo layout, engine, frameworks, platforms, input methods, docs, and run scripts (optionally run read-only `ludic probe --dir <target>` first). Separate **documented** intent from **inferred** intent. Handle missing or conflicting docs gracefully without an exhausting intake questionnaire.
 3. **Launch and play if feasible** (see below).
-4. **Evaluate against diagnostic areas & Ten-Second Audit (`LUDIC-P02`, `LUDIC-M04`):** Record findings using all required fields from `starter/templates/audit-finding.md` and validate JSON via `ludic audit-validate`.
+4. **Evaluate against diagnostic areas & Ten-Second Audit (`LUDIC-P02`, `LUDIC-M04`):** Record findings using all required fields from `starter/templates/audit-finding.md` and validate JSON via `ludic audit-validate`. For Area 14 (*Missing opportunities*) or focused topics, run `ludic vocab --explore --genre <genre> --dimension <2d|3d> --stage <N>` to surface context-appropriate possibilities and misfit guardrails—and run the **Removal Test** (`LUDIC-M03`, `LUDIC-P04`) before proposing new mechanics.
 5. **Score honestly:** Compute `ludic scorecard FILE --no-save` (an audit changes no project records) separating evidence tracks, marking unplayed/untested dimensions `untested` (not `0`), and surfacing any P0 critical-weakness overrides.
-6. **Honor intentional restraint:** A sound, tight game may deserve minimal changes and strong `Preserve` findings. Never manufacture criticism.
+6. **Honor intentional restraint & reject feature-count bias:** A sound, tight game may deserve minimal changes and strong `Preserve` findings. Never manufacture criticism, and never penalize a game for omitting mechanics or rendering tech that do not fit its genre, dimension (`2d` vs. `3d`), aesthetic, platform, or maturity (`LUDIC-P08`, `LUDIC-V00`).
 
 ## Mode Selection
 
