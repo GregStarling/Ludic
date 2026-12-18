@@ -16,7 +16,8 @@
     "test:godot": "node tests/engines/godot.mjs",
     "test:unreal": "node tests/engines/unreal.mjs && node tests/engines/unreal-game.mjs",
     "verify-handbook": "node bin/ludic.mjs verify-handbook",
-    "measure-context": "node bin/ludic.mjs measure-context"
+    "measure-context": "node bin/ludic.mjs measure-context",
+    "measure-spellbook": "node tests/spellbook.mjs"
   },
   "keywords": [
     "game-design",
