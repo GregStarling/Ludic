@@ -94,7 +94,7 @@ import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProject
 import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
-import { runXray } from "./xray.mjs";
+import { runLiveXray, runXray } from "./xray.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -494,7 +494,7 @@ async function main() {
       break;
     }
     case "xray": {
-      const report = runXray(dir, { live: Boolean(flags.live) });
+      const report = flags.live ? await runLiveXray(dir) : runXray(dir, { live: false });
       console.log(JSON.stringify(report, null, 2));
       if (flags.studio) await launchStudio(dir, { readOnly: true, keepLive: false });
       break;

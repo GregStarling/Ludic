@@ -57,7 +57,7 @@ An agent may write down what the person said, with `ludic taste-add`. It then wa
 
 ## Can the Agent Predict It?
 
-Reading a taste file does not prove that an agent understands it. The prediction test does.
+Reading a taste file does not prove that an agent understands it. The prediction test does—either through **Continuous Blind Tasting Calibration** in Ludic Studio (where the agent silently commits a hashed prediction before each blind Tasting Flight pick and Ludic scores hit rate per topic with exact binomial significance) or through an explicit CLI test:
 
 1. **Fix the test first.** `ludic taste-test --pairs 12` saves the number of pairs and the hits that are needed. Both stay as they are. The bar is the number of hits that pure guessing reaches less than once in 20 tests: 10 of 12, or 15 of 20. Fewer than 5 pairs can show nothing, so Ludic refuses them.
 2. **Add all pairs that nobody has chosen between yet,** with `ludic taste-pair`. Use real choices from the game. Make some of them hard, since an obvious choice tests nothing. Ludic decides by lot which one is called 1. The person cannot pick until the test has all its pairs, so no pair can be made to fit earlier picks.

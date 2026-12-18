@@ -326,8 +326,19 @@
     let blindOrder = [];
     let playedSlots = new Set();
     let activeSlotIdx = 0;
+    let activeFlightId = null;
+    let flightCommitPending = false;
+    let ghostData = null;
+    let liveXrayData = null;
     let compareGrayscale = false;
     let compareThumb = false;
+    let feelPillTimer = null;
+    const stopFeelPill = () => {
+      if (feelPillTimer) {
+        clearInterval(feelPillTimer);
+        feelPillTimer = null;
+      }
+    };
 
     // Theme (Daylight Studio default, Warm Darkroom toggle)
     function applyTheme(theme) {
@@ -454,6 +465,7 @@
     // Room navigation (supports #play, #watch, #judge direct links from Codex / Claude Code / Antigravity)
     function setRoom(room) {
       const target = ["play", "watch", "judge"].includes(room) ? room : "play";
+      if (target !== "play") stopFeelPill();
       activeRoom = target;
       document.querySelectorAll("#rooms-nav button").forEach((b) => b.classList.toggle("active", b.dataset.room === target));
       document.querySelectorAll(".room").forEach((r) => r.classList.toggle("active", r.id === `room-${target}`));
@@ -467,6 +479,7 @@
 
     // ---------- PLAY ROOM ----------
     async function renderPlayRoom() {
+      stopFeelPill();
       const el = document.getElementById("room-play");
       const { xray, game_port: gamePort, has_web_entry: hasWeb } = ptData;
 
@@ -534,6 +547,7 @@
         const curIdx = blindOrder.indexOf(cfg.active_variant);
         activeSlotIdx = curIdx >= 0 ? curIdx : 0;
         playedSlots = new Set([activeSlotIdx]);
+        activeFlightId = null;
       }
 
       const tierBanner = xray.mode === "existing_audit"
@@ -565,6 +579,7 @@
                         ${blindMode ? `#${idx + 1}` : `Variant ${esc(v)}`}
                       </button>`).join("")}
                     <button type="button" class="btn ghost" id="toggle-blind-btn">${blindMode ? "Reveal Labels" : "Blindfold"}</button>
+                    <button type="button" class="btn ghost" id="ghost-replay-btn">Ghost Replay (A/B/C)</button>
                   ` : ""}
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -583,6 +598,7 @@
                   <button type="button" class="btn" id="pick-winner-btn">Pick ${blindMode ? `#${activeSlotIdx + 1}` : `Variant ${esc(blindOrder[activeSlotIdx])}`} as Winner</button>
                 </div>
               ` : ""}
+              <div id="ghost-panel" style="margin-top:12px" ${ghostData ? "" : "hidden"}></div>
             </div>
 
             <div class="panel" id="matrix-panel"></div>
@@ -636,6 +652,78 @@
         };
       }
 
+      // Silently commit a hashed pre-pick prediction once per Blind Tasting Flight (zero homework calibration)
+      if (hasTuning && blindOrder.length >= 2 && !activeFlightId && !flightCommitPending) {
+        const guess = blindOrder.includes(cfg.active_variant) ? cfg.active_variant : blindOrder[0];
+        flightCommitPending = true;
+        api("/api/calibration/commit", { about: "feel", variants: blindOrder, predicted_variant: guess })
+          .then((c) => { activeFlightId = c.flight_id; })
+          .catch(() => {})
+          .finally(() => { flightCommitPending = false; });
+      }
+
+      const ghostBtn = document.getElementById("ghost-replay-btn");
+      function renderGhostPanel() {
+        const gBox = document.getElementById("ghost-panel");
+        if (!gBox) return;
+        if (!ghostData) { gBox.hidden = true; gBox.innerHTML = ""; return; }
+        gBox.hidden = false;
+        if (!ghostData.supported) {
+          gBox.innerHTML = `<div class="honesty-col"><p class="subtle" style="margin:0">${esc(ghostData.reason)}</p></div>`;
+          return;
+        }
+        const n = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
+        const palette = ["#d94f30", "#2e7d5b", "#3b82f6", "#c47f17"];
+        const lvl = ghostData.level || {};
+        const isGrid = Boolean(lvl.cols && lvl.rows);
+        const goalShape = lvl.goal
+          ? (lvl.goal.r
+            ? `<circle cx="${n(lvl.goal.x)}" cy="${n(lvl.goal.y)}" r="${n(lvl.goal.r)}" fill="none" stroke="#2e7d5b" stroke-width="3" />`
+            : isGrid
+              ? `<rect x="${208 + n(lvl.goal.x) * 64 + 12}" y="${50 + n(lvl.goal.y) * 64 + 12}" width="40" height="40" fill="rgba(46,125,91,0.55)" />`
+              : `<rect x="${n(lvl.goal.x)}" y="${n(lvl.goal.y)}" width="${n(lvl.goal.w, 32)}" height="${n(lvl.goal.h, 56)}" fill="rgba(46,125,91,0.55)" />`)
+          : "";
+        const shapes = [
+          ...(lvl.platforms || []).map((p) => `<rect x="${n(p.x)}" y="${n(p.y)}" width="${n(p.w)}" height="${n(p.h)}" fill="rgba(160,150,136,0.28)" />`),
+          ...(lvl.hazards || []).map((h) => `<rect x="${n(h.x)}" y="${n(h.y)}" width="${n(h.w)}" height="${n(h.h)}" fill="rgba(196,59,50,0.45)" />`),
+          ...(lvl.barrier ? [`<rect x="${n(lvl.barrier.x)}" y="${n(lvl.barrier.y)}" width="${n(lvl.barrier.w)}" height="${n(lvl.barrier.h)}" fill="rgba(138,114,84,0.6)" />`] : []),
+          ...(goalShape ? [goalShape] : []),
+        ].join("");
+        const paths = ghostData.runs.map((r, i) => {
+          const color = palette[i % palette.length];
+          const pts = (r.points || []).map((p) => `${n(p.x)},${n(p.y)}`).join(" ");
+          const last = r.points?.at(-1);
+          return `<polyline fill="none" stroke="${color}" stroke-width="3" stroke-dasharray="${i === 0 ? "" : "6 4"}" points="${pts}" />${last ? `<circle cx="${n(last.x)}" cy="${n(last.y)}" r="6" fill="${color}" />` : ""}`;
+        }).join("");
+        const ghostHeadline = blindMode
+          ? ghostData.runs.map((r) => `Slot #${blindOrder.indexOf(r.variant) + 1}: ${r.summary}`).join(" · ")
+          : ghostData.headline;
+        gBox.innerHTML = `
+          <div style="background:var(--panel-inset);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <div><strong>Time-Travel Ghost Replay</strong> <span class="subtle" style="margin-left:6px">${esc(ghostHeadline)}</span></div>
+              <button type="button" class="btn ghost" id="ghost-close-btn">Close</button>
+            </div>
+            <svg viewBox="0 0 ${n(ghostData.width, 800)} ${n(ghostData.height, 420)}" style="width:100%;height:210px;background:#151412;border-radius:8px;display:block">
+              ${shapes}${paths}
+            </svg>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+              ${ghostData.runs.map((r, i) => `<span class="badge" style="border:1px solid ${palette[i % palette.length]};color:${palette[i % palette.length]}">${blindMode ? `Slot #${blindOrder.indexOf(r.variant) + 1}` : `Variant ${esc(r.variant)}`}: ${esc(r.summary)}</span>`).join("")}
+            </div>
+          </div>
+        `;
+        document.getElementById("ghost-close-btn").onclick = () => { ghostData = null; renderGhostPanel(); };
+      }
+      renderGhostPanel();
+      if (ghostBtn) {
+        ghostBtn.onclick = async () => {
+          try {
+            ghostData = await api("/api/ghost-replay", { variants: blindOrder });
+            renderGhostPanel();
+          } catch (err) { showNotice(err.message); }
+        };
+      }
+
       const pickBtn = document.getElementById("pick-winner-btn");
       if (pickBtn) {
         pickBtn.onclick = async (ev) => {
@@ -644,9 +732,11 @@
           const confirm = await ensureReviewerOrDialog(ev, "Confirm Tasting Flight Winner", `Promote ${blindMode ? `slot #${activeSlotIdx + 1}` : `Variant ${chosenVariant}`} to your default feel and remember your taste?`);
           if (!confirm) return;
           try {
-            const res = await api("/api/tasting/pick", { variant: chosenVariant, reason, about: "feel", confirm_name: confirm.confirm_name }, { humanEvent: confirm.event });
+            const res = await api("/api/tasting/pick", { variant: chosenVariant, reason, about: "feel", flight_id: activeFlightId, confirm_name: confirm.confirm_name }, { humanEvent: confirm.event });
             blindMode = false;
-            showNotice(`Promoted Variant ${chosenVariant} to defaults${res.checkpoint ? ` (checkpoint ${res.checkpoint.id} saved)` : ""}${res.taste ? " + saved to your Taste profile" : ""}${res.taste_conflict ? ` — Taste note conflict: ${res.taste_conflict}` : ""}.`, "ok");
+            activeFlightId = null;
+            const calMsg = res.calibration ? ` · AI prediction: ${res.calibration.hit ? "HIT" : `missed (guessed ${res.calibration.predicted_variant})`}` : "";
+            showNotice(`Promoted Variant ${chosenVariant} to defaults${res.checkpoint ? ` (checkpoint ${res.checkpoint.id} saved)` : ""}${res.taste ? " + saved to Taste" : ""}${calMsg}${res.taste_conflict ? ` — Taste conflict: ${res.taste_conflict}` : ""}.`, "ok");
             await boot();
           } catch (err) { showNotice(err.message); }
         };
@@ -739,17 +829,100 @@
           <button type="button" class="chip" data-vq="boss attack feels cheap without warning">Cheap hits</button>
         </div>
         <textarea id="vq-input" rows="2" placeholder="e.g. Ledge jumps feel unforgiving without making the game easy…"></textarea>
-        <div style="display:flex;gap:8px;margin-top:8px">
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
           <button type="button" class="btn secondary" id="vq-run-btn">Translate to Craft Terms</button>
+          <button type="button" class="btn ghost" id="pill-open-btn">Try Feel Pill ▸</button>
         </div>
+        <div id="feel-pill-box" style="margin-top:10px" hidden></div>
         <div id="vq-out" style="margin-top:10px"></div>
       `;
+      function mountFeelPill(mode = "hitstop") {
+        const box = document.getElementById("feel-pill-box");
+        if (!box) return;
+        box.hidden = false;
+        let enabled = true;
+        let pillMode = mode;
+        const defs = {
+          hitstop: { name: "Hitstop (Impact Pause)", off: "0 ms", on: "55 ms freeze + recoil", btn: "Strike Target" },
+          apex: { name: "Apex Hang + Crisp Fall", off: "Symmetric gravity", on: "0.45× apex hang, 1.7× fall", btn: "Trigger Jump" },
+          telegraph: { name: "Attack Telegraph", off: "120 ms (cheap)", on: "360 ms readable wind-up", btn: "Trigger Boss Swing" },
+        };
+        const renderPill = () => {
+          const d = defs[pillMode] || defs.hitstop;
+          box.innerHTML = `
+            <div style="background:var(--panel-inset);border:1px solid var(--border);border-radius:9px;padding:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+                <strong style="font-size:12px">${esc(d.name)}</strong>
+                <select id="pill-mode-sel" style="padding:3px 6px;font-size:11px">
+                  <option value="hitstop" ${pillMode === "hitstop" ? "selected" : ""}>Hitstop</option>
+                  <option value="apex" ${pillMode === "apex" ? "selected" : ""}>Apex Hang</option>
+                  <option value="telegraph" ${pillMode === "telegraph" ? "selected" : ""}>Telegraph</option>
+                </select>
+              </div>
+              <canvas id="pill-canvas" width="280" height="96" style="width:100%;height:96px;border-radius:6px;background:#151412;display:block"></canvas>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap">
+                <button type="button" class="btn ghost" id="pill-toggle">${enabled ? `ON (${d.on})` : `OFF (${d.off})`}</button>
+                <button type="button" class="btn" id="pill-fire" style="padding:5px 10px;font-size:12px">${esc(d.btn)}</button>
+              </div>
+            </div>
+          `;
+          const c = document.getElementById("pill-canvas");
+          const ctx = c.getContext?.("2d");
+          let t = 0; let active = false; let freeze = 0; let hitFrozen = false;
+          stopFeelPill();
+          const drawPill = () => {
+            if (c.isConnected === false) { stopFeelPill(); return; }
+            if (!ctx) return;
+            ctx.fillStyle = "#151412"; ctx.fillRect(0, 0, 280, 96);
+            if (pillMode === "hitstop") {
+              if (active) {
+                if (freeze > 0) freeze -= 16;
+                else {
+                  t += 1;
+                  if (enabled && t === 6 && !hitFrozen) { hitFrozen = true; freeze = 55; }
+                  if (t > 24) { active = false; t = 0; hitFrozen = false; }
+                }
+              }
+              const hit = active && t >= 6 && t <= 12;
+              const shake = hit && enabled ? (Math.random() - 0.5) * 6 : 0;
+              ctx.fillStyle = "#f6f3ec"; ctx.fillRect(46 + (active && t < 10 ? t * 8 : 0) + shake, 38, 22, 22);
+              ctx.fillStyle = hit ? "#eb6748" : "#3d9970"; ctx.fillRect(184 + (active && t >= 8 ? (t - 8) * 3 : 0) + shake, 32, 28, 34);
+            } else if (pillMode === "apex") {
+              if (active) { t += enabled && t > 10 && t < 24 ? 0.55 : enabled && t >= 24 ? 1.6 : 1; if (t > 38) { active = false; t = 0; } }
+              const norm = t / 38;
+              const y = 72 - Math.sin(Math.min(1, norm) * Math.PI) * 54;
+              ctx.fillStyle = "#312d27"; ctx.fillRect(16, 78, 248, 8);
+              ctx.fillStyle = "#eb6748"; ctx.beginPath(); ctx.arc(44 + norm * 190, y, 10, 0, Math.PI * 2); ctx.fill();
+            } else {
+              const wind = enabled ? 22 : 7;
+              if (active) { t += 1; if (t > wind + 14) { active = false; t = 0; } }
+              const inWind = active && t <= wind;
+              const inStrike = active && t > wind;
+              ctx.fillStyle = inWind ? "#e2a43a" : inStrike ? "#eb6748" : "#696259";
+              ctx.fillRect(175, inWind ? 18 : 34, 34, 42);
+              if (inStrike) { ctx.fillStyle = "rgba(235,103,72,0.5)"; ctx.fillRect(85, 42, 90, 20); }
+              ctx.fillStyle = "#f6f3ec"; ctx.beginPath(); ctx.arc(72, 54, 11, 0, Math.PI * 2); ctx.fill();
+            }
+          };
+          drawPill();
+          feelPillTimer = setInterval(drawPill, 16);
+          document.getElementById("pill-mode-sel").onchange = (e) => { pillMode = e.target.value; renderPill(); };
+          document.getElementById("pill-toggle").onclick = () => { enabled = !enabled; renderPill(); };
+          document.getElementById("pill-fire").onclick = () => { active = true; t = 0; freeze = 0; hitFrozen = false; };
+        };
+        renderPill();
+      }
+      document.getElementById("pill-open-btn").onclick = () => mountFeelPill("hitstop");
       const runVocab = async (q) => {
         const text = (q ?? document.getElementById("vq-input").value).trim();
         if (!text) return;
         document.getElementById("vq-input").value = text;
         const res = await api("/api/prompt", { query: text, mode: "auto" });
         const out = document.getElementById("vq-out");
+        const matchedIds = (res.matched_terms || []).map((t) => t.id);
+        if (matchedIds.includes("VOC-003") || matchedIds.includes("VOC-001")) mountFeelPill("apex");
+        else if (matchedIds.includes("VOC-017")) mountFeelPill("hitstop");
+        else if (matchedIds.includes("VOC-019")) mountFeelPill("telegraph");
         out.innerHTML = `
           ${(res.matched_terms || []).map((t) => `<div style="margin-bottom:6px"><span class="badge accent">${esc(t.term)}</span> <span style="font-size:12px;color:var(--muted)">${esc(t.meaning)}</span></div>`).join("")}
           <div class="prompt-box mono" style="margin-top:8px;font-size:11px">${esc(res.prompt_text)}</div>
@@ -910,12 +1083,40 @@
         <div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
             <div>
-              <h3 style="margin:0">Visual Comparisons (${comparisons.length})</h3>
-              <span class="subtle">Matched multi-take captures from <code>ludic/comparisons/</code> with 160px silhouette and grayscale contrast toggles.</span>
+              <h3 style="margin:0">Live Zero-Write X-Ray Contact Sheet</h3>
+              <span class="subtle">Captures 4 live browser frames into OS temp storage (zero files written to your repo) with 160px silhouette &amp; grayscale readability toggles.</span>
             </div>
-            <div style="display:flex;gap:6px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn secondary" id="run-live-xray-btn">${liveXrayData ? "Re-run Live X-Ray" : "Run Live X-Ray (Zero-Write)"}</button>
               <button type="button" class="btn ghost" id="cmp-gray-btn">${compareGrayscale ? "Color" : "Grayscale"}</button>
               <button type="button" class="btn ghost" id="cmp-thumb-btn">${compareThumb ? "Full Size" : "160px Thumbnail"}</button>
+            </div>
+          </div>
+          ${(() => {
+            const lx = liveXrayData || ptData.live_xray;
+            if (!lx) return `<p class="subtle">Click <strong>Run Live X-Ray</strong> to capture a 4-frame contact sheet and check input responsiveness without touching project files.</p>`;
+            if (!lx.supported) return `<p class="subtle">${esc(lx.reason)}</p>`;
+            return `
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px" class="mono">
+                <span class="badge ${lx.errors?.length ? "bad" : "ok"}">${lx.errors?.length ? `${lx.errors.length} runtime error(s)` : "0 runtime errors"}</span>
+                ${lx.state_changed !== null ? `<span class="badge ${lx.state_changed ? "ok" : "warn"}">${lx.state_changed ? "Input moved state" : "State unchanged on test keys"}</span>` : ""}
+                ${lx.feel?.input_to_motion_frames != null ? `<span class="badge">Input→Motion: ${esc(lx.feel.input_to_motion_frames)}f</span>` : ""}
+              </div>
+              <div class="compare-grid ${compareGrayscale ? "grayscale" : ""} ${compareThumb ? "thumb" : ""}">
+                ${(lx.frames || []).map((f) => `
+                  <figure>
+                    <figcaption class="mono" style="margin-bottom:6px">${esc(f.label)}</figcaption>
+                    <img src="/api/xray/frame/${esc(f.file)}?v=${Date.now()}" alt="${esc(f.label)}" />
+                  </figure>`).join("")}
+              </div>`;
+          })()}
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <h3 style="margin:0">Visual Comparisons (${comparisons.length})</h3>
+              <span class="subtle">Matched multi-take captures from <code>ludic/comparisons/</code>.</span>
             </div>
           </div>
           ${comparisons.length ? comparisons.slice(0, 3).map((cmp) => {
@@ -944,6 +1145,22 @@
       });
       document.getElementById("cmp-gray-btn").onclick = () => { compareGrayscale = !compareGrayscale; renderWatchRoom(); };
       document.getElementById("cmp-thumb-btn").onclick = () => { compareThumb = !compareThumb; renderWatchRoom(); };
+      const liveXrayBtn = document.getElementById("run-live-xray-btn");
+      if (liveXrayBtn) {
+        liveXrayBtn.onclick = async () => {
+          liveXrayBtn.disabled = true;
+          liveXrayBtn.textContent = "Capturing 4 frames…";
+          try {
+            const res = await api("/api/xray/live", {});
+            liveXrayData = res.live_capture;
+            renderWatchRoom();
+          } catch (err) {
+            showNotice(err.message);
+            liveXrayBtn.disabled = false;
+            liveXrayBtn.textContent = liveXrayData ? "Re-run Live X-Ray" : "Run Live X-Ray (Zero-Write)";
+          }
+        };
+      }
 
       const gatherNote = () => ({
         observer: currentReviewer() || "creator",
@@ -1049,6 +1266,7 @@
               <div class="proof-row"><span>Confirmed Human Playtests</span><span class="mono">${xray.human_proof.confirmed_playtests}</span></div>
               <div class="proof-row"><span>Bar for Great</span><span class="mono">${bar?.bar ? `v${bar.bar.version} vs ${esc(bar.bar.against)}` : "Not written yet"}</span></div>
               <div class="proof-row"><span>Personal Taste Entries</span><span class="mono">${(taste?.entries || []).length} active · ${(taste?.waiting || []).length} waiting</span></div>
+              <div class="proof-row"><span>AI Taste Calibration</span><span class="mono">${ptData.calibration?.total_trials ? `${ptData.calibration.total_hits}/${ptData.calibration.total_trials} blind picks (${ptData.calibration.accuracy_pct}%)` : "0 trials — plays quietly during Tasting Flights"}</span></div>
               <p class="subtle" style="margin:10px 0 0">${esc(xray.human_proof.note)}</p>
             </div>
           </div>

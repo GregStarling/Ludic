@@ -93,14 +93,14 @@ function checkNumbers(values) {
  * Opens the game of this project, paused at the start of its level.
  * page is the file to open; use "dist/index.html" for a game that has a build step of its own.
  */
-export async function openPlay(projectDir, { page = "index.html", seed, variant, values, window: isVisible = false, serve = [] } = {}) {
+export async function openPlay(projectDir, { page = "index.html", seed, variant, values, window: isVisible = false, serve = [], readOnly = false } = {}) {
   const root = path.resolve(projectDir);
   checkNumbers(values);
   if (!fs.existsSync(path.join(root, page))) {
     throw new Error(`There is no ${page} in ${root}. Ludic plays web games this way. For a game with a build step, build it first and name its page, such as --page dist/index.html. For Unity, Unreal and Godot, use "ludic build", which plays ludic/drive.json in the real game.`);
   }
   const browser = findBrowser();
-  const studio = createStudioServer({ projectDir: root, port: 0, serve, keepLive: false });
+  const studio = createStudioServer({ projectDir: root, port: 0, serve, keepLive: false, readOnly });
   const { gameUrl } = await studio.start();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "ludic-browser-"));
   const child = spawn(browser, [...browserArgs(profile, isVisible), "--enable-automation", "--remote-debugging-pipe", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], ...GROUP_OPTIONS });

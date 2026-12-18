@@ -3,6 +3,7 @@
  * Inspects any game folder without creating ludic/ or modifying a single file inside the target directory.
  */
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +11,8 @@ import { probeGameProject } from "./probe.mjs";
 import { getStatePath, loadState } from "./state.mjs";
 import { resolveTuningPath } from "./tuning-path.mjs";
 import { readBar } from "./bar.mjs";
+import { openPlay } from "./play-host.mjs";
+import { checkFeel } from "./play-checks.mjs";
 
 const PHASE_FOR_STAGE = (stage) => {
   if (!stage || stage <= 4) return { id: "toy", label: "Spark → Toy" };
@@ -99,5 +102,101 @@ export function runXray(targetDir, { live = false } = {}) {
     scope_guardrail: probe.scope_guardrail,
     recommended_next: recommendedNext,
     temp_root_hint: os.tmpdir(),
+  };
+}
+
+/**
+ * Runs a strictly zero-write live browser X-Ray on a web game folder:
+ * - Captures a 4-frame Contact Sheet strictly inside an isolated OS temp folder (never targetDir).
+ * - Measures real playability divergence + input-to-motion feel when Ludic hooks are present,
+ *   or falls back cleanly to raw canvas/viewport screenshots on completely uninstrumented web games.
+ */
+export async function runLiveXray(targetDir) {
+  const absDir = path.resolve(targetDir || ".");
+  const base = runXray(absDir, { live: true });
+  if (!base.has_web_entry) {
+    return {
+      ...base,
+      live_capture: {
+        supported: false,
+        reason: `No web index.html found (${base.detected.engine} project) — showing static Tier-0 X-Ray.`,
+        frames: [],
+      },
+    };
+  }
+
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "ludic-xray-"));
+  try { fs.chmodSync(outDir, 0o700); } catch { /* ignore */ }
+
+  const frames = [];
+  let feel = null;
+  let errors = [];
+  let startState = null;
+  let endState = null;
+  let canDrive = false;
+  let session = null;
+
+  try {
+    session = await openPlay(absDir, { readOnly: true });
+    canDrive = Boolean(session.canDrive);
+    const takeShot = async (label, fileName, action) => {
+      if (action) await action();
+      const { data } = await session.tell("Page.captureScreenshot", { format: "png" });
+      const desc = await session.describe().catch(() => ({ state: null }));
+      if (data) {
+        const dest = path.join(outDir, fileName);
+        fs.writeFileSync(dest, Buffer.from(data, "base64"));
+        frames.push({ label, file: fileName, state: desc?.state ?? null });
+      }
+      return desc?.state ?? null;
+    };
+
+    startState = await takeShot("1. Start", "01-start.png");
+    await takeShot("2. Move Right", "02-move.png", () =>
+      session.play({ keys: ["ArrowRight"], ms: 320 }).catch(() => {})
+    );
+    await takeShot("3. Primary Action", "03-action.png", () =>
+      session.play({ keys: ["Space"], ms: 180 }).catch(() => {})
+    );
+    endState = await takeShot("4. Settle", "04-settle.png", () =>
+      session.play({ keys: [], ms: 260 }).catch(() => {})
+    );
+    errors = session.errors();
+  } catch (err) {
+    errors.push(err.message);
+  } finally {
+    await session?.close?.().catch(() => {});
+  }
+
+  if (canDrive) {
+    try {
+      feel = await checkFeel(absDir, { save: false, readOnly: true });
+    } catch {
+      feel = null;
+    }
+  }
+
+  const stateChanged =
+    startState !== null && endState !== null
+      ? JSON.stringify(startState) !== JSON.stringify(endState)
+      : null;
+
+  return {
+    ...base,
+    live_capture: {
+      supported: true,
+      temp_dir: outDir,
+      can_drive: canDrive,
+      state_changed: stateChanged,
+      frames,
+      errors,
+      feel: feel
+        ? {
+            passed: feel.passed,
+            input_to_motion_frames: feel.metrics?.input_to_motion?.value ?? null,
+            metrics: feel.metrics ?? null,
+          }
+        : null,
+    },
   };
 }

@@ -60,7 +60,9 @@ import { addEntry as addTasteEntry, confirmEntry as confirmTasteEntry, describeT
 import { chooseVersion, listOptions } from "./options.mjs";
 import { saveCheckpoint } from "./checkpoint.mjs";
 import { scaffoldToy } from "./scaffold.mjs";
-import { runXray } from "./xray.mjs";
+import { runLiveXray, runXray } from "./xray.mjs";
+import { computeGhostReplay } from "./ghost-replay.mjs";
+import { commitFlightPrediction, resolveFlightPrediction, summarizeCalibration } from "./calibration.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -243,6 +245,12 @@ export function createStudioServer({
       !fs.existsSync(resolveTuningPath(absProjectDir)) &&
       fs.readdirSync(absProjectDir).some((name) => !name.startsWith(".")));
   const COMPARISON_IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
+  let lastLiveXray = null;
+  const cleanupLiveXrayTemp = () => {
+    if (lastLiveXray?.temp_dir) {
+      fs.rmSync(lastLiveXray.temp_dir, { recursive: true, force: true });
+    }
+  };
   // Studio answers one request at a time, so it must not wait long for another process to finish saving.
   const locked = (fn) =>
     withProjectLock(absProjectDir, () => {
@@ -403,16 +411,18 @@ export function createStudioServer({
 
   function forgetSession(sessionId) {
     forgotten.add(sessionId);
-    refuseOutsideLinks();
+    if (!isReadOnlyAudit()) refuseOutsideLinks();
     for (const kind of SESSION_KINDS) {
       const key = `${kind}:${sessionId}`;
       const entry = liveSessions.get(key);
       if (entry) liveBytes = Math.max(0, liveBytes - sizeOf(entry.session));
       liveSessions.delete(key);
-      store?.forget(key);
+      if (!isReadOnlyAudit()) store?.forget(key);
     }
-    locked(() => forgetMoments(absProjectDir, sessionId));
-    locked(() => forgetArchived(sessionId));
+    if (!isReadOnlyAudit()) {
+      locked(() => forgetMoments(absProjectDir, sessionId));
+      locked(() => forgetArchived(sessionId));
+    }
     for (let i = liveSnapshots.length - 1; i >= 0; i -= 1) if (liveSnapshots[i].session_id === sessionId) liveSnapshots.splice(i, 1);
   }
 
@@ -437,8 +447,12 @@ export function createStudioServer({
   function testerOf(name) {
     if (!name || isTesterId(name)) return name;
     if (!knownIds.has(name)) {
-      refuseOutsideLinks();
-      knownIds.set(name, testerIdFor(absProjectDir, name));
+      if (isReadOnlyAudit()) {
+        knownIds.set(name, `P-${sha256(String(name)).slice(0, 6).toUpperCase()}`);
+      } else {
+        refuseOutsideLinks();
+        knownIds.set(name, testerIdFor(absProjectDir, name));
+      }
     }
     return knownIds.get(name);
   }
@@ -563,6 +577,7 @@ export function createStudioServer({
    * give numbers to parameters that exist, within their limits, in a variant that exists.
    */
   async function receiveValues(req, res) {
+    if (readOnly) throw httpError(403, "Studio is open in read-only X-Ray mode, so tuning values were not saved.");
     const { variant, values } = await readBody(req);
     refuseOutsideLinks();
     const saved = locked(() => {
@@ -723,6 +738,12 @@ export function createStudioServer({
         options = [];
       }
     }
+    let calibration = null;
+    try {
+      calibration = summarizeCalibration();
+    } catch {
+      calibration = null;
+    }
     const comparisons = listComparisons();
 
     const pending = [];
@@ -773,6 +794,8 @@ export function createStudioServer({
       intent,
       spend,
       taste,
+      calibration,
+      live_xray: lastLiveXray ? { ...lastLiveXray, temp_dir: undefined } : null,
       options,
       comparisons,
       pending_decisions: pending,
@@ -863,6 +886,43 @@ export function createStudioServer({
 
       if (req.method === "GET" && rawUrl === "/api/xray") {
         sendJson(res, 200, runXray(absProjectDir));
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/xray/live") {
+        const resLive = await runLiveXray(absProjectDir);
+        cleanupLiveXrayTemp();
+        lastLiveXray = resLive.live_capture || null;
+        sendJson(res, 200, { ...resLive, live_capture: lastLiveXray ? { ...lastLiveXray, temp_dir: undefined } : null });
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl.startsWith("/api/xray/frame/")) {
+        const name = rawUrl.slice("/api/xray/frame/".length);
+        if (!/^[0-9]{2}-[a-z]+\.png$/.test(name) || !lastLiveXray?.temp_dir) {
+          throw httpError(404, "Live X-Ray frame not found.");
+        }
+        safeServeFromRoot(res, lastLiveXray.temp_dir, name);
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/ghost-replay") {
+        const body = await readBody(req, 64 * 1024);
+        const result = await computeGhostReplay(absProjectDir, { steps: body.steps, variants: body.variants });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/calibration/commit") {
+        const body = await readBody(req, 32 * 1024);
+        const committed = commitFlightPrediction({
+          about: body.about || "feel",
+          variants: body.variants || [],
+          predictedVariant: body.predicted_variant,
+          agent: body.agent || "ludic-director",
+          project: tasteProjectName(absProjectDir),
+        });
+        sendJson(res, 200, committed);
         return;
       }
 
@@ -975,7 +1035,23 @@ export function createStudioServer({
         if (body.option_id && body.version_id) {
           optionResult = chooseVersion(absProjectDir, body.option_id, body.version_id, { words }, confirmation);
         }
-        sendJson(res, 200, { promoted, checkpoint, taste: tasteResult, taste_conflict: tasteConflict, option: optionResult, confirmed: confirmation });
+        let calibrationResult = null;
+        if (body.flight_id) {
+          try {
+            calibrationResult = resolveFlightPrediction(String(body.flight_id), variant);
+          } catch {
+            calibrationResult = null;
+          }
+        }
+        sendJson(res, 200, {
+          promoted,
+          checkpoint,
+          taste: tasteResult,
+          taste_conflict: tasteConflict,
+          option: optionResult,
+          calibration: calibrationResult,
+          confirmed: confirmation,
+        });
         return;
       }
 
@@ -1456,6 +1532,7 @@ export function createStudioServer({
     liveBundle: buildLiveBundle,
     earlierBundles,
     async stop() {
+      cleanupLiveXrayTemp();
       link.close();
       store?.flush();
       await Promise.all([close(server), close(gameServer)]);
