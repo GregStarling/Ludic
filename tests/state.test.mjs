@@ -14,7 +14,7 @@ import {
   addBacklogItem,
   checkDrift,
 } from "../src/state.mjs";
-import { maya, watched } from "./people.mjs";
+import { maya, watched, writeTestBar } from "./people.mjs";
 
 function makeTempDir(prefix = "ludic-state-") {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -106,10 +106,11 @@ test("advanceStage blocks missing required evidence and supports explicit user o
     const afterAdvance = advanceStage(dir, { reason: "Discovery validated" });
     assert.equal(afterAdvance.lifecycle.current_stage, 2);
 
-    // Jump to Stage 4 via adopt and test explicit override
+    // Jump to Stage 4 via adopt, write a Bar, and test explicit criterion override
     const dir2 = makeTempDir();
     try {
       adoptProject(dir2, { stage: 4, name: "Override Test", scale: "lightweight" });
+      writeTestBar(dir2, { returns: undefined });
       assert.throws(() => advanceStage(dir2, { override: true }), /rationale/);
 
       const overridden = advanceStage(dir2, {

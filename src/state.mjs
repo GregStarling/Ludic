@@ -24,8 +24,17 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 /** What each loaded state looked like on disk, so a save can tell if someone else changed it since. */
 const loadedFrom = new WeakMap();
 const SAVE_ATTEMPTS = 5;
-/** Files that a project gets once and that people then write in. */
+/** Files that a project gets progressively by phase, and that people then write in. */
 const STARTER_FILES = ["VISION.md", "DESIGN.md", "ART.md", "AUDIO.md", "UI.md", "STYLE.json", "BUDGET.json", "DECISIONS.md", "EXPERIMENTS.md", "PLAYTESTS.md"];
+const TOY_STARTER_FILES = ["VISION.md"];
+const LOOP_STARTER_FILES = ["VISION.md", "DESIGN.md", "DECISIONS.md", "EXPERIMENTS.md", "PLAYTESTS.md"];
+
+export function requiredStarterFiles(stage = 1) {
+  const num = Number(stage) || 1;
+  if (num <= 4) return TOY_STARTER_FILES;
+  if (num <= 7) return LOOP_STARTER_FILES;
+  return STARTER_FILES;
+}
 
 export function slugify(text) {
   return String(text || "untitled-game")
@@ -53,9 +62,13 @@ export function createInitialState(options = {}) {
   const stageDef = getStageDefinition(stageNum);
   const stages = buildInitialStages(scale);
 
-  if (options.adopted && stageNum > 1) {
-    for (let s = 1; s < stageNum; s += 1) {
-      stages[String(s)].status = "imported";
+  if (stageNum > 1) {
+    if (options.adopted) {
+      for (let s = 1; s < stageNum; s += 1) {
+        stages[String(s)].status = "imported";
+      }
+    } else {
+      stages["1"].status = "pending";
     }
     stages[String(stageNum)].status = "in_progress";
   }
@@ -70,6 +83,7 @@ export function createInitialState(options = {}) {
       platform: options.platform || "unspecified",
       engine: options.engine || "unspecified",
       workflow_scale: scale,
+      ...(options.progressive ? { progressive: true } : {}),
       adopted: Boolean(options.adopted),
       adopted_at_stage: options.adopted ? stageNum : null,
       status: "active",
@@ -362,7 +376,7 @@ function createProjectFiles(absDir, options) {
     report.created.push(statePath);
   }
 
-  writeStarterFiles(absDir, state, report);
+  writeStarterFiles(absDir, state, report, { progressive: Boolean(state.project?.progressive && !options.allFiles) });
 
   const rendered = renderAllViews(absDir, state);
   report.generated.push(...rendered);
@@ -370,7 +384,7 @@ function createProjectFiles(absDir, options) {
   return { state, report };
 }
 
-function writeStarterFiles(projectDir, state, report) {
+function writeStarterFiles(projectDir, state, report, { progressive = Boolean(state.project?.progressive) } = {}) {
   const replacements = {
     GAME_NAME: state.project.name,
     GENRE: state.project.genre,
@@ -380,7 +394,8 @@ function writeStarterFiles(projectDir, state, report) {
     STAGE: String(state.lifecycle.current_stage),
   };
 
-  for (const doc of STARTER_FILES) {
+  const docs = progressive ? requiredStarterFiles(state.lifecycle.current_stage) : STARTER_FILES;
+  for (const doc of docs) {
     writeStarterDocIfMissing(path.join(getLudicDir(projectDir), doc), doc, replacements, report);
   }
 }
@@ -514,11 +529,14 @@ function changeCriterion(projectDir, state, stageNum, criterionId, payload, { is
 }
 
 export function advanceStage(projectDir, options = {}) {
-  return withProjectLock(projectDir, () => {
-    const advance = () => updateState(projectDir, (state) => moveToNextStage(projectDir, state, options));
-    const { lifecycle, content } = loadState(projectDir);
+  const absDir = path.resolve(projectDir);
+  return withProjectLock(absDir, () => {
+    const advance = () => updateState(absDir, (state) => moveToNextStage(absDir, state, options));
+    const { lifecycle, content } = loadState(absDir);
     // Production starts with the content list and the files that the game has at that moment.
-    return lifecycle.current_stage === 7 && !content?.frozen_at ? freezeWith(projectDir, listGameFiles(projectDir), advance) : advance();
+    const nextState = lifecycle.current_stage === 7 && !content?.frozen_at ? freezeWith(absDir, listGameFiles(absDir), advance) : advance();
+    writeStarterFiles(absDir, nextState, { created: [], preserved: [] });
+    return nextState;
   });
 }
 
@@ -559,7 +577,7 @@ function moveToNextStage(projectDir, state, options) {
   const curStage = state.stages[String(curNum)];
   const content = contentProblem(state);
   const incompleteRequired = [...blockingCriteria(projectDir, state, curStage), ...(content ? [content] : [])];
-  const gate = { 3: "toy", 7: "production" }[curNum];
+  const gate = { 4: "loop", 7: "production" }[curNum];
   const barProblems = gate ? barBlocks(projectDir, state, gate) : [];
 
   if (incompleteRequired.length > 0 && !options.override) {
@@ -1043,7 +1061,8 @@ export function checkDrift(projectDir) {
     }
   }
 
-  for (const doc of STARTER_FILES) {
+  const expectedDocs = state.project?.progressive ? requiredStarterFiles(state.lifecycle.current_stage) : STARTER_FILES;
+  for (const doc of expectedDocs) {
     const p = path.join(ludicDir, doc);
     if (!fs.existsSync(p)) {
       issues.push(`Missing starter document: ludic/${doc} (run "ludic init" to add it; it changes no other file).`);
@@ -1072,7 +1091,7 @@ export function checkDrift(projectDir) {
   // Nobody is stopped in the middle of a stage by the bar, so this is a warning and not an issue.
   try {
     issues.push(...barRecordProblems(absDir, state));
-    if (!readBar(absDir) && state.lifecycle.current_stage > 3 && noBarText(state) === "not written yet") warnings.push(barLines(absDir, state)[0]);
+    if (!readBar(absDir) && state.lifecycle.current_stage > 4 && noBarText(state) === "not written yet") warnings.push(barLines(absDir, state)[0]);
     const released = state.stages?.["9"]?.criteria.some((c) => c.id === "S09-C4" && c.status === "complete");
     const blocks = released ? barBlocks(absDir, state, "release") : [];
     if (blocks.length) warnings.push(`S09-C4 is marked complete, but: ${explainBlocks("release", blocks)}`);

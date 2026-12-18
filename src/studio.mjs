@@ -9,7 +9,19 @@ import http from "node:http";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { isTesterId, testerIdFor } from "./privacy.mjs";
-import { addPlaytest, assertRecordsWritable, checkDrift, getLudicDir, getStatePath, loadState, validateState } from "./state.mjs";
+import {
+  addPlaytest,
+  adoptProject,
+  assertRecordsWritable,
+  checkDrift,
+  confirmPlaytest,
+  getLudicDir,
+  getStatePath,
+  initProject,
+  loadState,
+  updateCriterion,
+  validateState,
+} from "./state.mjs";
 import { probeGameProject } from "./probe.mjs";
 import {
   diffVariants,
@@ -25,12 +37,30 @@ import { PLAY_SOURCES, analyzePlaytestBundle, ingestPlaytestBundle, isConfirmed 
 import { listPlaytests } from "./score-project.mjs";
 import { evaluateScorecard } from "./scorecard.mjs";
 import { sha256, withProjectLock, writeJsonAtomic } from "./store.mjs";
-import { barLines } from "./bar.mjs";
+import {
+  askAboutBar,
+  barLines,
+  correctAnswer,
+  describeBar,
+  overrideBar,
+  recordPlayer,
+  recordResult,
+  startTests,
+  writeBar,
+} from "./bar.mjs";
 import { createLiveStore, liveDir } from "./live-store.mjs";
 import { findMomentPicture, forgetMoments, listMoments, nameTester, saveMoment } from "./moments.mjs";
 import { createLiveLink } from "./live-link.mjs";
 import { composeVocabPrompt } from "./vocab.mjs";
 import { contentRefusal, createGuard, gameFileRefusal, headersFor, parseServeOptions } from "./studio-guard.mjs";
+import { createStudioConfirmation } from "./person.mjs";
+import { addIntentCommitment, getProjectIntent, setProjectIntent } from "./intent.mjs";
+import { setSpendCap, spendStatus } from "./spend.mjs";
+import { addEntry as addTasteEntry, confirmEntry as confirmTasteEntry, describeTaste, listWaiting as listWaitingTaste, projectName as tasteProjectName } from "./taste.mjs";
+import { chooseVersion, listOptions } from "./options.mjs";
+import { saveCheckpoint } from "./checkpoint.mjs";
+import { scaffoldToy } from "./scaffold.mjs";
+import { runXray } from "./xray.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -200,12 +230,19 @@ export function createStudioServer({
   serve = [],
   sharedState = false,
   keepLive = true,
+  readOnly = false,
   onRefusedGame,
 } = {}) {
   const listenHost = host === "localhost" ? "127.0.0.1" : host;
   const guard = createGuard({ host, allowRemote, gameOrigins, onRefusedGame });
   const absProjectDir = path.resolve(projectDir);
   const projectId = sha256(absProjectDir).slice(0, 16);
+  const isReadOnlyAudit = () =>
+    Boolean(readOnly) ||
+    (!fs.existsSync(getLudicDir(absProjectDir)) &&
+      !fs.existsSync(resolveTuningPath(absProjectDir)) &&
+      fs.readdirSync(absProjectDir).some((name) => !name.startsWith(".")));
+  const COMPARISON_IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
   // Studio answers one request at a time, so it must not wait long for another process to finish saving.
   const locked = (fn) =>
     withProjectLock(absProjectDir, () => {
@@ -472,7 +509,7 @@ export function createStudioServer({
     if (incoming.length) delete entry.isEarlier;
     liveSessions.set(key, entry);
     if (isPerson) {
-      if (entry.source !== "human") locked(() => nameTester(absProjectDir, sessionId, body.tester));
+      if (entry.source !== "human" && !isReadOnlyAudit()) locked(() => nameTester(absProjectDir, sessionId, body.tester));
       entry.source = "human";
       Object.assign(session, { tester: body.tester, tester_confirmed_at: body.tester_confirmed_at });
     }
@@ -481,14 +518,18 @@ export function createStudioServer({
     session.build = build;
     session.tuning.push(...tuning);
     for (const event of incoming) session.events.push(event);
-    store?.save(key, entry);
+    if (!isReadOnlyAudit()) store?.save(key, entry);
     if (body.snapshot && typeof body.snapshot === "object") {
       const { screenshot_data_url, ...shown } = body.snapshot;
-      try {
-        refuseOutsideLinks();
-        Object.assign(shown, locked(() => saveMoment(absProjectDir, { session_id: sessionId, source: entry.source, tester: isPerson ? body.tester : null }, body.snapshot)));
-      } catch (err) {
-        shown.not_saved = err.message;
+      if (isReadOnlyAudit()) {
+        shown.not_saved = "Read-only X-Ray mode keeps snapshots in memory without writing to the project folder.";
+      } else {
+        try {
+          refuseOutsideLinks();
+          Object.assign(shown, locked(() => saveMoment(absProjectDir, { session_id: sessionId, source: entry.source, tester: isPerson ? body.tester : null }, body.snapshot)));
+        } catch (err) {
+          shown.not_saved = err.message;
+        }
       }
       liveSnapshots.push(shown);
       if (liveSnapshots.length > 30) liveSnapshots.shift();
@@ -609,6 +650,135 @@ export function createStudioServer({
     return matrix;
   }
 
+  /** Verifies a real browser click in Studio and returns a valid `via: "studio"` confirmation. */
+  function requireHumanConfirm(req, body, opts = {}) {
+    const refusal = guard.verifyHumanConfirm(req, body, opts);
+    if (refusal) throw httpError(refusal.status, refusal.error);
+    return createStudioConfirmation(body.confirm_name ?? body.observer);
+  }
+
+  function listComparisons() {
+    const root = path.join(getLudicDir(absProjectDir), "comparisons");
+    if (!fs.existsSync(root)) return [];
+    const realProject = fs.realpathSync.native(absProjectDir);
+    const items = [];
+    for (const name of fs.readdirSync(root)) {
+      if (!/^CMP-[A-Za-z0-9-]+$/.test(name)) continue;
+      const cmpDir = path.join(root, name);
+      try {
+        const realCmp = fs.realpathSync.native(cmpDir);
+        if (realCmp !== realProject && !realCmp.startsWith(realProject + path.sep)) continue;
+      } catch {
+        continue;
+      }
+      const manifestPath = path.join(cmpDir, "manifest.json");
+      if (!fs.existsSync(manifestPath)) continue;
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        items.push({ id: name, ...manifest });
+      } catch {
+        // skip unreadable manifest
+      }
+    }
+    return items.sort((a, b) => String(b.created_at || b.id).localeCompare(String(a.created_at || a.id))).slice(0, 20);
+  }
+
+  function buildPlaytablePayload() {
+    const xray = runXray(absProjectDir);
+    const overview = readOverview();
+    const state = overview.state;
+    let barDetail = null;
+    if (overview.initialized) {
+      try {
+        barDetail = describeBar(absProjectDir);
+      } catch (err) {
+        barDetail = { error: err.message };
+      }
+    }
+    let intent = null;
+    if (overview.initialized) {
+      try {
+        intent = getProjectIntent(absProjectDir, state);
+      } catch {
+        intent = null;
+      }
+    }
+    let spend = null;
+    try {
+      spend = spendStatus(absProjectDir);
+    } catch {
+      spend = null;
+    }
+    let taste = { summary: null, waiting: [], entries: [] };
+    try {
+      taste = { ...describeTaste({ all: false }), waiting: listWaitingTaste() };
+    } catch {
+      taste = { summary: null, waiting: [], entries: [] };
+    }
+    let options = [];
+    if (overview.initialized) {
+      try {
+        options = listOptions(absProjectDir);
+      } catch {
+        options = [];
+      }
+    }
+    const comparisons = listComparisons();
+
+    const pending = [];
+    for (const w of taste.waiting || []) {
+      pending.push({ kind: "taste", id: w.id, title: `Confirm taste (${w.about}): "${w.words}"`, detail: w });
+    }
+    if (state) {
+      const curStage = state.stages?.[String(state.lifecycle.current_stage)];
+      for (const c of curStage?.criteria || []) {
+        if (c.human_only && c.status !== "complete" && c.status !== "waived" && c.status !== "inapplicable") {
+          pending.push({ kind: "criterion", id: c.id, stage: state.lifecycle.current_stage, title: `${c.id}: ${c.title}`, detail: c });
+        }
+      }
+      for (const pt of state.playtests || []) {
+        if (!pt.bundle && !pt.confirmed) {
+          pending.push({ kind: "playtest", id: pt.id, title: `Confirm playtest ${pt.id} (${pt.observer})`, detail: pt });
+        }
+      }
+      if (state.lifecycle.current_stage >= 4 && !barDetail?.bar && !barDetail?.error) {
+        pending.push({ kind: "bar_missing", id: "BAR", title: "Write Bar for Great before graduating Toy → Loop (Stage 5)", detail: barDetail });
+      }
+      for (const t of barDetail?.tests || []) {
+        if (t.status === "running" && t.result?.players >= t.result?.planned) {
+          pending.push({ kind: "bar_result", id: t.part, title: `Record Bar result: ${t.part} (${t.summary})`, detail: t });
+        }
+      }
+    }
+    for (const opt of options) {
+      if (!opt.choice && opt.result?.kind === "recommended" && opt.result?.version) {
+        pending.push({
+          kind: "option",
+          id: opt.id,
+          version: opt.result.version,
+          title: `Pick option for "${opt.question}" (recommended: ${opt.result.version})`,
+          detail: opt,
+        });
+      }
+    }
+
+    return {
+      project_dir: absProjectDir,
+      project_id: projectId,
+      game_port: guard.ports.game,
+      has_web_entry: fs.existsSync(path.join(absProjectDir, "index.html")),
+      xray,
+      overview: { ...overview, bar: readBarLines() },
+      bar_detail: barDetail,
+      intent,
+      spend,
+      taste,
+      options,
+      comparisons,
+      pending_decisions: pending,
+    };
+  }
+
   /** Sends the refusal, if there is one. */
   function isRefused(refusal, res) {
     if (!refusal) return false;
@@ -661,7 +831,12 @@ export function createStudioServer({
       }
       // Static routes
       if (req.method === "GET" && (rawUrl === "/" || rawUrl === "/index.html")) {
-        safeServeFromRoot(res, path.join(REPO_ROOT, "studio"), "index.html");
+        const htmlPath = path.join(REPO_ROOT, "studio", "index.html");
+        const html = fs
+          .readFileSync(htmlPath, "utf8")
+          .replace('<meta name="ludic-human-proof" content="" />', `<meta name="ludic-human-proof" content="${guard.humanProof}" />`);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(html);
         return;
       }
       if (req.method === "GET" && rawUrl.startsWith("/runtime/")) {
@@ -681,6 +856,310 @@ export function createStudioServer({
         return;
       }
       if (rawUrl.startsWith("/api/")) refuseOutsideLinks();
+      if (req.method === "GET" && rawUrl === "/api/playtable") {
+        sendJson(res, 200, buildPlaytablePayload());
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl === "/api/xray") {
+        sendJson(res, 200, runXray(absProjectDir));
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl === "/api/comparisons") {
+        sendJson(res, 200, listComparisons());
+        return;
+      }
+
+      if (req.method === "GET" && rawUrl.startsWith("/api/comparisons/")) {
+        const restPath = rawUrl.slice("/api/comparisons/".length);
+        const slash = restPath.indexOf("/");
+        const cmpId = slash > 0 ? restPath.slice(0, slash) : "";
+        const fileRel = slash > 0 ? restPath.slice(slash + 1) : "";
+        if (!/^CMP-[A-Za-z0-9-]+$/.test(cmpId) || !fileRel) throw httpError(404, "Comparison asset not found.");
+        const decodedRel = (() => {
+          try { return decodeURIComponent(fileRel); } catch { return ""; }
+        })();
+        if (!decodedRel || /(^|[\\/])\./.test(decodedRel) || !COMPARISON_IMAGE_EXT.test(decodedRel)) {
+          throw httpError(403, "Only raster comparison images (.png, .jpg, .webp, .gif) are served here.");
+        }
+        const cmpDir = path.join(getLudicDir(absProjectDir), "comparisons", cmpId);
+        if (!fs.existsSync(cmpDir)) throw httpError(404, "Comparison not found.");
+        const realProject = fs.realpathSync.native(absProjectDir);
+        const realCmpDir = fs.realpathSync.native(cmpDir);
+        if (realCmpDir !== realProject && !realCmpDir.startsWith(realProject + path.sep)) {
+          throw httpError(403, "Comparison folder links outside this project.");
+        }
+        safeServeFromRoot(res, realCmpDir, fileRel, {
+          refusalFor: (rel) => (/(^|[\\/])\./.test(rel) || !COMPARISON_IMAGE_EXT.test(rel) ? "Only raster comparison images are served here." : null),
+        });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/project/start-toy") {
+        const body = await readBody(req, 64 * 1024);
+        const template = String(body.template || "web-canvas");
+        const name = String(body.name || path.basename(absProjectDir) || "Ludic Toy").trim().slice(0, 120);
+        const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+        const initRes = initProject(absProjectDir, {
+          name,
+          genre: body.genre || genreMap[template] || "unspecified",
+          platform: "web",
+          engine: "web",
+          scale: body.scale || "standard",
+          stage: 4,
+          progressive: true,
+        });
+        const scaffoldRes = scaffoldToy(absProjectDir, { template, name, force: Boolean(body.force) });
+        sendJson(res, 200, { initialized: true, init: initRes.report, scaffold: scaffoldRes });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/project/adopt") {
+        const body = await readBody(req, 64 * 1024);
+        const stage = Number(body.stage || 4);
+        const name = String(body.name || path.basename(absProjectDir) || "Adopted Game").trim().slice(0, 120);
+        const resAdopt = adoptProject(absProjectDir, {
+          stage,
+          name,
+          genre: body.genre || "unspecified",
+          engine: body.engine || "unspecified",
+          scale: body.scale || "standard",
+          reason: body.reason || `Adopted into Ludic from Playtable X-Ray at Stage ${stage}.`,
+          progressive: true,
+        });
+        sendJson(res, 200, { adopted: true, report: resAdopt.report, state: resAdopt.state });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/tasting/pick") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body);
+        const variant = String(body.variant || "").trim();
+        if (!variant) throw httpError(400, "Choose a variant to promote.");
+        let checkpoint = null;
+        try {
+          checkpoint = saveCheckpoint(absProjectDir, `before-tasting-pick-${variant}`);
+        } catch {
+          checkpoint = null;
+        }
+        const promoted = locked(() => {
+          const tuningPath = resolveTuningPath(absProjectDir);
+          if (req.headers["if-match"]) requireCurrent(req, tuningPath);
+          return promoteVariant(absProjectDir, variant, {
+            rationale: body.reason || `Picked variant ${variant} in Playtable Blind Tasting Flight.`,
+          });
+        });
+        let tasteResult = null;
+        let tasteConflict = null;
+        const words = String(body.reason || "").trim();
+        if (words) {
+          try {
+            const quality = String(body.quality || `${variant}-feel`).trim().slice(0, 60);
+            tasteResult = addTasteEntry(
+              {
+                kind: "liked",
+                about: body.about || "feel",
+                words,
+                traits: [{ stance: "more", quality }],
+                strength: body.strength || "normal",
+                project: tasteProjectName(absProjectDir),
+              },
+              confirmation
+            );
+          } catch (err) {
+            tasteConflict = err.message;
+          }
+        }
+        let optionResult = null;
+        if (body.option_id && body.version_id) {
+          optionResult = chooseVersion(absProjectDir, body.option_id, body.version_id, { words }, confirmation);
+        }
+        sendJson(res, 200, { promoted, checkpoint, taste: tasteResult, taste_conflict: tasteConflict, option: optionResult, confirmed: confirmation });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/taste/confirm") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body);
+        const entry = confirmTasteEntry(String(body.id || ""), confirmation, {
+          holds: body.holds,
+          when: body.when,
+          oldWhen: body.old_when,
+          against: body.against,
+        });
+        sendJson(res, 200, { confirmed: true, entry });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/taste/add") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body);
+        const traits = Array.isArray(body.traits) && body.traits.length
+          ? body.traits
+          : [{ stance: body.stance || "more", quality: String(body.quality || "").trim() }];
+        const entry = addTasteEntry(
+          {
+            kind: body.kind || "liked",
+            about: body.about || "feel",
+            words: String(body.words || "").trim(),
+            traits,
+            strength: body.strength || "normal",
+            when: body.when || undefined,
+            project: tasteProjectName(absProjectDir),
+          },
+          confirmation,
+          { holds: body.holds, oldWhen: body.old_when, against: body.against }
+        );
+        sendJson(res, 200, { saved: true, entry });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/playtests/confirm") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body);
+        const result = confirmPlaytest(absProjectDir, String(body.playtest_id || ""), confirmation);
+        sendJson(res, 200, { confirmed: true, record: result.record });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/criteria/confirm") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body, { requiredPhrase: "confirm" });
+        const result = updateCriterion(absProjectDir, Number(body.stage), String(body.criterion_id || ""), {
+          status: body.status || "complete",
+          evidence_type: body.evidence_type || "human_playtest",
+          observer: confirmation.name,
+          summary: String(body.summary || "").trim(),
+          ref: String(body.ref || "").trim(),
+          confirmation,
+        });
+        sendJson(res, 200, { confirmed: true, criterion: result.criterion });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/bar/set") {
+        const body = await readBody(req, 64 * 1024);
+        const input = {
+          audience: body.audience,
+          peak: body.peak,
+          words: body.words,
+          against: body.against,
+          rewards: body.rewards || "none",
+          comparison: body.comparison,
+          returns: body.returns || undefined,
+          moment: body.moment,
+          reason: body.reason,
+        };
+        const needsConfirm = askAboutBar(absProjectDir, input);
+        const confirmation = needsConfirm ? requireHumanConfirm(req, body, { requiredPhrase: "confirm" }) : undefined;
+        const result = writeBar(absProjectDir, input, { confirmation });
+        sendJson(res, 200, { saved: true, result });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/bar/test") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = body.reason ? requireHumanConfirm(req, body) : undefined;
+        const result = startTests(absProjectDir, body.part || undefined, { reason: body.reason, confirmation });
+        sendJson(res, 200, { started: result.started });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/bar/player") {
+        const body = await readBody(req, 64 * 1024);
+        if (body.class) {
+          const confirmation = requireHumanConfirm(req, body);
+          const result = correctAnswer(absProjectDir, String(body.player_id || ""), String(body.class), { confirmation });
+          sendJson(res, 200, { updated: true, result });
+        } else {
+          const result = recordPlayer(absProjectDir, String(body.player_id || ""), {
+            keeps: body.keeps,
+            why: body.why,
+            knew: body.knew,
+            knows_maker: body.knows_maker,
+            minutes: body.minutes,
+            reason: body.reason,
+          });
+          sendJson(res, 200, { saved: true, result });
+        }
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/bar/result") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body, { requiredPhrase: "confirm" });
+        const result = recordResult(absProjectDir, String(body.part || ""), { confirmation });
+        sendJson(res, 200, { recorded: true, result });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/bar/override") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body, { requiredPhrase: "override" });
+        const result = overrideBar(absProjectDir, { reason: String(body.reason || ""), confirmation });
+        sendJson(res, 200, { overridden: true, result });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/options/choose") {
+        const body = await readBody(req, 64 * 1024);
+        const confirmation = requireHumanConfirm(req, body);
+        const result = chooseVersion(
+          absProjectDir,
+          String(body.option_id || ""),
+          String(body.version_id || ""),
+          {
+            words: body.words ? String(body.words).trim() : undefined,
+            traits: Array.isArray(body.traits) ? body.traits : undefined,
+            strength: body.strength || undefined,
+            when: body.when || undefined,
+          },
+          confirmation,
+          { holds: body.holds, oldWhen: body.old_when, against: body.against }
+        );
+        sendJson(res, 200, { chosen: true, result, confirmed: confirmation });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/spend/cap") {
+        const body = await readBody(req, 64 * 1024);
+        if (body.limit_usd === undefined || body.limit_usd === null || String(body.limit_usd).trim() === "") {
+          throw httpError(400, "Enter a valid numeric USD spend cap.");
+        }
+        const limit = Number(body.limit_usd);
+        if (!Number.isFinite(limit) || limit < 0) {
+          throw httpError(400, "Spend cap must be a non-negative USD amount.");
+        }
+        const confirmation = requireHumanConfirm(req, body, { requiredPhrase: `$${limit.toFixed(2)}` });
+        const result = setSpendCap(absProjectDir, {
+          limitUsd: limit,
+          perJobUsd: body.per_job_usd === undefined || body.per_job_usd === null || String(body.per_job_usd).trim() === "" ? null : Number(body.per_job_usd),
+          reason: String(body.reason || ""),
+          confirmation,
+        });
+        sendJson(res, 200, { updated: true, status: result });
+        return;
+      }
+
+      if (req.method === "POST" && rawUrl === "/api/intent") {
+        const body = await readBody(req, 64 * 1024);
+        if (body.commitment) {
+          const result = addIntentCommitment(absProjectDir, body.commitment);
+          sendJson(res, 200, result);
+        } else {
+          const result = setProjectIntent(absProjectDir, {
+            player_experience: body.player_experience,
+            emotional_arc: body.emotional_arc,
+            anti_feelings: body.anti_feelings,
+            not_this_game: body.not_this_game,
+            append: Boolean(body.append),
+          });
+          sendJson(res, 200, result);
+        }
+        return;
+      }
+
       if (req.method === "GET" && rawUrl === "/api/state") {
         sendJson(res, 200, {
           project_dir: absProjectDir,
@@ -861,7 +1340,7 @@ export function createStudioServer({
         );
         sendJson(res, 200, {
           record: result.record,
-          confirmation_note: `Saved ${result.record.id}. Scorecards count it as human evidence after terminal confirmation: ludic playtest-confirm ${result.record.id}`,
+          confirmation_note: `Saved ${result.record.id}. Confirm it right here in Studio (Judge → Pending Your Call) or via terminal: ludic playtest-confirm ${result.record.id}`,
         });
         return;
       }
@@ -893,6 +1372,9 @@ export function createStudioServer({
       }
 
       if (req.method === "POST" && rawUrl === "/api/playtests/ingest") {
+        if (isReadOnlyAudit()) {
+          throw httpError(403, "This project is open in read-only X-Ray mode. Click Adopt into Ludic in Judge before archiving playtest bundles.");
+        }
         const body = await readBody(req, MAX_UPLOAD_BYTES);
         const bundle = body.bundle || body;
         const result = locked(() =>

@@ -25,7 +25,7 @@ Ludic's cost controls stay completely out of the way when your spend is `$0`, an
 
 ## The Six Safeguards
 
-1. **Human-only cap authorization (`ludic spend-cap`):** Only a person in their own terminal (`askPerson` / `requirePerson`) can raise the project spend cap or per-job ceiling above `$0.00`. An agent cannot authorize spend on its own.
+1. **Human-only cap authorization (Studio `Judge` room or `ludic spend-cap`):** Only a person—via deliberate confirmation in Ludic Studio or in a terminal (`askPerson` / `requirePerson`)—can raise the project spend cap or per-job ceiling above `$0.00`. An agent cannot authorize spend on its own.
 2. **Fidelity ladder (validate cheap before paying):**
    - **Stage 1–4 (`$0`):** Code, geometric graybox, procedural audio blips, free/existing assets.
    - **Early visual test (low cost):** Single 2D concept/silhouette check only after graybox playability passes (`ludic verify-play`).
@@ -46,7 +46,7 @@ Ludic's cost controls stay completely out of the way when your spend is `$0`, an
 | Command | Purpose |
 | :--- | :--- |
 | `ludic spend` | Read current cap (`$0` default), billed, reserved, timeout-pending, remaining headroom, and cache hits (read-only; creates no files if unused). |
-| `ludic spend-cap --limit USD [--per-job USD] [--reason TEXT]` | Human-only terminal command to set or adjust the project's authorized external generation ceiling. |
+| `ludic spend-cap --limit USD [--per-job USD] [--reason TEXT]` | Human-only cap authorization (also available directly in Ludic Studio's `Judge` room) to set or adjust the project's external generation ceiling. |
 | `ludic spend-plan --asset NAME --purpose TEXT --provider NAME --model NAME --estimate USD [--input FILE]... [--settings JSON] [--next-test TEXT]` | Log a planned generation job, compute `input_fingerprint` for cache/dedup detection, and verify cap headroom without spending. |
 | `ludic spend-reserve <GEN-ID> [--request-id ID]` | Lock worst-case estimate before submitting an external job (refused when cap is `$0` or exceeded). |
 | `ludic spend-settle <GEN-ID> --status billed\|rejected\|cancelled\|timeout [--billed USD] [--local-file FILE] [--outcome TEXT]` | Replace reservation with actual charge, release cancelled jobs, or lock timed-out jobs pending reconciliation. |

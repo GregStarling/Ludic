@@ -40,7 +40,9 @@ At any meaningful checkpoint, Ludic offers seven explicit options:
 6. **Pause:** Freeze state cleanly via `HANDOFF.md` for future resumption.
 7. **Abandon:** Close the project honestly after documenting lessons in a [Retrospective](../methods/retrospective.md).
 
-Three steps also need [the bar for great](../methods/great-game-bar.md) (`LUDIC-M10`): entering Stage 4 needs it in writing, and entering Stage 8 and completing the release need a pass from players. An override of the other criteria does not cover it. Before scaling Stage 8 content, also verify one representative [vertical slice](../methods/vertical-slice.md) (`LUDIC-M16`) and respect [`LUDIC-M18`](../methods/generation-cost-controls.md) (`$0` default generation cap).
+Three steps also need [the bar for great](../methods/great-game-bar.md) (`LUDIC-M10`): entering Stage 5 (graduating from Toy to Core Loop) needs it in writing, and entering Stage 8 and completing the release need a pass from players. An override of the other criteria does not cover it. Before scaling Stage 8 content, also verify one representative [vertical slice](../methods/vertical-slice.md) (`LUDIC-M16`) and respect [`LUDIC-M18`](../methods/generation-cost-controls.md) (`$0` default generation cap).
+
+In Ludic Studio (The Playtable), the nine stages map onto four living phases—**Spark → Toy** (Stages 1–4), **Toy → Loop** (Stages 5–6), **Prove** (Stage 7), and **Ship** (Stages 8–9)—and starter project documents materialize progressively as the game earns each phase.
 
 Criteria of a stage that has not been reached cannot be completed or left out. Criteria marked `human_only` need a saved playtest with real people and a person who confirms them.
 

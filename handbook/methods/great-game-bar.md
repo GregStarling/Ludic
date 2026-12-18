@@ -27,7 +27,7 @@ After months of work, every maker finds reasons why a weak result is good enough
 
 ## What to write
 
-Write the bar in Stage 2 or 3. Entering Stage 4 is refused without it.
+Write the bar before leaving Stage 4 (Toy → Loop graduation). Entering Stage 5 is refused without it—giving Stage 4 toys room for happy accidents ([`LUDIC-P10`](../principles/P10-happy-accidents.md)) before committing to a full game loop.
 
 ```
 ludic bar-set --audience "People who play one short puzzle in the evening" \
@@ -57,11 +57,11 @@ A `lightweight` project needs the comparison and the moment with at least 5 play
 
 | Step | What is needed |
 | :--- | :--- |
-| Entering Stage 4 | A written bar |
+| Entering Stage 5 (Toy → Loop) | A written bar |
 | Entering Stage 8 | A recorded pass for every part of the bar |
 | Completing the release review (`S09-C4`), or leaving it out | The same, from after the last time the project went back to Stage 7 or earlier |
 
-A project that was already past Stage 3 when it met this rule keeps its stage and can go on working there. `ludic status` and `ludic check` say that the bar is missing, and the next step in the table asks for it. Write it before you test. The record keeps the stage in which it was first written, because a bar that is written late is easier to fit to the game.
+A project that was already past Stage 4 when it met this rule keeps its stage and can go on working there. `ludic status` and `ludic check` say that the bar is missing, and the next step in the table asks for it. Write it before you test. The record keeps the stage in which it was first written, because a bar that is written late is easier to fit to the game.
 
 Start the tests with `ludic bar-test`, or one at a time with `ludic bar-test comparison`. That fixes the version of the bar and the number of players. Play from before that moment does not count.
 
@@ -109,7 +109,7 @@ This is only word matching. A player can describe the moment in other words, or 
 
 ## Results, and going on against the bar
 
-`ludic bar-result comparison` (or `returns`, or `moment`) ends a test. Ludic shows what it counted, and a person confirms it in a terminal window. A recorded result is not changed afterwards. The newest test of each part decides, so a new test replaces an older pass as soon as it starts.
+`ludic bar-result comparison` (or `returns`, or `moment`) ends a test. Ludic shows what it counted, and a person confirms it in Ludic Studio (or in a terminal window). A recorded result is not changed afterwards. The newest test of each part decides, so a new test replaces an older pass as soon as it starts.
 
 - **pass:** the planned number of players did it.
 - **change:** improve the game, then test again with new players.

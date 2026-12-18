@@ -69,6 +69,16 @@
 
 In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat, or plain CLI), write **"Run Ludic: `<intent>`"** or call `node /path/to/Ludic/bin/ludic.mjs <command>` directly.
 
+## Playtable Quick Start (Porcelain CLI)
+
+| Command | Purpose |
+| :--- | :--- |
+| `ludic new [--dir .] [--name "..."] [--template web-canvas\|web-top-down\|web-physics-toy\|web-tactical-grid] [--studio]` | Toy-first start: progressive Stage-4 init + curated 3-variant starter kit ready for a Blind Tasting Flight |
+| `ludic xray [--dir .] [--live] [--studio]` | Strictly read-only X-Ray of any existing game folder (writes zero files to the target repo) |
+| `ludic open [--dir .] [--port 4173]` | Launch **The Playtable** (Ludic Studio) in Daylight Studio mode with Warm Darkroom toggle and Studio-native human confirmations |
+| `ludic share [--dir .]` | Prepare a tester build for human playtesting |
+| `ludic ship [--dir .] [--store steam\|itch\|ios\|android\|web]` | Build a release, run release checks, and prepare optional store checklists |
+
 ## Workbench CLI & MCP Commands
 
 | Command | Purpose |
@@ -81,7 +91,7 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic content-freeze` | Freeze the list in a project that was already in production. Entering Stage 8 does this by itself |
 | `ludic backlog --title TEXT --priority high\|normal\|low --target-stage N` / `backlog-update <ID> --status promoted\|done\|cut` | Set an idea aside, and later say what became of it. `advance` shows the ideas that were waiting for the new stage |
 | `ludic revisit --stage N --reason TEXT [--keep ID,ID --observer NAME]` | Go back. Finished criteria from that stage on are reopened, and their old evidence is kept as history. Criteria that rested on a test or a playtest then need a new one: a result from `ludic run-check`, or a playtest, experiment, scorecard or audit baseline saved since. Other files and decisions do not count as a test. A design or document may be cited again after somebody has read it again. `--keep` names criteria that a person says still hold |
-| `ludic scaffold --template web-canvas\|godot\|unity` | Generate a Stage 4 interactive toy with fixed timestep, live tuning, and telemetry |
+| `ludic scaffold --template web-canvas\|web-top-down\|web-physics-toy\|web-tactical-grid\|godot\|unity` | Generate a Stage 4 interactive toy with fixed timestep, 3 live `A/B/C` variants, and telemetry |
 | `ludic scaffold --template unreal-third-person\|unreal-first-person` | Make a 3D Unreal project with live tuning and telemetry from your installed Unreal Engine 5. Finds the engine by itself, or use `--unreal <folder>` or `LUDIC_UNREAL` |
 | `ludic build [--release] [--capture]` | Make a numbered build in `ludic-builds/`, start it and let it play `ludic/drive.json`. Without `--release` it is for testers. `--capture` also measures it. Use `--number` in CI, where the list of earlier builds is missing. Use `--from dist` for a web game with its own build step. Finds Unity, Unreal and Godot by itself, or use `LUDIC_UNITY`, `LUDIC_UNREAL` or `LUDIC_GODOT`. [How it works](../handbook/methods/build-and-release.md#builds) |
 | `ludic perf-check [<capture>] [--baseline <older capture>]` | Compare the newest measured release build with `ludic/BUDGET.json`, or with an older run |
@@ -131,9 +141,9 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic options-new` / `options-add` / `options-look` / `options-reject` / `options-recommend` / `options-choose` / `options` | Keep several versions in `ludic/options/`, with what the agent saw, what it rejected and why. Only one that was looked at can be recommended, or `none`. `options-recommend` prints a short answer to pass on as it is |
 | `ludic mcp` (or `ludic-mcp`) | Run zero-dependency JSON-RPC 2.0 MCP stdio server |
 | `ludic bar` | Show the bar for great, its tests and the next step. [How it works](../handbook/methods/great-game-bar.md) |
-| `ludic bar-set --audience TEXT --peak TEXT --words "a, b, c, d" --against GAME --rewards none\|TEXT --comparison NUMBERS --returns NUMBERS --moment NUMBERS` | Write the bar before Stage 4. Numbers look like `"12 players, 15 minutes, pass 7, stop 3"`. To change it later, give what is new and a `--reason`. Earlier results keep the bar they were made for |
+| `ludic bar-set --audience TEXT --peak TEXT --words "a, b, c, d" --against GAME --rewards none\|TEXT --comparison NUMBERS --returns NUMBERS --moment NUMBERS` | Write the bar before Stage 5 (Toy → Loop graduation), in Ludic Studio (`Judge`) or CLI. Numbers look like `"12 players, 15 minutes, pass 7, stop 3"`. To change it later, give what is new and a `--reason`. Earlier results keep the bar they were made for |
 | `ludic bar-test [comparison\|returns\|moment] [--reason TEXT]` | Start the tests with players. The numbers are fixed from then on. After a change or stop, testing the same game again needs a `--reason`, and a person confirms it |
 | `ludic bar-player <ID> --keeps ours\|theirs\|neither --why TEXT --knew yes\|no --knows-maker no --minutes N` / `bar-player <ID> --class match\|miss\|unclear` | Save one player's answer after the comparison, or correct how an answer about the remembered moment was read |
 | `ludic bar-forget <TESTER-CODE>` | Take a tester's code out of the bar's tests and results, when the tester asked to be deleted. The numbers stay |
-| `ludic bar-result comparison\|returns\|moment` | End a test and record pass, change, stop or inconclusive. A person confirms it in a terminal window |
+| `ludic bar-result comparison\|returns\|moment` | End a test and record pass, change, stop or inconclusive. A person confirms it in Ludic Studio (`Judge`) or a terminal window |
 | `ludic bar-override --reason TEXT` | A person decides to go on against the bar. The reason stays visible |

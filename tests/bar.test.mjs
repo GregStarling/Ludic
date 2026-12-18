@@ -66,19 +66,21 @@ const finishStage = (dir, stage) => {
 
 // ---------------------------------------------------------------- C-096
 
-test("Stage 4 stays closed without a bar, also with --override, and opens with one", (t) => {
+test("Stage 4 opens without a bar, while Stage 5 stays closed without a bar (also with --override) and opens with one", (t) => {
   for (const scale of ["standard", "lightweight"]) {
     const dir = project(t, 1, scale);
     for (const stage of [1, 2, 3]) {
       finishStage(dir, stage);
-      if (stage < 3) advanceStage(dir);
+      advanceStage(dir);
     }
-    assert.throws(() => advanceStage(dir), /Entering Stage 4 needs a written bar for great.*ludic bar/);
+    assert.equal(loadState(dir).lifecycle.current_stage, 4);
+    finishStage(dir, 4);
+    assert.throws(() => advanceStage(dir), /Entering Stage 5 needs a written bar for great.*ludic bar/);
     const res = cli(dir, "advance", "--override", "--rationale", "just go", "--authorized-by", "Greg");
     assert.match(res.stderr, /--override does not cover it/);
-    assert.equal(loadState(dir).lifecycle.current_stage, 3);
+    assert.equal(loadState(dir).lifecycle.current_stage, 4);
     writeTestBar(dir, scale === "lightweight" ? { returns: undefined } : {});
-    assert.equal(advanceStage(dir).lifecycle.current_stage, 4);
+    assert.equal(advanceStage(dir).lifecycle.current_stage, 5);
   }
 });
 
@@ -93,7 +95,7 @@ test("a bar that lacks something or cannot show anything is refused, and the mes
   assert.throws(() => writeTestBar(dir, { comparison: "a few players" }), /Could not read "a few players"/);
   assert.throws(() => writeTestBar(dir, { words: "the koi, a koi, kois" }), /at least 4 different words/);
   assert.equal(readBar(dir), null);
-  assert.match(cli(dir, "bar").stdout, /Stage 4 stays closed[\s\S]*ludic bar-set --audience/);
+  assert.match(cli(dir, "bar").stdout, /Stage 5 stays closed[\s\S]*ludic bar-set --audience/);
 
   const small = project(t, 1, "lightweight");
   writeTestBar(small, { comparison: "players 5, minutes 10, pass 3, stop 1", returns: undefined, moment: "5 players, pass 3, stop 1" });
@@ -164,7 +166,7 @@ test("a bar that was edited by hand or damaged is noticed, and the other records
 test("a project that is already past Stage 4 can go on where it is, is told, and is held to the bar at the next gate", (t) => {
   const dir = project(t, 5);
   assert.equal(checkDrift(dir).clean, true);
-  assert.match(checkDrift(dir).warnings.join(), /past Stage 3 without one\. You can go on with Stage 5\. Entering Stage 8 needs the bar/);
+  assert.match(checkDrift(dir).warnings.join(), /past Stage 4 without one\. You can go on with Stage 5\. Entering Stage 8 needs the bar/);
   assert.match(cli(dir, "status").stdout, /Bar for great • Not written yet/);
   finishStage(dir, 5);
   advanceStage(dir);
@@ -177,7 +179,7 @@ test("a project that is already past Stage 4 can go on where it is, is told, and
   const late = project(t, 9);
   assert.match(checkDrift(late).warnings.join(), /Completing the release review \(S09-C4\) needs the bar/);
   writeTestBar(late);
-  assert.match(cli(late, "status").stdout, /first written in Stage 9, after building had begun/);
+  assert.match(cli(late, "status").stdout, /first written in Stage 9, after full loop building had begun/);
 });
 
 test("upgrade keeps working: older records get no bar, are told so, and their human evidence has to be confirmed", (t) => {

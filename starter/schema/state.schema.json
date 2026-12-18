@@ -33,6 +33,7 @@
         "platform": { "type": "string" },
         "engine": { "type": "string" },
         "workflow_scale": { "type": "string", "enum": ["lightweight", "standard", "full"] },
+        "progressive": { "type": "boolean" },
         "adopted": { "type": "boolean" },
         "adopted_at_stage": { "type": ["integer", "null"], "minimum": 1, "maximum": 9 },
         "status": { "type": "string", "enum": ["active", "paused", "completed", "abandoned"] },
@@ -176,7 +177,7 @@
         "type": "object",
         "required": ["id", "date", "stage", "bypassed_criteria", "rationale", "authorized_by"],
         "properties": {
-          "gate": { "type": "string", "enum": ["toy", "production", "release"], "description": "Entering Stage 4, entering Stage 8, or completing S09-C4." },
+          "gate": { "type": "string", "enum": ["toy", "loop", "production", "release"], "description": "Entering Stage 4 (legacy), entering Stage 5 (Toy → Loop), entering Stage 8, or completing S09-C4." },
           "bar_problems": { "type": "array", "items": { "type": "string" }, "description": "Exactly what it covers. Anything newer blocks again." },
           "against": { "type": "string", "description": "What the bar said at that moment." },
           "confirmed": { "$ref": "#/$defs/confirmation" },

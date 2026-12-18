@@ -37,11 +37,12 @@ const needsPart = (scale, part) => scale !== "lightweight" || part !== "returns"
 const fewestPlayers = (scale) => (scale === "lightweight" ? 5 : 8);
 
 const GATES = {
-  toy: { stage: 3, what: "Entering Stage 4" },
+  loop: { stage: 4, what: "Entering Stage 5" },
   production: { stage: 7, what: "Entering Stage 8" },
   release: { stage: 9, what: "Completing the release review (S09-C4)" },
 };
 export const gateAfter = (stage) => Object.keys(GATES).find((gate) => stage <= GATES[gate].stage);
+const normalizeGate = (gate) => (gate === "toy" ? "loop" : gate);
 
 const filled = (value) => typeof value === "string" && value.trim() !== "";
 const barPath = (projectDir) => path.join(getLudicDir(projectDir), "BAR.json");
@@ -654,9 +655,10 @@ function partState(state, bar, part) {
 
 /** What the bar says against passing a gate, before any override. */
 function openProblems(projectDir, state, gate) {
+  const canonical = normalizeGate(gate);
   const bar = readBar(projectDir);
   if (!bar) return [{ key: "no-bar", id: "bar", title: "Bar for great", reason: noBarText(state) }];
-  if (gate === "toy") return [];
+  if (canonical === "loop") return [];
   const scale = state.project.workflow_scale;
   return PART_NAMES.filter((p) => current(bar).parts[p] || needsPart(scale, p))
     .map((p) => ({ part: p, ...(current(bar).parts[p] ? partState(state, bar, p) : { key: `${p}:missing`, text: "the bar has no numbers for it" }) }))
@@ -669,7 +671,10 @@ const overrideProblem = (o) => {
   if (!byPerson(o.confirmed)) return "no person confirmed it";
   return "digest" in o && digestOf(o) !== o.digest ? "it was edited by hand" : null;
 };
-const validOverrides = (state, gate) => state.overrides.filter((o) => o.gate === gate && o.date > wentBack(state, GATES[gate].stage) && !overrideProblem(o));
+const validOverrides = (state, gate) => {
+  const canonical = normalizeGate(gate);
+  return state.overrides.filter((o) => normalizeGate(o.gate) === canonical && o.date > wentBack(state, GATES[canonical].stage) && !overrideProblem(o));
+};
 
 /** Records of the bar that do not count, for "ludic check". */
 export function barRecordProblems(projectDir, state) {
@@ -679,14 +684,17 @@ export function barRecordProblems(projectDir, state) {
   ];
 }
 
-/** What still blocks a gate: "toy" (Stage 4), "production" (Stage 8) or "release" (S09-C4). A person's override covers only what it named. */
+/** What still blocks a gate: "loop" (Stage 5, Toy -> Loop), "production" (Stage 8) or "release" (S09-C4). A person's override covers only what it named. */
 export function barBlocks(projectDir, state, gate) {
-  const covered = new Set(validOverrides(state, gate).flatMap((o) => o.bar_problems));
-  return openProblems(projectDir, state, gate).filter((p) => !covered.has(p.key));
+  const canonical = normalizeGate(gate);
+  const covered = new Set(validOverrides(state, canonical).flatMap((o) => o.bar_problems));
+  return openProblems(projectDir, state, canonical).filter((p) => !covered.has(p.key));
 }
 
-export const explainBlocks = (gate, blocks) =>
-  `${blocks[0].key === "no-bar" ? `${GATES[gate].what} needs a written bar for great. ${blocks[0].reason === "not written yet" ? 'There is none yet. "ludic bar" shows how to write it.' : `${blocks[0].reason}.`}` : `${GATES[gate].what} needs a pass for every part of the bar for great. Still open: ${blocks.map((b) => `${b.title} (${b.reason})`).join("; ")}. "ludic bar" shows the next step.`} Only a person can decide to go on anyway, with "ludic bar-override --reason TEXT".`;
+export const explainBlocks = (gate, blocks) => {
+  const canonical = normalizeGate(gate);
+  return `${blocks[0].key === "no-bar" ? `${GATES[canonical].what} needs a written bar for great. ${blocks[0].reason === "not written yet" ? 'There is none yet. Write it in Ludic Studio (Judge) or run "ludic bar".' : `${blocks[0].reason}.`}` : `${GATES[canonical].what} needs a pass for every part of the bar for great. Still open: ${blocks.map((b) => `${b.title} (${b.reason})`).join("; ")}. Open Ludic Studio (Judge) or run "ludic bar" for the next step.`} Only a person can decide to go on anyway, in Ludic Studio or with "ludic bar-override --reason TEXT".`;
+};
 
 function planOverride(projectDir, reason) {
   const state = loadState(projectDir);
@@ -746,8 +754,8 @@ export function barLines(projectDir, state) {
   }
   if (!bar && writtenVersion(state)) return [`Bar for great • ${noBarText(state)}.`, ...overrideLines(state)];
   if (!bar) {
-    const need = gate === "toy" ? "Stage 4 stays closed until it is there." : `The project is past Stage 3 without one. You can go on with Stage ${stage}. ${GATES[gate].what} needs the bar and a pass for each part.`;
-    return [`Bar for great • Not written yet. ${need} Run "ludic bar" to see how.`, ...overrideLines(state)];
+    const need = gate === "loop" ? "Stage 5 stays closed until it is there (write it when graduating from Toy to Loop)." : `The project is past Stage 4 without one. You can go on with Stage ${stage}. ${GATES[gate].what} needs the bar and a pass for each part.`;
+    return [`Bar for great • Not written yet. ${need} Open Ludic Studio (Judge) or run "ludic bar".`, ...overrideLines(state)];
   }
   const version = current(bar);
   const [first] = bar.versions;
@@ -755,7 +763,7 @@ export function barLines(projectDir, state) {
   const states = parts.map((p) => ({ title: PARTS[p].title, ...(version.parts[p] ? partState(state, bar, p) : { text: "the bar has no numbers for it" }) }));
   const says = ["stop", "change"].find((v) => states.some((s) => s.verdict === v));
   return [
-    `Bar for great • Version ${version.version} (${version.written_at.slice(0, 10)}), to hold up against ${version.against}.${first.stage > 3 ? ` It was first written in Stage ${first.stage}, after building had begun.` : ""} "ludic bar" shows all of it.`,
+    `Bar for great • Version ${version.version} (${version.written_at.slice(0, 10)}), to hold up against ${version.against}.${first.stage > 4 ? ` It was first written in Stage ${first.stage}, after full loop building had begun.` : ""} "ludic bar" shows all of it.`,
     ...states.map((s) => `${s.title} • ${s.text}.`),
     ...(says ? [`The bar recommends • ${ADVICE[says]}.`] : []),
     ...overrideLines(state),
@@ -853,7 +861,7 @@ export function renderBar(view) {
   if (!bar) {
     return [
       view.missing ? `${view.game} has no bar for great: ${view.missing}.` : `${view.game} has no bar for great yet.`,
-      gate.gate === "toy" ? "Stage 4 stays closed until there is one." : `The project is in Stage ${view.stage} without one. You can go on there. ${gate.what} needs the bar and a pass for each part.`,
+      gate.gate === "loop" ? "Stage 5 stays closed until there is one." : `The project is in Stage ${view.stage} without one. You can go on there. ${gate.what} needs the bar and a pass for each part.`,
       ...(gate.blocked_by.length ? [] : ["A person decided to go on without it for now."]),
       "",
       "The bar says, before you build, what players must do for this game to count as great. Agree on it with the game's owner. Change this example and run it:",

@@ -30,9 +30,9 @@ test("spendStatus defaults to $0 cap and creates zero files on projects that nev
   assert.equal(fs.existsSync(path.join(dir, "ludic", "spend")), false);
 });
 
-test("setSpendCap requires human terminal confirmation and refuses non-human calls", (t) => {
+test("setSpendCap requires human Studio or terminal confirmation and refuses non-human calls", (t) => {
   const dir = project(t);
-  assert.throws(() => setSpendCap(dir, { limitUsd: 5, confirmation: { name: "Bot", at: new Date().toISOString(), via: "studio" } }));
+  assert.throws(() => setSpendCap(dir, { limitUsd: 5, confirmation: { name: "Bot", at: new Date().toISOString(), via: "mcp" } }));
   const updated = setSpendCap(dir, { limitUsd: 1.0, perJobUsd: 0.5, reason: "Test one door sprite", confirmation: personConfirm("Alice") });
   assert.equal(updated.cap_usd, 1);
   assert.equal(updated.per_job_cap_usd, 0.5);

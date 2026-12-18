@@ -39,7 +39,7 @@ Each entry has an ID, a date, what it is about (such as feel, look, sound, pacin
 
 ## Only the Person Adds to It
 
-An agent may write down what the person said, with `ludic taste-add`. It then waits, and nobody may use it until the person confirms it in their own terminal with `ludic taste-confirm`. There they see the words, the traits and the strength that will be saved in their name.
+An agent may write down what the person said, with `ludic taste-add`. It then waits, and nobody may use it until the person confirms it in **Ludic Studio** (or in a terminal with `ludic taste-confirm`). There they see the words, the traits and the strength that will be saved in their name. Picking a winner in Studio's Blind Tasting Flight confirms and saves the taste entry in one step.
 
 - Copy their words exactly. Never write a reason they did not give. If they gave none, ask.
 - A guess about their taste is not an entry, however likely it is.
@@ -62,7 +62,7 @@ Reading a taste file does not prove that an agent understands it. The prediction
 1. **Fix the test first.** `ludic taste-test --pairs 12` saves the number of pairs and the hits that are needed. Both stay as they are. The bar is the number of hits that pure guessing reaches less than once in 20 tests: 10 of 12, or 15 of 20. Fewer than 5 pairs can show nothing, so Ludic refuses them.
 2. **Add all pairs that nobody has chosen between yet,** with `ludic taste-pair`. Use real choices from the game. Make some of them hard, since an obvious choice tests nothing. Ludic decides by lot which one is called 1. The person cannot pick until the test has all its pairs, so no pair can be made to fit earlier picks.
 3. **Guess before the person picks.** `ludic taste-guess` locks the guess. It cannot be changed, and a guess after the pick is refused. The guess with the taste file is made by the agent that takes the test; Ludic refuses one that names another agent. Do not tell the person what you guessed.
-4. **The person picks,** in a blind vote in the game or with `ludic taste-pick` in their terminal.
+4. **The person picks,** in Studio's Blind Tasting Flight, a blind vote in the game, or `ludic taste-pick` in a terminal.
 
 **Pairs whose answer was known.** If an entry that the person confirmed answers a pair before the guess, take the pair out with `ludic taste-pair --drop ID` and add another. An entry that only waits is not enough: the person confirms it first with `ludic taste-confirm`. If a blind vote shows that the person chose before the guess was locked, Ludic takes the pair out itself and refuses later picks for it. A vote cast before the test had all its pairs takes its pair out too. A pair added later in place of another does not change that time, so votes cast since still count. Pairs that were taken out stay on record with the reason, and the result says how many.
 

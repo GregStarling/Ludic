@@ -111,7 +111,6 @@ test("going further back reopens later stages too, except what a named person sa
   updateCriterion(dir, 3, "S03-C1", { status: "complete", evidence_type: "document", summary: "s", ref: "notes.txt" });
   updateCriterion(dir, 3, "S03-C2", { status: "complete", evidence_type: "document", summary: "s", ref: "notes.txt" });
   updateCriterion(dir, 3, "S03-C3", { status: "waived", summary: "one mechanic", observer: "Maya" });
-  goAgainstBar(dir);
   advanceStage(dir, { override: true, rationale: "test" });
   const played = watched(dir);
   updateCriterion(dir, 4, "S04-C4", { status: "complete", evidence_type: "human_playtest", observer: "Maya", summary: "fun", ref: played, confirmation: maya() });
@@ -126,7 +125,6 @@ test("going further back reopens later stages too, except what a named person sa
   updateCriterion(dir, 3, "S03-C2", { status: "complete", evidence_type: "document", summary: "read again, still right", ref: "notes.txt" });
   const again = (evidence_type) => updateCriterion(dir, 4, "S04-C4", { status: "complete", evidence_type, observer: "Maya", summary: "fun", ref: played, confirmation: maya() });
   assert.throws(() => again("human_playtest"), /Stage 4 has not been reached yet/);
-  goAgainstBar(dir);
   advanceStage(dir, { override: true, rationale: "test" });
   assert.throws(() => again("human_playtest"), /needs play from after this stage was reopened/);
   // Giving the old playtest another type does not make it a new one.

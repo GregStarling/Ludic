@@ -1,728 +1,1325 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="daylight">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="ludic-human-proof" content="" />
   <link rel="icon" href="data:," />
-  <title>Ludic Studio — Local Game Design Workbench</title>
+  <title>Ludic Studio — The Playtable</title>
   <style>
-    :root {
-      --bg: #0b1020;
-      --panel: #111827;
-      --border: #1f2937;
-      --text: #e5e7eb;
-      --muted: #9ca3af;
-      --accent: #6366f1;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --bad: #ef4444;
+    :root, [data-theme="daylight"] {
+      --bg: #f6f3ec;
+      --bg-subtle: #ede8dc;
+      --panel: #fffdf9;
+      --panel-inset: #f4efe4;
+      --border: #dfd8ca;
+      --border-strong: #c8bfb0;
+      --ink: #1b1917;
+      --muted: #696259;
+      --accent: #d94f30;
+      --accent-hover: #bf4125;
+      --accent-soft: rgba(217, 79, 48, 0.12);
+      --ok: #2e7d5b;
+      --ok-soft: rgba(46, 125, 91, 0.13);
+      --warn: #b87414;
+      --warn-soft: rgba(184, 116, 20, 0.14);
+      --bad: #c43b32;
+      --bad-soft: rgba(196, 59, 50, 0.13);
+      --stage-bg: #151412;
+      --shadow: 0 1px 2px rgba(27, 25, 23, 0.05), 0 8px 24px rgba(27, 25, 23, 0.04);
+      --radius: 12px;
     }
+    [data-theme="dark"] {
+      --bg: #141311;
+      --bg-subtle: #1b1916;
+      --panel: #1f1d1a;
+      --panel-inset: #171513;
+      --border: #312d27;
+      --border-strong: #474138;
+      --ink: #f5f1e8;
+      --muted: #a49c90;
+      --accent: #eb6748;
+      --accent-hover: #f27b5f;
+      --accent-soft: rgba(235, 103, 72, 0.16);
+      --ok: #48a87e;
+      --ok-soft: rgba(72, 168, 126, 0.16);
+      --warn: #e2a43a;
+      --warn-soft: rgba(226, 164, 58, 0.16);
+      --bad: #e35d54;
+      --bad-soft: rgba(227, 93, 84, 0.16);
+      --stage-bg: #0c0b0a;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); background: #0f172a; }
-    header h1 { margin: 0; font-size: 16px; letter-spacing: 0.02em; }
-    header .meta { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
-    nav { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: #0d1424; flex-wrap: wrap; }
-    nav button { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 500; }
-    nav button.active { background: var(--accent); color: #fff; }
-    main { padding: 20px; max-width: 1240px; margin: 0 auto; }
-    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    .tab { display: none; }
-    .tab.active { display: block; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #1f2937; color: var(--text); }
-    .badge.ok { background: rgba(34,197,94,0.18); color: #4ade80; }
-    .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
-    .badge.bad { background: rgba(239,68,68,0.18); color: #f87171; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 10px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; letter-spacing: 0.04em;
+    }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+    .phase-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--bg-subtle); color: var(--muted); border: 1px solid var(--border);
+    }
+    .phase-pill.audit { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+    .rooms-nav {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px;
+      background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 999px;
+    }
+    .rooms-nav button {
+      border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 13px;
+      padding: 6px 16px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .rooms-nav button:hover { color: var(--ink); }
+    .rooms-nav button.active { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .rooms-nav .dot {
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
+      display: inline-grid; place-items: center;
+    }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .identity-input {
+      width: 116px; padding: 5px 9px; font-size: 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--panel-inset); color: var(--ink);
+    }
+
+    /* Layout & Panels */
+    main { max-width: 1400px; margin: 0 auto; padding: 18px 22px 48px; }
+    .room { display: none; }
+    .room.active { display: block; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 18px; margin-bottom: 16px; box-shadow: var(--shadow);
+    }
+    .panel h2, .panel h3 { margin: 0 0 8px; letter-spacing: -0.015em; }
+    .panel h2 { font-size: 17px; }
+    .panel h3 { font-size: 14px; font-weight: 700; }
+    .subtle { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+
+    .play-layout { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+    .split-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .kit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 14px; }
+    @media (max-width: 980px) { .play-layout { grid-template-columns: 1fr; } }
+
+    /* Controls & Badges */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--accent); color: #fff; border: 1px solid transparent; border-radius: 8px;
+      padding: 7px 13px; cursor: pointer; font: inherit; font-weight: 600; font-size: 13px;
+      transition: background 120ms ease, transform 80ms ease;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { background: var(--panel-inset); color: var(--ink); border-color: var(--border-strong); }
+    .btn.secondary:hover { background: var(--bg-subtle); }
+    .btn.ghost { background: transparent; color: var(--muted); border-color: var(--border); padding: 5px 10px; font-size: 12px; }
+    .btn.ghost:hover { color: var(--ink); background: var(--bg-subtle); }
+    .btn.ok { background: var(--ok); }
+    .btn.danger { background: var(--bad); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--bg-subtle); color: var(--muted);
+    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.bad { background: var(--bad-soft); color: var(--bad); }
+    .badge.accent { background: var(--accent-soft); color: var(--accent); }
+
+    input[type="text"], input[type="number"], select, textarea {
+      background: var(--panel-inset); color: var(--ink); border: 1px solid var(--border-strong);
+      border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px;
+    }
+    textarea { width: 100%; min-height: 76px; resize: vertical; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    /* Stage & Tasting Flight */
+    .stage-card { padding: 14px; }
+    .flight-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .slot-group { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .slot-btn {
+      min-width: 58px; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--border-strong);
+      background: var(--panel-inset); color: var(--ink); font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .slot-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .slot-btn.played::after { content: " ✓"; font-size: 11px; opacity: 0.85; }
+
+    .stage-frame-wrap {
+      background: var(--stage-bg); border-radius: 10px; border: 1px solid var(--border);
+      overflow: hidden; position: relative;
+    }
+    .stage-frame-wrap iframe { width: 100%; height: 500px; border: 0; display: block; background: var(--stage-bg); }
+    .companion-stage {
+      min-height: 360px; padding: 26px; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+      color: #f5f1e8; background: radial-gradient(circle at top right, #2a2520, #141311 72%);
+    }
+
+    .pick-bar {
+      margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+      background: var(--panel-inset); border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }
+    .pick-bar input[type="text"] { flex: 1 1 260px; background: var(--panel); }
+
+    /* Sliders */
+    .slider-row { margin-bottom: 11px; }
+    .slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+    .slider-src { font-size: 11px; color: var(--muted); }
+
+    /* Honesty Split */
+    .honesty-col { padding: 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-inset); }
+    .honesty-col.hollow { border-style: dashed; border-width: 1.5px; border-color: var(--warn); background: transparent; }
+    .proof-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .proof-row:last-child { border-bottom: 0; }
+
+    /* Playtest Reel */
+    .reel-track {
+      display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 12px 6px;
+      background: var(--panel-inset); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 14px;
+    }
+    .reel-node {
+      flex: 0 0 auto; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--panel); cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;
+      color: var(--ink);
+    }
+    .reel-node.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .reel-pip { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .reel-pip.win { background: var(--ok); }
+    .reel-pip.fail { background: var(--bad); }
+    .reel-pip.hesitation { background: var(--warn); }
+
+    /* Compare */
+    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+    .compare-grid figure { margin: 0; background: var(--panel-inset); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+    .compare-grid img { width: 100%; border-radius: 6px; display: block; transition: filter 140ms ease, max-width 140ms ease; }
+    .compare-grid.grayscale img { filter: grayscale(100%); }
+    .compare-grid.thumb img { max-width: 160px; margin: 0 auto; }
+
+    /* Tables & Inline Matrix */
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; }
-    .btn { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
-    .btn.secondary { background: #1f2937; color: var(--text); border: 1px solid #374151; }
-    .bar-bg { height: 8px; background: #1f2937; border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); }
-    iframe { width: 100%; height: 460px; border: 1px solid var(--border); border-radius: 8px; background: #020617; }
-    #refused { margin: 12px 24px; padding: 12px; border: 1px solid var(--warn); border-radius: 8px; }
-    #refused ul { margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
-    select { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; font: inherit; }
-    input[type="text"], textarea { background: #0b1020; color: var(--text); border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; font: inherit; }
-    textarea { width: 100%; min-height: 92px; resize: vertical; }
-    .prompt-box { background: #070b16; border: 1px solid #374151; border-radius: 8px; padding: 14px; white-space: pre-wrap; line-height: 1.6; }
-    .chip { background: #1f2937; color: var(--text); border: 1px solid #374151; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .matrix-input { width: 100%; min-width: 90px; padding: 5px 7px; font-size: 12px; }
+
+    /* Starter Kit Cards */
+    .kit-card {
+      border: 1px solid var(--border-strong); border-radius: 11px; padding: 14px; background: var(--panel-inset);
+      cursor: pointer; transition: border-color 120ms ease, transform 120ms ease; display: flex; flex-direction: column; gap: 6px;
+    }
+    .kit-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .kit-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); background: var(--panel); }
+
+    /* Notices & Dialog */
+    .banner {
+      margin: 12px 22px 0; padding: 10px 14px; border-radius: 9px; font-size: 13px;
+      border: 1px solid var(--border); background: var(--panel); display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .banner.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+    .banner.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+    .banner.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+
+    dialog.confirm-modal {
+      border: 1px solid var(--border-strong); border-radius: 14px; background: var(--panel); color: var(--ink);
+      padding: 20px 22px; width: min(440px, 92vw); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+    }
+    dialog.confirm-modal::backdrop { background: rgba(20, 19, 17, 0.55); backdrop-filter: blur(2px); }
+    .prompt-box { background: var(--panel-inset); border: 1px solid var(--border); border-radius: 8px; padding: 12px; white-space: pre-wrap; font-size: 13px; }
+    .chip { background: var(--panel-inset); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
     .chip:hover { border-color: var(--accent); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-      a { color: #a5b4fc; }
+    .bar-bg { height: 7px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); }
+    .pending-card {
+      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--panel-inset);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Ludic Studio <span class="badge">v2.0 Workbench</span></h1>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">L</div>
+      <div>
+        <h1>
+          <span id="project-title">Ludic Studio</span>
+          <span class="phase-pill" id="phase-pill">Loading…</span>
+        </h1>
+        <div class="mono" style="color:var(--muted);font-size:11px" id="project-meta"></div>
+      </div>
     </div>
-    <div class="meta" id="project-meta">Loading project...</div>
+
+    <nav class="rooms-nav" id="rooms-nav" aria-label="Playtable rooms">
+      <button type="button" data-room="play" class="active">Play</button>
+      <button type="button" data-room="watch">Watch <span class="dot" id="watch-dot" hidden>0</span></button>
+      <button type="button" data-room="judge">Judge <span class="dot" id="judge-dot" hidden>0</span></button>
+    </nav>
+
+    <div class="topbar-right">
+      <label class="mono" style="color:var(--muted);display:inline-flex;align-items:center;gap:6px">
+        <span>You:</span>
+        <input id="reviewer-name" class="identity-input" type="text" placeholder="Your name" aria-label="Your name for confirmations" />
+      </label>
+      <button type="button" class="btn ghost" id="theme-toggle" title="Switch Daylight Studio / Warm Darkroom">Darkroom</button>
+    </div>
   </header>
 
-  <nav id="tabs-nav">
-    <button data-tab="overview" class="active">Overview</button>
-    <button data-tab="scorecard">Scorecard</button>
-    <button data-tab="lab">Ludic Lab (Tuning &amp; A/B)</button>
-    <button data-tab="playtests">Playtests &amp; Telemetry</button>
-    <button data-tab="probe">Audit Probe</button>
-    <button data-tab="matrix">Interaction Matrix</button>
-    <button data-tab="prompt">Prompt Composer</button>
-  </nav>
+  <div id="notice" class="banner" role="alert" hidden></div>
+  <div id="refused" class="banner warn" role="status" hidden></div>
 
-  <div id="notice" role="alert" hidden style="margin:12px 24px;padding:12px;border-radius:8px;background:#7f1d1d;color:#fff"></div>
-  <div id="refused" role="status" hidden></div>
   <main>
-    <section id="tab-overview" class="tab active"></section>
-    <section id="tab-scorecard" class="tab"></section>
-    <section id="tab-lab" class="tab"></section>
-    <section id="tab-playtests" class="tab"></section>
-    <section id="tab-probe" class="tab"></section>
-    <section id="tab-matrix" class="tab"></section>
-    <section id="tab-prompt" class="tab"></section>
+    <section id="room-play" class="room active"></section>
+    <section id="room-watch" class="room"></section>
+    <section id="room-judge" class="room"></section>
   </main>
+
+  <dialog id="confirm-dialog" class="confirm-modal" aria-labelledby="confirm-title">
+    <h3 id="confirm-title" style="margin:0 0 8px">Confirm decision</h3>
+    <p id="confirm-body" class="subtle"></p>
+    <div id="confirm-extra-wrap" style="margin:10px 0" hidden>
+      <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px" id="confirm-extra-label">Details</label>
+      <input id="confirm-extra-input" type="text" style="width:100%" />
+    </div>
+    <div id="confirm-phrase-wrap" style="margin:12px 0" hidden>
+      <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px" id="confirm-phrase-label">Type phrase to confirm</label>
+      <input id="confirm-phrase-input" type="text" style="width:100%" autocomplete="off" />
+    </div>
+    <div style="margin:12px 0">
+      <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Your name</label>
+      <input id="confirm-name-input" type="text" style="width:100%" placeholder="Your name or nickname" />
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" class="btn secondary" id="confirm-cancel">Cancel</button>
+      <button type="button" class="btn" id="confirm-submit">Confirm</button>
+    </div>
+  </dialog>
 
   <script>
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const HUMAN_PROOF = document.querySelector('meta[name="ludic-human-proof"]')?.content || "";
     const versions = {};
     let projectId = null;
-    function showNotice(text) {
-      const notice = document.getElementById("notice");
-      notice.hidden = !text;
-      notice.textContent = text;
+    let ptData = null;
+    let activeRoom = "play";
+    let selectedMomentIdx = 0;
+    let blindMode = true;
+    let blindOrder = [];
+    let playedSlots = new Set();
+    let activeSlotIdx = 0;
+    let compareGrayscale = false;
+    let compareThumb = false;
+
+    // Theme (Daylight Studio default, Warm Darkroom toggle)
+    function applyTheme(theme) {
+      const next = theme === "dark" ? "dark" : "daylight";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("ludic_theme", next);
+      document.getElementById("theme-toggle").textContent = next === "dark" ? "Daylight" : "Darkroom";
+    }
+    applyTheme(localStorage.getItem("ludic_theme") || "daylight");
+    document.getElementById("theme-toggle").onclick = () => {
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "daylight" : "dark");
+    };
+
+    // Reviewer identity saved locally for effortless 1-click confirmations
+    const nameInput = document.getElementById("reviewer-name");
+    nameInput.value = localStorage.getItem("ludic_reviewer") || "";
+    nameInput.addEventListener("input", () => localStorage.setItem("ludic_reviewer", nameInput.value.trim()));
+    const currentReviewer = () => (nameInput.value.trim() || localStorage.getItem("ludic_reviewer") || "").trim();
+
+    function showNotice(text, kind = "bad") {
+      const el = document.getElementById("notice");
+      if (!text) { el.hidden = true; el.textContent = ""; return; }
+      el.className = `banner ${kind}`;
+      el.innerHTML = `<span>${esc(text)}</span><button type="button" class="btn ghost" id="dismiss-notice">Dismiss</button>`;
+      el.hidden = false;
+      document.getElementById("dismiss-notice").onclick = () => showNotice("");
     }
 
-    /** Returns the reply, or throws an Error that says what went wrong. */
-    async function api(url, body) {
+    async function api(url, body, { humanEvent = null, extraHeaders = {} } = {}) {
       const file = url.replace("/promote", "");
+      const session = sessionStorage.getItem("ludic");
+      const headers = { ...(session ? { "X-Ludic-Token": session } : {}), ...extraHeaders };
+      let payload = body;
+      if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        if (projectId) headers["X-Ludic-Project"] = projectId;
+        if (versions[file]) headers["If-Match"] = versions[file];
+      }
+      if (humanEvent) {
+        if (!humanEvent.isTrusted || navigator.webdriver === true) {
+          throw new Error("Only a real click in a non-automated browser can confirm human decisions.");
+        }
+        headers["X-Ludic-Human-Proof"] = HUMAN_PROOF;
+        payload = {
+          ...(body || {}),
+          trusted_click: true,
+          webdriver: Boolean(navigator.webdriver),
+          confirm_name: body?.confirm_name || currentReviewer(),
+        };
+      }
       let res;
       try {
-        const session = sessionStorage.getItem("ludic");
-        const access = session ? { "X-Ludic-Token": session } : {};
-        res = await fetch(url, !body ? { headers: access } : {
-          method: "POST",
-          headers: { ...access, "Content-Type": "application/json", ...(projectId ? { "X-Ludic-Project": projectId } : {}), ...(versions[file] ? { "If-Match": versions[file] } : {}) },
-          body: JSON.stringify(body),
-        });
+        res = await fetch(url, payload === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(payload) });
       } catch {
-        throw new Error("Studio is not answering. Check that it is still running in your terminal.");
+        throw new Error("Ludic Studio is not answering. Check that it is still running.");
       }
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
       if (res.headers.get("ETag")) versions[file] = res.headers.get("ETag");
       return data;
     }
 
-    /** Sends a change. Returns false, and tells the user why, when it was not made. */
-    async function send(url, body) {
-      try {
-        await api(url, body);
-        showNotice("");
-        return true;
-      } catch (error) {
-        showNotice(error.message);
-        return false;
-      }
+    /** Deliberate modal for high-stakes guardrails (or when reviewer name hasn't been entered yet). */
+    function askHumanDialog({ title, body, requiredPhrase = null, extraLabel = null, extraPlaceholder = "", extraDefault = "" }) {
+      return new Promise((resolve) => {
+        const dlg = document.getElementById("confirm-dialog");
+        const extraWrap = document.getElementById("confirm-extra-wrap");
+        const extraInput = document.getElementById("confirm-extra-input");
+        const phraseWrap = document.getElementById("confirm-phrase-wrap");
+        const phraseInput = document.getElementById("confirm-phrase-input");
+        const nameEl = document.getElementById("confirm-name-input");
+        document.getElementById("confirm-title").textContent = title;
+        document.getElementById("confirm-body").textContent = body;
+        phraseInput.value = "";
+        nameEl.value = currentReviewer();
+        if (extraLabel) {
+          extraWrap.hidden = false;
+          document.getElementById("confirm-extra-label").textContent = extraLabel;
+          extraInput.placeholder = extraPlaceholder;
+          extraInput.value = extraDefault;
+        } else {
+          extraWrap.hidden = true;
+          extraInput.value = "";
+        }
+        if (requiredPhrase) {
+          phraseWrap.hidden = false;
+          document.getElementById("confirm-phrase-label").textContent = `Type "${requiredPhrase}" to confirm`;
+          phraseInput.placeholder = requiredPhrase;
+        } else {
+          phraseWrap.hidden = true;
+        }
+        const cancel = () => { dlg.close(); resolve(null); };
+        document.getElementById("confirm-cancel").onclick = cancel;
+        document.getElementById("confirm-submit").onclick = (ev) => {
+          if (!ev.isTrusted || navigator.webdriver === true) {
+            showNotice("Automated clicks cannot confirm human decisions.");
+            return;
+          }
+          const name = nameEl.value.trim();
+          if (!name) { nameEl.focus(); return; }
+          localStorage.setItem("ludic_reviewer", name);
+          nameInput.value = name;
+          const extra = extraInput.value.trim();
+          if (extraLabel && !extra) { extraInput.focus(); return; }
+          const phrase = phraseInput.value.trim();
+          if (requiredPhrase && phrase.toLowerCase() !== requiredPhrase.toLowerCase()) {
+            phraseInput.focus();
+            return;
+          }
+          dlg.close();
+          resolve({ event: ev, confirm_name: name, confirm_phrase: phrase, extra });
+        };
+        dlg.showModal();
+      });
     }
 
-    /** Fills a tab, or shows in that tab why it could not be filled. */
-    async function fill(tabs, load) {
-      try {
-        return await load();
-      } catch (error) {
-        for (const tab of tabs) document.getElementById(`tab-${tab}`).innerHTML = `<div class="panel"><h2>This could not be shown</h2><p>${esc(error.message)}</p></div>`;
+    async function ensureReviewerOrDialog(ev, title, body) {
+      if (currentReviewer() && ev?.isTrusted && !navigator.webdriver) {
+        return { event: ev, confirm_name: currentReviewer() };
       }
+      return askHumanDialog({ title, body });
     }
 
-    document.getElementById("tabs-nav").addEventListener("click", (e) => {
-      if (e.target.tagName !== "BUTTON") return;
-      const target = e.target.dataset.tab;
-      document.querySelectorAll("#tabs-nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === target));
-      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === `tab-${target}`));
+    // Room navigation (supports #play, #watch, #judge direct links from Codex / Claude Code / Antigravity)
+    function setRoom(room) {
+      const target = ["play", "watch", "judge"].includes(room) ? room : "play";
+      activeRoom = target;
+      document.querySelectorAll("#rooms-nav button").forEach((b) => b.classList.toggle("active", b.dataset.room === target));
+      document.querySelectorAll(".room").forEach((r) => r.classList.toggle("active", r.id === `room-${target}`));
+      if (location.hash !== `#${target}`) history.replaceState(null, "", `#${target}`);
+    }
+    document.getElementById("rooms-nav").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-room]");
+      if (btn) setRoom(btn.dataset.room);
     });
+    window.addEventListener("hashchange", () => setRoom(location.hash.slice(1)));
 
-    async function loadOverviewAndScorecard() {
-      const data = await api("/api/state");
-      document.getElementById("project-meta").textContent = data.project_dir;
-      projectId = data.project_id;
+    // ---------- PLAY ROOM ----------
+    async function renderPlayRoom() {
+      const el = document.getElementById("room-play");
+      const { xray, game_port: gamePort, has_web_entry: hasWeb } = ptData;
 
-      const ov = document.getElementById("tab-overview");
-      if (!data.initialized) {
-        ov.innerHTML = `<div class="panel"><h2>Project not initialized with Ludic yet</h2><p>Run <code>ludic init</code> or <code>ludic adopt --stage N</code> in this directory to track lifecycle stages, or inspect <strong>Audit Probe</strong> read-only right now.</p></div>`;
-      } else {
-        const st = data.state;
-        const cur = st.lifecycle.current_stage;
-        const curStage = st.stages[String(cur)];
-        ov.innerHTML = `
-          <div class="grid">
-            <div class="panel">
-              <div class="badge">${esc(st.project.workflow_scale)}</div>
-              <h2 style="margin:8px 0 4px">${esc(st.project.name)}</h2>
-              <p class="mono">Stage ${esc(cur)} of 9 • ${esc(curStage.name)}</p>
-              <p><strong>Riskiest Assumption:</strong> ${esc(st.handoff.riskiest_assumption)}</p>
-              <p><strong>Next Action:</strong> ${esc(st.handoff.recommended_next_action)}</p>
-            </div>
-            <div class="panel">
-              <h3>Lifecycle Progress</h3>
-              <table>
-                <tr><th>Stage</th><th>Status</th><th>Criteria</th></tr>
-                ${Object.values(st.stages).map((s) => {
-                  const done = s.criteria.filter((c) => ["complete", "waived", "inapplicable"].includes(c.status)).length;
-                  return `<tr><td>${esc(s.stage)}. ${esc(s.name)}</td><td><span class="badge">${esc(s.status)}</span></td><td>${done}/${s.criteria.length}</td></tr>`;
-                }).join("")}
-              </table>
-            </div>
-          </div>
-          ${data.bar.length ? `<div class="panel"><h3>Is it great?</h3>${data.bar.map((l) => `<p>${esc(l)}</p>`).join("")}<p style="color:var(--muted)">Only players can answer this. A person confirms results with "ludic bar" in a terminal.</p></div>` : ""}
+      // Door A: Empty folder Spark picker
+      if (xray.mode === "empty_spark") {
+        const kits = [
+          { id: "web-canvas", name: "Platformer Jump Toy", feel: "Coyote time · jump buffer · gravity arc", desc: "Test responsive jumping, ledge forgiveness, and landing heft across 3 blind feels." },
+          { id: "web-top-down", name: "Top-Down Dash Arena", feel: "8-way accel · dash i-frames · hitstop", desc: "Test snappy movement, directional dashing through hazards, and impact pause." },
+          { id: "web-physics-toy", name: "Physics Ripple Sandbox", feel: "Wave impulse · water drag · rebound", desc: "Click/tap pond ripples that steer an orb around barriers — calm tactile discovery." },
+          { id: "web-tactical-grid", name: "Tactical Grid & Telegraph", feel: "Step tempo · enemy telegraph · knockback", desc: "Turn-based 6×5 tactical board testing readable threats and crisp turn rhythm." },
+        ];
+        let pickedKit = "web-canvas";
+        el.innerHTML = `
           <div class="panel">
-            <h3>Stage ${esc(cur)} Criteria (${esc(curStage.name)})</h3>
-            <table>
-              <tr><th>ID</th><th>Criterion</th><th>Status</th><th>Human Only</th><th>Evidence</th></tr>
-              ${curStage.criteria.map((c) => `
-                <tr>
-                  <td class="mono">${esc(c.id)}</td>
-                  <td>${esc(c.title)}</td>
-                  <td><span class="badge ${c.status === "complete" ? "ok" : c.human_only ? "warn" : ""}">${esc(c.status)}</span></td>
-                  <td>${c.human_only ? "🔒 Human Only" : "AI / Doc"}</td>
-                  <td>${esc(c.evidence_type || "—")} ${c.observer ? `(${esc(c.observer)})` : ""}</td>
-                </tr>`).join("")}
-            </table>
+            <span class="badge accent">Door A · Toy-First Spark</span>
+            <h2 style="margin-top:8px">Put a playable 3-variant toy in your hands in seconds</h2>
+            <p class="subtle">Pick the closest starter chassis. Ludic initializes a clean progressive Toy workspace (no premature production docs) with 3 blind A/B/C feel variants ready to swap immediately — or let Codex, Claude Code, or Antigravity adapt <code>rules.mjs</code> to your exact verb.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+              <label style="font-weight:600">Working Title <input id="spark-name" type="text" value="My Playable Toy" style="margin-left:6px;width:240px" /></label>
+              <button type="button" class="btn" id="spark-launch-btn">Launch 3-Variant Toy →</button>
+            </div>
+            <div class="kit-grid" id="kit-grid">
+              ${kits.map((k, i) => `
+                <div class="kit-card ${i === 0 ? "selected" : ""}" data-kit="${esc(k.id)}">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <strong>${esc(k.name)}</strong>
+                    <span class="mono" style="color:var(--muted)">${esc(k.id)}</span>
+                  </div>
+                  <div class="badge">${esc(k.feel)}</div>
+                  <p class="subtle" style="margin:4px 0 0">${esc(k.desc)}</p>
+                </div>`).join("")}
+            </div>
           </div>
         `;
-      }
-
-      const sc = document.getElementById("tab-scorecard");
-      if (!data.scorecard) {
-        sc.innerHTML = `<div class="panel"><h2>No Ludic Scorecard evaluated yet</h2><p>Score your prototype with <code>ludic scorecard &lt;file.json&gt;</code> to inspect AI vs. Human dimension gaps and critical weakness overrides.</p></div>`;
-      } else {
-        const evalRes = data.scorecard;
-        const ql = evalRes.quality_layers;
-        sc.innerHTML = `
-          <div class="panel">
-            <h2>${esc(evalRes.title || "Scorecard")} — ${esc(evalRes.normalized_score ?? "n/a")}/10</h2>
-            <p>Coverage: <strong>${esc(evalRes.coverage_pct ?? "n/a")}%</strong> • Recommendation: <span class="badge ${evalRes.override_triggered ? "bad" : "ok"}">${esc(evalRes.recommendation || "n/a")}</span></p>
-            ${evalRes.human_share_pct === undefined ? "" : `<p>How much of this score rests on what people did: <strong>${esc(evalRes.human_share_pct)}%</strong>. Below ${esc(evalRes.min_human_share_pct)}%, the highest recommendation is withheld.</p>`}
-            ${ql ? `
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0">
-                <div class="panel" style="margin:0;padding:10px"><strong>1. Functional &amp; Technical</strong><br>${esc(ql.functional_and_technical?.average ?? "not scored")}${ql.functional_and_technical?.average != null ? "/10" : ""} <span class="badge">${esc(ql.functional_and_technical?.status || "not_scored")}</span></div>
-                <div class="panel" style="margin:0;padding:10px"><strong>2. Design Coherence</strong><br>AI: ${esc(ql.design_coherence?.ai_average ?? "—")} • Designer: ${esc(ql.design_coherence?.designer_average ?? "—")}</div>
-                <div class="panel" style="margin:0;padding:10px"><strong>3. Player Experience</strong><br>${esc(ql.player_experience?.average ?? "unvalidated")}${ql.player_experience?.average != null ? "/10" : ""} <span class="badge ${ql.player_experience?.validated ? "ok" : "warn"}">${esc(ql.player_experience?.status || "unvalidated")}</span></div>
-              </div>
-              <p style="font-size:12px;opacity:.8">${esc(ql.authority_note || "")}</p>
-            ` : ""}
-            ${(evalRes.override_reasons || []).map((r) => `<p class="badge bad">${esc(r)}</p>`).join(" ")}
-            <table>
-              <tr><th>Dimension</th><th>Weight</th><th>Score</th><th>Track</th></tr>
-              ${(evalRes.scored_dimensions || []).map((d) => `
-                <tr>
-                  <td>${esc(d.label)}</td>
-                  <td>${esc(d.weight)}%</td>
-                  <td style="width:220px"><div class="bar-bg"><div class="bar-fill" style="width:${(Number(d.score) / 10) * 100}%"></div></div> ${esc(d.score)}/10</td>
-                  <td class="mono">${esc(d.evidence_track)}</td>
-                </tr>`).join("")}
-            </table>
-          </div>
-        `;
-      }
-      return data;
-    }
-
-    /** Unknown is not 0%: play data from older games does not say who started a try. */
-    const replayText = ({ voluntary_replay_rate: rate }) => (rate === null || rate === undefined ? "unknown" : `${Math.round(rate * 100)}%`);
-
-    async function loadLab(gamePort) {
-      const gameUrl = `http://${location.hostname}:${gamePort}/game/index.html`;
-      const data = await api("/api/tuning");
-      const el = document.getElementById("tab-lab");
-      if (!data.exists) {
-        el.innerHTML = `<div class="panel"><h2>No ludic.tuning.json found</h2><p>Initialize declarative feel parameters and A/B/C presets right now:</p><button class="btn" id="init-tuning-btn">Create a tuning file</button></div>`;
-        document.getElementById("init-tuning-btn").onclick = async () => {
-          if (await send("/api/tuning", { init: true })) loadLab(gamePort);
+        el.querySelectorAll(".kit-card").forEach((card) => {
+          card.onclick = () => {
+            pickedKit = card.dataset.kit;
+            el.querySelectorAll(".kit-card").forEach((c) => c.classList.toggle("selected", c.dataset.kit === pickedKit));
+          };
+        });
+        document.getElementById("spark-launch-btn").onclick = async () => {
+          try {
+            await api("/api/project/start-toy", { template: pickedKit, name: document.getElementById("spark-name").value.trim() || "My Playable Toy" });
+            showNotice("Toy created with 3 live feel variants. Press 1, 2, 3 to test them blind!", "ok");
+            await boot();
+          } catch (err) { showNotice(err.message); }
         };
         return;
       }
 
-      const cfg = data.config;
-      const variants = Object.keys(cfg.variants || {});
-      const nameOf = (v) => (v === "default" ? "the defaults" : `variant ${v}`);
-      let editing = cfg.active_variant;
-      const overrides = () => (editing === "default" ? {} : cfg.variants[editing]);
-      const valueOf = (key) => overrides()[key] ?? cfg.params[key].default;
-      const sourceOf = (key) => (editing === "default" ? "" : key in overrides() ? `own value of ${editing}` : "from the defaults");
+      const tuningData = await api("/api/tuning");
+      const hasTuning = tuningData.exists;
+      const cfg = tuningData.config;
+      const gameUrl = gamePort && hasWeb ? `http://${location.hostname}:${gamePort}/game/index.html` : null;
+
+      // Setup Blind Tasting Flight slots from A/B/C variants
+      const variantKeys = hasTuning ? Object.keys(cfg.variants || {}) : [];
+      if (hasTuning && blindOrder.length !== variantKeys.length) {
+        blindOrder = [...variantKeys];
+        // Fisher-Yates shuffle for genuine blind order
+        for (let i = blindOrder.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [blindOrder[i], blindOrder[j]] = [blindOrder[j], blindOrder[i]];
+        }
+        const curIdx = blindOrder.indexOf(cfg.active_variant);
+        activeSlotIdx = curIdx >= 0 ? curIdx : 0;
+        playedSlots = new Set([activeSlotIdx]);
+      }
+
+      const tierBanner = xray.mode === "existing_audit"
+        ? `<div class="badge warn">Tier 0 · Read-Only X-Ray — zero files touched in your repo</div>`
+        : hasTuning
+          ? `<div class="badge ok">Tier 1 · Live Playtable</div>`
+          : `<div class="badge">Stage ${esc(ptData.overview.state?.lifecycle?.current_stage || 1)} · No live tuning file yet</div>`;
+
+      const stageContent = gameUrl
+        ? `<div class="stage-frame-wrap"><iframe id="play-iframe" src="${gameUrl}" allow="autoplay; fullscreen; gamepad"></iframe></div>`
+        : `<div class="stage-frame-wrap"><div class="companion-stage">
+            <span class="badge accent" style="align-self:flex-start">Companion Monitor · ${esc(xray.detected.engine.toUpperCase())}</span>
+            <h2 style="margin:0;color:#f5f1e8">Run your native ${esc(xray.detected.engine)} build alongside Playtable</h2>
+            <p style="margin:0;color:#b7afa3;max-width:560px">Detected <strong>${esc(xray.detected.script_count)}</strong> scripts and <strong>${esc(xray.detected.asset_count)}</strong> assets (${esc(xray.detected.entrypoints.join(", ") || "native project")}). Sliders and telemetry sync automatically over localhost once connected.</p>
+            <div class="mono" style="color:#d6cec2">Studio Bridge: ${esc(location.origin)}</div>
+          </div></div>`;
 
       el.innerHTML = `
-        <div class="grid">
-          <div class="panel" id="tuning-panel"></div>
-          <div class="panel">
-            <h3>Variant Diffs vs. Default</h3>
-            <div id="variant-diffs"></div>
-            ${gamePort ? `<h3 style="margin-top:14px">Live Playable Toy</h3><iframe src="${gameUrl}" allow="autoplay; fullscreen; gamepad"></iframe><p><a href="${gameUrl}" target="_blank" rel="noopener">Open the game in its own tab</a></p>` : ""}
-            <div id="running-games" style="margin-top:14px"></div>
+        <div class="play-layout">
+          <div>
+            <div class="panel stage-card">
+              <div class="flight-bar">
+                <div class="slot-group" id="flight-slots">
+                  ${tierBanner}
+                  ${hasTuning && variantKeys.length >= 2 ? `
+                    <span class="mono" style="color:var(--muted);margin-left:4px">Tasting Flight:</span>
+                    ${blindOrder.map((v, idx) => `
+                      <button type="button" class="slot-btn ${idx === activeSlotIdx ? "active" : ""} ${playedSlots.has(idx) ? "played" : ""}" data-slot="${idx}">
+                        ${blindMode ? `#${idx + 1}` : `Variant ${esc(v)}`}
+                      </button>`).join("")}
+                    <button type="button" class="btn ghost" id="toggle-blind-btn">${blindMode ? "Reveal Labels" : "Blindfold"}</button>
+                  ` : ""}
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  ${gameUrl ? `<a class="btn ghost" href="${gameUrl}" target="_blank" rel="noopener">Pop out ↗</a>` : ""}
+                  <span id="live-game-actions"></span>
+                </div>
+              </div>
+
+              ${stageContent}
+
+              ${hasTuning && variantKeys.length >= 2 ? `
+                <div class="pick-bar">
+                  <strong style="font-size:13px">Felt best?</strong>
+                  <span class="mono" style="color:var(--muted)" id="played-progress">Played ${playedSlots.size}/${blindOrder.length}</span>
+                  <input type="text" id="tasting-reason" placeholder="One sentence: why did this slot feel best in your hands?" />
+                  <button type="button" class="btn" id="pick-winner-btn">Pick ${blindMode ? `#${activeSlotIdx + 1}` : `Variant ${esc(blindOrder[activeSlotIdx])}`} as Winner</button>
+                </div>
+              ` : ""}
+            </div>
+
+            <div class="panel" id="matrix-panel"></div>
           </div>
+
+          <aside>
+            <div class="panel" id="rail-controls"></div>
+            <div class="panel" id="rail-vocab"></div>
+          </aside>
         </div>
       `;
 
-      function showDiffs(diffs) {
-        document.getElementById("variant-diffs").innerHTML = variants.map((v) => `
-          <div style="margin-bottom:10px">
-            <strong>Variant ${esc(v)}</strong>
-            <div class="mono">${(diffs[v]?.changes || []).map((c) => `${esc(c.key)}: ${esc(c.from)} → ${esc(c.to)}`).join(" | ") || "Matches default"}</div>
-          </div>`).join("");
+      // Wire Blind Tasting Flight slot switching (also 1/2/3 hotkeys)
+      let saving = Promise.resolve();
+      const saveTuning = async (nextCfg) => {
+        saving = saving.catch(() => {}).then(async () => {
+          await api("/api/tuning", nextCfg);
+          const frame = document.getElementById("play-iframe");
+          const games = await api("/api/games").catch(() => []);
+          if (frame && !games.some((g) => g.follows_file)) frame.src = gameUrl;
+        });
+        return saving;
+      };
+
+      async function selectSlot(idx) {
+        if (!hasTuning || idx < 0 || idx >= blindOrder.length) return;
+        activeSlotIdx = idx;
+        playedSlots.add(idx);
+        cfg.active_variant = blindOrder[idx];
+        try {
+          await saveTuning(cfg);
+          el.querySelectorAll(".slot-btn").forEach((b) => {
+            const bi = Number(b.dataset.slot);
+            b.classList.toggle("active", bi === activeSlotIdx);
+            b.classList.toggle("played", playedSlots.has(bi));
+          });
+          const prog = document.getElementById("played-progress");
+          if (prog) prog.textContent = `Played ${playedSlots.size}/${blindOrder.length}`;
+          const pickBtn = document.getElementById("pick-winner-btn");
+          if (pickBtn) pickBtn.textContent = `Pick ${blindMode ? `#${activeSlotIdx + 1}` : `Variant ${blindOrder[activeSlotIdx]}`} as Winner`;
+          renderSlidersPanel();
+        } catch (err) { showNotice(err.message); }
       }
 
-      /** Saves one change after another. A running game takes the values over by itself; one that cannot is started again. */
-      let saving = Promise.resolve();
-      const save = () => (saving = saving.then(async () => {
-        if (!(await send("/api/tuning", cfg))) return false;
-        const frame = el.querySelector("iframe");
-        if (frame && !(await api("/api/games")).some((g) => g.follows_file)) frame.src = gameUrl;
-        await fill(["lab"], async () => showDiffs((await api("/api/tuning")).diffs));
-        return true;
-      }));
-
-      function showSliders() {
-        const inUse = cfg.active_variant;
-        const panel = document.getElementById("tuning-panel");
-        panel.innerHTML = `
-          <h3>Parameters (${esc(cfg.game)})</h3>
-          <p><label>Editing: <select id="edit-variant">${["default", ...variants].map((v) => `<option value="${esc(v)}" ${v === editing ? "selected" : ""}>${v === "default" ? "Defaults" : `Variant ${esc(v)}`}${v === inUse ? " (used by the game)" : ""}</option>`).join("")}</select></label></p>
-          ${editing === inUse
-            ? `<p>The game uses ${esc(nameOf(inUse))}. Moving a slider saves the new value${gamePort ? ", and the running game uses it at once" : ""}.</p>`
-            : `<p class="badge warn" style="display:block;border-radius:6px">The game uses ${esc(nameOf(inUse))}, so ${editing === "default" ? `a change here only shows in it where ${esc(nameOf(inUse))} has no value of its own` : "what you change here does not show in it yet"}.</p><p><button class="btn" id="use-variant-btn">Use ${esc(nameOf(editing))} in the game</button></p>`}
-          ${editing === "default" ? "" : `<p style="color:var(--muted)">Moving a value that comes from the defaults gives ${esc(nameOf(editing))} its own.</p>`}
-          <div id="tuning-sliders">
-            ${Object.entries(cfg.params).map(([k, def]) => `
-              <div style="margin-bottom:10px">
-                <div style="display:flex;justify-content:space-between">
-                  <span>${esc(def.label)} <small id="own-${esc(k)}" style="color:var(--muted)">${sourceOf(k)}</small></span>
-                  <span class="mono" id="val-${esc(k)}">${esc(valueOf(k))} ${esc(def.unit || "")}</span>
-                </div>
-                <input type="range" data-param="${esc(k)}" aria-label="${esc(def.label)}" min="${esc(def.min)}" max="${esc(def.max)}" step="${esc(def.step)}" value="${esc(valueOf(k))}" style="width:100%" />
-              </div>`).join("")}
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            <button class="btn" id="save-tuning-btn">Save</button>
-            ${variants.map((v) => `<button class="btn secondary promote-btn" data-variant="${esc(v)}">Make variant ${esc(v)} the new defaults</button>`).join("")}
-          </div>
-        `;
-
-        document.getElementById("edit-variant").onchange = (e) => {
-          editing = e.target.value;
-          showSliders();
+      el.querySelectorAll(".slot-btn").forEach((b) => { b.onclick = () => selectSlot(Number(b.dataset.slot)); });
+      const blindBtn = document.getElementById("toggle-blind-btn");
+      if (blindBtn) {
+        blindBtn.onclick = () => {
+          blindMode = !blindMode;
+          renderPlayRoom();
         };
-        panel.querySelectorAll("input[data-param]").forEach((inp) => {
+      }
+
+      const pickBtn = document.getElementById("pick-winner-btn");
+      if (pickBtn) {
+        pickBtn.onclick = async (ev) => {
+          const chosenVariant = blindOrder[activeSlotIdx];
+          const reason = document.getElementById("tasting-reason").value.trim();
+          const confirm = await ensureReviewerOrDialog(ev, "Confirm Tasting Flight Winner", `Promote ${blindMode ? `slot #${activeSlotIdx + 1}` : `Variant ${chosenVariant}`} to your default feel and remember your taste?`);
+          if (!confirm) return;
+          try {
+            const res = await api("/api/tasting/pick", { variant: chosenVariant, reason, about: "feel", confirm_name: confirm.confirm_name }, { humanEvent: confirm.event });
+            blindMode = false;
+            showNotice(`Promoted Variant ${chosenVariant} to defaults${res.checkpoint ? ` (checkpoint ${res.checkpoint.id} saved)` : ""}${res.taste ? " + saved to your Taste profile" : ""}${res.taste_conflict ? ` — Taste note conflict: ${res.taste_conflict}` : ""}.`, "ok");
+            await boot();
+          } catch (err) { showNotice(err.message); }
+        };
+      }
+
+      // Keyboard 1/2/3 hot-swap in Play room
+      window._playtableKeyHandler && window.removeEventListener("keydown", window._playtableKeyHandler);
+      window._playtableKeyHandler = (e) => {
+        if (activeRoom !== "play" || !hasTuning) return;
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+        if (["1", "2", "3"].includes(e.key)) {
+          const idx = Number(e.key) - 1;
+          if (idx < blindOrder.length) selectSlot(idx);
+        }
+      };
+      window.addEventListener("keydown", window._playtableKeyHandler);
+
+      // Right Rail: Sliders (Tier 1) or X-Ray Findings Summary (Tier 0)
+      function renderSlidersPanel() {
+        const box = document.getElementById("rail-controls");
+        if (!hasTuning) {
+          box.innerHTML = `
+            <h3>${xray.mode === "existing_audit" ? "Read-Only X-Ray Summary" : "Live Feel Sliders"}</h3>
+            <p class="subtle">${xray.mode === "existing_audit"
+              ? "Your game has no ludic.tuning.json yet — Ludic stays strictly read-only. Inspect findings below or adopt in Judge whenever you want live tuning."
+              : "Initialize a declarative tuning file to tweak parameters live and compare A/B/C feels."}</p>
+            ${xray.top_findings.length ? xray.top_findings.slice(0, 4).map((f) => `
+              <div style="padding:8px 0;border-bottom:1px solid var(--border)">
+                <span class="badge ${f.priority === "P1" ? "bad" : f.priority === "P2" ? "warn" : ""}">${esc(f.priority)}</span>
+                <strong style="margin-left:6px;font-size:13px">${esc(f.title)}</strong>
+                <div class="subtle" style="margin:3px 0 0">${esc(f.recommendation)}</div>
+              </div>`).join("") : `<p class="subtle">Zero static feel issues detected.</p>`}
+            ${xray.mode !== "existing_audit" ? `<button type="button" class="btn" style="margin-top:10px" id="init-tuning-btn">Create ludic.tuning.json</button>` : `<button type="button" class="btn secondary" style="margin-top:12px" onclick="setRoom('judge')">Review Full X-Ray in Judge →</button>`}
+          `;
+          const initBtn = document.getElementById("init-tuning-btn");
+          if (initBtn) {
+            initBtn.onclick = async () => {
+              await api("/api/tuning", { init: true });
+              await boot();
+            };
+          }
+          return;
+        }
+        if (blindMode) {
+          box.innerHTML = `
+            <h3>Blindfold Active</h3>
+            <p class="subtle">Parameter values and variant letters are hidden while you play <strong>#1</strong>, <strong>#2</strong>, and <strong>#3</strong> so your hands judge honestly.</p>
+            <p class="mono" style="color:var(--muted)">Hotkeys: 1 / 2 / 3 to swap · Reveal Labels anytime to tweak individual sliders.</p>
+          `;
+          return;
+        }
+        const activeV = cfg.active_variant || "default";
+        const overrides = activeV === "default" ? {} : cfg.variants[activeV] || {};
+        const valOf = (k) => overrides[k] ?? cfg.params[k].default;
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="margin:0">Feel Sliders</h3>
+            <span class="badge accent">${activeV === "default" ? "Defaults" : `Variant ${esc(activeV)}`}</span>
+          </div>
+          ${Object.entries(cfg.params).map(([k, def]) => `
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>${esc(def.label)} <span class="slider-src">${activeV !== "default" && k in overrides ? "own" : ""}</span></span>
+                <span class="mono" id="sv-${esc(k)}">${esc(valOf(k))} ${esc(def.unit || "")}</span>
+              </div>
+              <input type="range" data-param="${esc(k)}" min="${esc(def.min)}" max="${esc(def.max)}" step="${esc(def.step)}" value="${esc(valOf(k))}" />
+            </div>`).join("")}
+        `;
+        box.querySelectorAll("input[data-param]").forEach((inp) => {
           inp.addEventListener("input", () => {
             const k = inp.dataset.param;
             const v = Number(inp.value);
-            if (editing === "default") cfg.params[k].default = v;
-            else {
-              cfg.variants[editing][k] = v;
-              document.getElementById(`own-${k}`).textContent = sourceOf(k);
-            }
-            document.getElementById(`val-${k}`).textContent = `${v} ${cfg.params[k].unit || ""}`;
+            if (activeV === "default") cfg.params[k].default = v;
+            else cfg.variants[activeV][k] = v;
+            document.getElementById(`sv-${k}`).textContent = `${v} ${cfg.params[k].unit || ""}`;
           });
-          inp.addEventListener("change", save);
-        });
-        document.getElementById("save-tuning-btn").onclick = save;
-        const use = document.getElementById("use-variant-btn");
-        if (use) {
-          use.onclick = async () => {
-            cfg.active_variant = editing;
-            if (!(await save())) cfg.active_variant = inUse;
-            showSliders();
-          };
-        }
-        panel.querySelectorAll(".promote-btn").forEach((btn) => {
-          btn.onclick = async () => {
-            await saving;
-            if (await send("/api/tuning/promote", { variant: btn.dataset.variant })) loadLab(gamePort);
-          };
+          inp.addEventListener("change", () => saveTuning(cfg).catch((e) => showNotice(e.message)));
         });
       }
+      renderSlidersPanel();
 
-      showDiffs(data.diffs);
-      showSliders();
-      showGames();
+      // Right Rail: Plain-English Craft Helper (Vocab & Prompt Composer)
+      const vocabBox = document.getElementById("rail-vocab");
+      vocabBox.innerHTML = `
+        <h3>Plain-English Craft Helper</h3>
+        <p class="subtle">Describe what feels off in ordinary words to surface exact game-feel terms and a concise AI prompt.</p>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">
+          <button type="button" class="chip" data-vq="jump feels floaty near the peak">Floaty jump</button>
+          <button type="button" class="chip" data-vq="attacks lack punch and impact">Weak impact</button>
+          <button type="button" class="chip" data-vq="boss attack feels cheap without warning">Cheap hits</button>
+        </div>
+        <textarea id="vq-input" rows="2" placeholder="e.g. Ledge jumps feel unforgiving without making the game easy…"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button type="button" class="btn secondary" id="vq-run-btn">Translate to Craft Terms</button>
+        </div>
+        <div id="vq-out" style="margin-top:10px"></div>
+      `;
+      const runVocab = async (q) => {
+        const text = (q ?? document.getElementById("vq-input").value).trim();
+        if (!text) return;
+        document.getElementById("vq-input").value = text;
+        const res = await api("/api/prompt", { query: text, mode: "auto" });
+        const out = document.getElementById("vq-out");
+        out.innerHTML = `
+          ${(res.matched_terms || []).map((t) => `<div style="margin-bottom:6px"><span class="badge accent">${esc(t.term)}</span> <span style="font-size:12px;color:var(--muted)">${esc(t.meaning)}</span></div>`).join("")}
+          <div class="prompt-box mono" style="margin-top:8px;font-size:11px">${esc(res.prompt_text)}</div>
+          <button type="button" class="btn ghost" style="margin-top:6px" id="vq-copy">Copy Prompt for AI</button>
+        `;
+        document.getElementById("vq-copy").onclick = () => navigator.clipboard?.writeText(res.prompt_text).then(() => showNotice("Prompt copied.", "ok"));
+      };
+      vocabBox.querySelectorAll("[data-vq]").forEach((c) => { c.onclick = () => runVocab(c.dataset.vq); });
+      document.getElementById("vq-run-btn").onclick = () => runVocab().catch((e) => showNotice(e.message));
+
+      // Inline Interaction Matrix (Zero window.prompt!)
+      const mPanel = document.getElementById("matrix-panel");
+      if (ptData.overview.initialized) {
+        const mData = await api("/api/matrix");
+        const mechs = mData.mechanics || ["Move", "Jump", "Dash", "Hazard"];
+        const cells = mData.cells || {};
+        const drawMatrix = () => {
+          mPanel.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <div><h3 style="margin:0">Mechanic Interaction Matrix (LUDIC-P04)</h3><span class="subtle">Edit cells inline to spot depth without adding complexity.</span></div>
+              <div style="display:flex;gap:6px">
+                <input type="text" id="new-mech" placeholder="Add verb…" style="width:130px" />
+                <button type="button" class="btn secondary" id="add-mech">Add</button>
+                <button type="button" class="btn" id="save-mech">Save</button>
+              </div>
+            </div>
+            <div style="overflow:auto">
+              <table>
+                <tr><th></th>${mechs.map((m) => `<th>${esc(m)}</th>`).join("")}</tr>
+                ${mechs.map((r) => `<tr><th>${esc(r)}</th>${mechs.map((c) => {
+                  const k = `${r}::${c}`;
+                  return `<td><input class="matrix-input" data-mkey="${esc(k)}" value="${esc(cells[k] || "")}" placeholder="—" /></td>`;
+                }).join("")}</tr>`).join("")}
+              </table>
+            </div>
+          `;
+          mPanel.querySelectorAll(".matrix-input").forEach((inp) => {
+            inp.addEventListener("input", () => { cells[inp.dataset.mkey] = inp.value.trim(); });
+          });
+          document.getElementById("add-mech").onclick = () => {
+            const v = document.getElementById("new-mech").value.trim();
+            if (v && !mechs.includes(v)) { mechs.push(v); drawMatrix(); }
+          };
+          document.getElementById("save-mech").onclick = async () => {
+            try { await api("/api/matrix", { mechanics: mechs, cells }); showNotice("Interaction Matrix saved.", "ok"); }
+            catch (e) { showNotice(e.message); }
+          };
+        };
+        drawMatrix();
+      } else {
+        mPanel.hidden = true;
+      }
+
+      refreshLiveGameControls();
     }
 
-    /** The games that are running now, and what can be done with them. */
-    async function showGames() {
-      const box = document.getElementById("running-games");
+    async function refreshLiveGameControls() {
+      const box = document.getElementById("live-game-actions");
       if (!box) return;
       const games = await api("/api/games").catch(() => []);
-      const html = games.length ? `<h3>Running games</h3>${games.map((g) => {
-        const { variant = "?", paused, can_drive } = g.status ?? {};
-        const act = (what, text) => `<button class="btn secondary" data-game="${esc(g.session_id)}" data-do="${what}">${text}</button>`;
-        return `<div style="margin-bottom:10px"><p><span class="badge">${esc(g.source)}</span> ${/^#/.test(variant) ? "Blind test is running" : `Plays ${esc(nameOfVariant(variant))}`}${paused ? ", paused" : ""}</p>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${can_drive ? act(paused ? "resume" : "pause", paused ? "Go on" : "Pause") + act("step", "One step") + act("reset", "Restart level") : ""}${act("snapshot", "Take a picture")}</div></div>`;
-      }).join("")}<p style="color:var(--muted)">After "One step" or "Restart level", the session counts as played by a program.</p>` : "";
-      if (box.dataset.shown === html) return;
-      box.dataset.shown = html;
-      box.innerHTML = html;
-      box.querySelectorAll("button[data-do]").forEach((b) => {
-        b.onclick = async () => {
-          const reply = await send("/api/order", { session_id: b.dataset.game, order: { do: b.dataset.do } });
-          if (reply && !reply.ok) showNotice(reply.error);
-          if (b.dataset.do === "snapshot") setTimeout(loadMoments, 500);
-          showGames();
+      if (!games.length) { box.innerHTML = ""; return; }
+      const g = games[0];
+      const paused = g.status?.paused;
+      box.innerHTML = `
+        <button type="button" class="btn ghost" data-order="snapshot">Snap Moment</button>
+        ${g.status?.can_drive ? `<button type="button" class="btn ghost" data-order="${paused ? "resume" : "pause"}">${paused ? "Resume" : "Pause"}</button><button type="button" class="btn ghost" data-order="reset">Reset</button>` : ""}
+      `;
+      box.querySelectorAll("[data-order]").forEach((btn) => {
+        btn.onclick = async () => {
+          await api("/api/order", { session_id: g.session_id, order: { do: btn.dataset.order } });
+          if (btn.dataset.order === "snapshot") setTimeout(renderWatchRoom, 450);
+          refreshLiveGameControls();
         };
       });
     }
-    const nameOfVariant = (v) => (v === "default" ? "the defaults" : `variant ${v}`);
 
-    async function loadMoments() {
-      const box = document.getElementById("moments");
-      if (!box) return;
-      const found = await api("/api/moments").catch(() => []);
-      const html = found.length ? found.map((c) => `
-        <figure style="margin:0;width:220px">
-          ${c.picture ? `<a href="/api/moments/${esc(c.picture.split("/").slice(-2).join("/"))}" target="_blank" rel="noopener"><img loading="lazy" alt="${esc(c.label)} after ${Math.round(c.t_ms / 1000)} s" src="/api/moments/${esc(c.picture.split("/").slice(-2).join("/"))}" style="width:100%;border-radius:6px;border:1px solid var(--border)"></a>` : `<p>${esc(c.no_picture)}</p>`}
-          <figcaption class="mono">${esc(c.label)} at ${(c.t_ms / 1000).toFixed(1)} s <span class="badge">${esc(c.source)}</span><details><summary>State</summary>${esc(JSON.stringify(c.state))}</details></figcaption>
-        </figure>`).join("") : "<p>None yet. A game that runs through Studio saves one at each win, failure and hesitation.</p>";
-      if (box.dataset.shown !== html) box.innerHTML = html;
-      box.dataset.shown = html;
-    }
+    // ---------- WATCH ROOM ----------
+    async function renderWatchRoom() {
+      const el = document.getElementById("room-watch");
+      const [tel, moments] = await Promise.all([api("/api/telemetry"), api("/api/moments").catch(() => [])]);
+      const live = tel.live_analysis;
+      const comparisons = ptData.comparisons || [];
+      const watchCount = moments.length + comparisons.length;
+      const wDot = document.getElementById("watch-dot");
+      wDot.hidden = watchCount === 0;
+      wDot.textContent = String(watchCount);
 
-    /** Files that the game asked for and Studio refused, so that a game that breaks is easy to understand. */
-    async function showRefusedFiles() {
-      const files = await api("/api/refused-files").catch(() => null);
-      if (!files) return;
-      const box = document.getElementById("refused");
-      const html = files.length ? `<strong>The game asked for files that Studio did not give it:</strong><ul>${files.map((f) => `<li><span class="mono">${esc(f.file)}</span><br>${esc(f.reason)}</li>`).join("")}</ul>` : "";
-      if (box.dataset.shown === html) return;
-      box.dataset.shown = html;
-      box.innerHTML = html;
-      box.hidden = !html;
-    }
+      if (selectedMomentIdx >= moments.length) selectedMomentIdx = 0;
+      const activeMoment = moments[selectedMomentIdx] || null;
+      const replayPct = (a) => (a?.voluntary_replay_rate == null ? "unknown" : `${Math.round(a.voluntary_replay_rate * 100)}%`);
 
-    async function loadPlaytests() {
-      const data = await api("/api/telemetry");
-      const el = document.getElementById("tab-playtests");
-      const live = data.live_analysis;
       el.innerHTML = `
         <div class="panel">
-          <h3>Live Runtime Telemetry Buffer${live ? ` <span class="badge ${data.live_bundle.source === "human" ? "ok" : "warn"}">${esc(data.live_bundle.source)}</span>` : ""}</h3>
-          ${live && data.live_bundle.source === "unverified" ? `<p>Nobody has confirmed that a person is playing, so this does not count as a human playtest yet. Ask the player to press "Who is playing?" in the game.</p>` : ""}
-          ${data.kept_after_refusal.map((k) => `<p class="badge bad">A player chose not to be recorded, but their session ${esc(k.session_id)} is in ${esc(k.playtest)} already. To delete it there, follow "Deleting" in handbook/methods/play-data.md.</p>`).join("")}
-          ${data.save_problem ? `<p class="badge bad">Live play data could not be saved to disk: ${esc(data.save_problem)}</p>` : ""}
-          ${data.refused_games.map((o) => `<p class="badge warn">Play data from ${esc(o)} was refused. If it is your game, restart Studio with --game-origin ${esc(o)}</p>`).join("")}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <h2 style="margin:0">Playtest Reel</h2>
+              <p class="subtle" style="margin:2px 0 0">Click any captured win, failure, or hesitation moment to hydrate context automatically and spin up a 3-try agent task.</p>
+            </div>
+            ${ptData.xray.mode === "existing_audit"
+              ? `<span class="badge warn">Read-Only X-Ray — Adopt in Judge to archive bundles</span>`
+              : `<label class="btn secondary" style="cursor:pointer">
+                  Drop / Upload Playtest Bundle (.json)
+                  <input type="file" id="watch-upload" accept=".json" style="display:none" />
+                </label>`}
+          </div>
+
           ${live ? `
-            <p>Sessions: <strong>${live.session_count}</strong> • Attempts: <strong>${live.total_attempts}</strong> • Chose to play again: <strong>${replayText(live)}</strong> • Median Retry: <strong>${live.median_time_to_retry_ms ?? "n/a"} ms</strong> • Hesitations: <strong>${live.hesitation_count}</strong></p>
-            ${live.performance ? `<p>Frames: 95 of 100 within <strong>${live.performance.p95_ms ?? "n/a"} ms</strong>, worst <strong>${live.performance.worst_moment?.ms ?? "n/a"} ms</strong> • Errors: <strong>${live.performance.errors}</strong>${live.performance.different_errors.length ? ` (${esc(live.performance.different_errors[0].message)}, ${esc(live.performance.different_errors[0].where)})` : ""}</p>` : ""}
-            <p><a download="live-playtest.json" href="${URL.createObjectURL(new Blob([JSON.stringify(data.live_bundle)], { type: "application/json" }))}">Download this play data</a></p>
-            ${(live.blind_ab_summary.pairs ?? []).map((p) => `<p>Blind test ${esc(p.variants.join(" against "))}: ${p.votes} vote${p.votes === 1 ? "" : "s"} (${esc(p.variants.map((v) => `${v} ${p.counts[v]}`).join(", "))}). ${p.winner ? `<span class="badge ok">${esc(p.winner)} won</span>` : `No winner${p.more_votes_needed === null ? "" : `. At least ${p.more_votes_needed} more needed, if all agree`}.`}</p>`).join("")}
-          ` : `<p>No live events buffered yet. Open your game through Studio, or upload a playtest bundle below.</p>`}
-          ${data.earlier_bundles.map((b) => `<p>From before Studio was started, with play that was not read in yet: ${b.sessions.length} ${esc(b.source)} session${b.sessions.length === 1 ? "" : "s"}. <a download="earlier-${esc(b.source)}-playtest.json" href="${URL.createObjectURL(new Blob([JSON.stringify(b)], { type: "application/json" }))}">Download</a></p>`).join("")}
-          <div style="margin-top:10px">
-            <label>Ingest Playtest Bundle (.json): <input type="file" id="bundle-upload" accept=".json" /></label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" class="mono">
+              <span class="badge ${tel.live_bundle.source === "human" ? "ok" : "warn"}">${esc(tel.live_bundle.source)}</span>
+              <span>Sessions: <strong>${live.session_count}</strong></span>
+              <span>Attempts: <strong>${live.total_attempts}</strong></span>
+              <span>Voluntary Replay: <strong>${replayPct(live)}</strong></span>
+              <span>Median Retry: <strong>${live.median_time_to_retry_ms ?? "n/a"} ms</strong></span>
+              <span>Hesitations: <strong>${live.hesitation_count}</strong></span>
+            </div>
+          ` : `<p class="subtle">No live telemetry buffered yet — play in the <strong>Play</strong> room or upload a tester <code>.json</code> bundle.</p>`}
+
+          <div class="reel-track" id="reel-track">
+            ${moments.length ? moments.map((m, i) => `
+              <button type="button" class="reel-node ${i === selectedMomentIdx ? "selected" : ""}" data-midx="${i}">
+                <span class="reel-pip ${esc(m.label)}"></span>
+                <span>${esc(m.label)}</span>
+                <span class="mono" style="color:var(--muted)">${(m.t_ms / 1000).toFixed(1)}s</span>
+              </button>`).join("") : `<span class="subtle" style="margin:4px 8px">Moments appear automatically at each win, failure, and hesitation.</span>`}
+          </div>
+
+          <div class="split-2">
+            <div>
+              ${activeMoment ? `
+                <div style="background:var(--panel-inset);border:1px solid var(--border);border-radius:10px;padding:12px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <strong>${esc(activeMoment.label)} @ ${(activeMoment.t_ms / 1000).toFixed(1)}s</strong>
+                    <span class="badge">${esc(activeMoment.source)}</span>
+                  </div>
+                  ${activeMoment.picture ? `<img src="/api/moments/${esc(activeMoment.picture.split("/").slice(-2).join("/"))}" alt="${esc(activeMoment.label)}" style="width:100%;border-radius:8px;border:1px solid var(--border)" />` : `<p class="subtle">${esc(activeMoment.no_picture || "No screenshot captured.")}</p>`}
+                  <div class="mono" style="margin-top:8px;color:var(--muted);word-break:break-word">State: ${esc(JSON.stringify(activeMoment.state || {}))}</div>
+                </div>
+              ` : `<div class="honesty-col hollow"><p class="subtle" style="margin:0">Play a round or snap a moment in <strong>Play</strong> to inspect frames here.</p></div>`}
+            </div>
+
+            <div>
+              <h3>Turn Observation → Bounded 3-Try Agent Task</h3>
+              <p class="subtle">Context is pre-filled from the selected moment. Write one plain-English sentence describing what actually happened.</p>
+              <textarea id="watch-obs" placeholder="e.g. Player paused 4s at the ledge because the gap looked wider than the jump arc."></textarea>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+                <input id="watch-diag" type="text" placeholder="Hypothesis (optional)" />
+                <input id="watch-expected" type="text" placeholder="Intended feeling (optional)" />
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                ${ptData.overview.initialized ? `<button type="button" class="btn secondary" id="watch-save-note">Save Playtest Note</button>` : ""}
+                <button type="button" class="btn" id="watch-build-task">Build 3-Try Agent Task</button>
+              </div>
+              <div id="watch-task-out" style="margin-top:10px"></div>
+            </div>
           </div>
         </div>
+
         <div class="panel">
-          <h3>Archived Playtest Bundles (${data.archived.length})</h3>
-          ${data.archived.length ? `<table><tr><th>File</th><th>Source</th><th>Sessions</th><th>Median Retry</th><th>Voluntary Replay</th></tr>${data.archived.map((a) => `
-            <tr>
-              <td class="mono">${esc(a.file)}${a.error ? `<br>This file could not be read: ${esc(a.error)}` : ""}</td>
-              <td><span class="badge ${a.analysis?.human_eligible ? "ok" : "warn"}">${esc(a.analysis?.source || "?")}</span></td>
-              <td>${esc(a.analysis?.session_count ?? "—")}</td>
-              <td>${esc(a.analysis?.median_time_to_retry_ms ?? "—")} ms</td>
-              <td>${a.analysis ? replayText(a.analysis) : "—"}</td>
-            </tr>`).join("")}</table>` : `<p>No archived bundles in <code>ludic/playtests/</code> yet.</p>`}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <h3 style="margin:0">Visual Comparisons (${comparisons.length})</h3>
+              <span class="subtle">Matched multi-take captures from <code>ludic/comparisons/</code> with 160px silhouette and grayscale contrast toggles.</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn ghost" id="cmp-gray-btn">${compareGrayscale ? "Color" : "Grayscale"}</button>
+              <button type="button" class="btn ghost" id="cmp-thumb-btn">${compareThumb ? "Full Size" : "160px Thumbnail"}</button>
+            </div>
+          </div>
+          ${comparisons.length ? comparisons.slice(0, 3).map((cmp) => {
+            const first = (cmp.frames || [])[0];
+            const takes = first?.takes || (first ? [{ label: cmp.label_a || "Before", file: first.file_a }, { label: cmp.label_b || "After", file: first.file_b }] : []);
+            return `
+              <div style="margin-bottom:14px;padding-top:10px;border-top:1px solid var(--border)">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <strong>${esc(cmp.title || cmp.id)}</strong>
+                  <span class="badge">${esc(cmp.evidence_kind || "comparison")}</span>
+                </div>
+                <div class="compare-grid ${compareGrayscale ? "grayscale" : ""} ${compareThumb ? "thumb" : ""}">
+                  ${takes.filter((t) => t.file).map((t) => `
+                    <figure>
+                      <figcaption class="mono" style="margin-bottom:6px">${esc(t.label || "Take")}</figcaption>
+                      <img src="/api/comparisons/${esc(cmp.id)}/${esc(t.file)}" alt="${esc(t.label)}" />
+                    </figure>`).join("")}
+                </div>
+              </div>`;
+          }).join("") : `<p class="subtle">No comparisons recorded yet. Run <code>ludic compare</code> or ask your agent to compare two takes.</p>`}
         </div>
       `;
 
-      el.insertAdjacentHTML("beforeend", `
-        <div class="panel">
-          <h3>Capture Playtest Observation &rarr; Scoped Agent Task</h3>
-          <p style="font-size:13px;opacity:.85">Separate what you directly observed from guesses or preferences, then turn it into a concrete, intent-checked, bounded task for your AI coding tool (no telemetry required).</p>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px">
-            <label>Observer <input id="pt-observer" type="text" value="creator" style="width:100%" /></label>
-            <label>Scene / Area <input id="pt-scene" type="text" placeholder="e.g. Room 2 corridor" style="width:100%" /></label>
-            <label>Inputs / State <input id="pt-inputs" type="text" placeholder="e.g. Dodge right after reload" style="width:100%" /></label>
-            <label>Expected Experience <input id="pt-expected" type="text" placeholder="e.g. Tense escape, not stuck" style="width:100%" /></label>
-          </div>
-          <label style="display:block;margin-bottom:6px">Direct Observation (what actually happened)
-            <textarea id="pt-obs" rows="2" style="width:100%" placeholder="e.g. Player got clipped twice in the doorway when trying to dodge past the archer"></textarea>
-          </label>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px">
-            <label>Possible Diagnosis (hypothesis) <input id="pt-diag" type="text" placeholder="e.g. Doorway collider or dodge recovery" style="width:100%" /></label>
-            <label>Proposed Change (optional) <input id="pt-change" type="text" placeholder="e.g. Widen doorway or tune recovery" style="width:100%" /></label>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <button id="pt-save-btn">Save Playtest Note</button>
-            <button id="pt-task-btn">Build Scoped Agent Task</button>
-          </div>
-          <div id="pt-note-status" style="font-size:13px"></div>
-          <pre id="pt-task-out" style="display:none;white-space:pre-wrap;padding:10px;background:rgba(0,0,0,.25);border-radius:6px;max-height:360px;overflow:auto"></pre>
-        </div>
-        <div class="panel"><h3>Moments</h3><div id="moments" style="display:flex;gap:14px;flex-wrap:wrap"></div></div>
-      `);
-      loadMoments();
+      el.querySelectorAll("[data-midx]").forEach((btn) => {
+        btn.onclick = () => { selectedMomentIdx = Number(btn.dataset.midx); renderWatchRoom(); };
+      });
+      document.getElementById("cmp-gray-btn").onclick = () => { compareGrayscale = !compareGrayscale; renderWatchRoom(); };
+      document.getElementById("cmp-thumb-btn").onclick = () => { compareThumb = !compareThumb; renderWatchRoom(); };
 
-      const readPlaytestForm = () => ({
-        observer: document.getElementById("pt-observer").value.trim() || "creator",
-        scene: document.getElementById("pt-scene").value.trim(),
-        inputs: document.getElementById("pt-inputs").value.trim(),
-        expected_experience: document.getElementById("pt-expected").value.trim(),
-        findings: document.getElementById("pt-obs").value.trim(),
-        observations: document.getElementById("pt-obs").value.trim() ? [document.getElementById("pt-obs").value.trim()] : [],
-        diagnoses: document.getElementById("pt-diag").value.trim() ? [document.getElementById("pt-diag").value.trim()] : [],
-        proposed_changes: document.getElementById("pt-change").value.trim() ? [document.getElementById("pt-change").value.trim()] : [],
+      const gatherNote = () => ({
+        observer: currentReviewer() || "creator",
+        findings: document.getElementById("watch-obs").value.trim(),
+        observations: document.getElementById("watch-obs").value.trim() ? [document.getElementById("watch-obs").value.trim()] : [],
+        diagnoses: document.getElementById("watch-diag").value.trim() ? [document.getElementById("watch-diag").value.trim()] : [],
+        expected_experience: document.getElementById("watch-expected").value.trim(),
+        scene: activeMoment ? `${activeMoment.label} @ ${(activeMoment.t_ms / 1000).toFixed(1)}s` : "",
+        state_summary: activeMoment ? JSON.stringify(activeMoment.state || {}) : "",
+        moment_ref: activeMoment?.picture || "",
       });
 
-      document.getElementById("pt-save-btn").addEventListener("click", async () => {
-        const payload = readPlaytestForm();
-        const statusEl = document.getElementById("pt-note-status");
-        if (!payload.findings) {
-          statusEl.textContent = "Describe a direct observation first.";
-          return;
-        }
-        try {
-          const res = await api("/api/playtests/note", payload);
-          statusEl.textContent = res.confirmation_note || `Saved ${res.record.id}.`;
-        } catch (err) {
-          statusEl.textContent = err.message;
-        }
-      });
-
-      document.getElementById("pt-task-btn").addEventListener("click", async () => {
-        const payload = readPlaytestForm();
-        const outEl = document.getElementById("pt-task-out");
-        const statusEl = document.getElementById("pt-note-status");
-        if (!payload.findings) {
-          statusEl.textContent = "Describe a direct observation first.";
-          return;
-        }
+      const saveBtn = document.getElementById("watch-save-note");
+      if (saveBtn) {
+        saveBtn.onclick = async () => {
+          const payload = gatherNote();
+          if (!payload.findings) return showNotice("Describe what you observed first.");
+          try {
+            const res = await api("/api/playtests/note", payload);
+            showNotice(`Saved ${res.record.id}. Confirm it in Judge → Pending Your Call.`, "ok");
+            await boot();
+          } catch (e) { showNotice(e.message); }
+        };
+      }
+      document.getElementById("watch-build-task").onclick = async () => {
+        const payload = gatherNote();
+        if (!payload.findings) return showNotice("Describe what you observed first.");
         try {
           const task = await api("/api/playtests/task", payload);
-          outEl.style.display = "block";
-          outEl.textContent = task.task_prompt;
-          statusEl.textContent = task.intent_conflicts?.length
-            ? `Scoped task ready (${task.intent_conflicts.length} creative intent conflict(s) flagged — review tradeoffs before editing).`
-            : "Scoped bounded agent task ready — copy and hand to your AI coding tool.";
-        } catch (err) {
-          statusEl.textContent = err.message;
-        }
-      });
-
-      document.getElementById("bundle-upload").addEventListener("change", async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (file.size > data.max_upload_bytes) {
-          showNotice(`${file.name} is ${Math.ceil(file.size / 1048576)} MB. The limit is ${data.max_upload_bytes / 1048576} MB, so nothing was saved. Use "ludic playtest-ingest" for larger files.`);
-          return;
-        }
-        let bundle;
-        try {
-          bundle = JSON.parse(await file.text());
-        } catch {
-          showNotice(`${file.name} is not a JSON file, so nothing was saved.`);
-          return;
-        }
-        try {
-          const result = await api("/api/playtests/ingest", { bundle });
-          await loadPlaytests();
-          // Reading the same session in twice would count it twice.
-          showNotice(result.warning ?? "");
-        } catch (error) {
-          showNotice(error.message);
-        }
-      });
-    }
-
-    async function loadProbe() {
-      const data = await api("/api/probe");
-      const el = document.getElementById("tab-probe");
-      el.innerHTML = `
-        <div class="panel">
-          <h3>Engine &amp; Read-Only Probe</h3>
-          <p>Engine: <span class="badge">${esc(data.detected.engine)}</span> Framework: <span class="badge">${esc(data.detected.framework || "none")}</span> • Scripts: ${data.detected.script_count} • Assets: ${data.detected.asset_count}</p>
-          ${data.scope_guardrail?.warnings?.length ? `<div class="panel" style="border-color:var(--warn)"><strong>Early Stage Scope Warnings:</strong><ul>${data.scope_guardrail.warnings.map((w) => `<li>${esc(w.file)} (${esc(w.category)}): ${esc(w.recommendation)}</li>`).join("")}</ul></div>` : ""}
-          <table>
-            <tr><th>Priority</th><th>Rule</th><th>Finding</th><th>File</th><th>Ref</th></tr>
-            ${data.findings.map((f) => `
-              <tr>
-                <td><span class="badge ${f.priority === "P1" ? "bad" : f.priority === "P2" ? "warn" : ""}">${esc(f.priority)}</span></td>
-                <td class="mono">${esc(f.rule)}</td>
-                <td><strong>${esc(f.title)}</strong><br /><span style="color:var(--muted)">${esc(f.recommendation)}</span></td>
-                <td class="mono">${esc(f.file)}</td>
-                <td class="mono">${esc(f.handbook_ref)}</td>
-              </tr>`).join("")}
-          </table>
-        </div>
-      `;
-    }
-
-    async function loadMatrix() {
-      const data = await api("/api/matrix");
-      const el = document.getElementById("tab-matrix");
-      const mechs = data.mechanics || ["Move", "Jump", "Dash", "Hazard"];
-      const cells = data.cells || {};
-
-      function renderMatrix() {
-        el.innerHTML = `
-          <div class="panel">
-            <h3>Mechanic Interaction Matrix (LUDIC-P04)</h3>
-            <p>Click any cell to record how two mechanics combine or clash.</p>
-            <div style="display:flex;gap:8px;margin-bottom:12px">
-              <input type="text" id="new-mech-input" placeholder="Add mechanic..." />
-              <button class="btn secondary" id="add-mech-btn">Add Mechanic</button>
-              <button class="btn" id="save-matrix-btn">Save Matrix</button>
-            </div>
-            <table>
-              <tr><th></th>${mechs.map((m) => `<th>${esc(m)}</th>`).join("")}</tr>
-              ${mechs.map((r) => `<tr><th>${esc(r)}</th>${mechs.map((c) => {
-                const key = `${r}::${c}`;
-                return `<td class="matrix-cell" data-key="${esc(key)}" style="cursor:pointer;border:1px solid var(--border)">${esc(cells[key] || "—")}</td>`;
-              }).join("")}</tr>`).join("")}
-            </table>
-          </div>
-        `;
-        el.querySelectorAll(".matrix-cell").forEach((td) => {
-          td.onclick = () => {
-            const key = td.dataset.key;
-            const val = prompt(`Interaction for ${key.replace("::", " × ")}:`, cells[key] || "");
-            if (val !== null) {
-              cells[key] = val.trim();
-              renderMatrix();
-            }
-          };
-        });
-        document.getElementById("add-mech-btn").onclick = () => {
-          const val = document.getElementById("new-mech-input").value.trim();
-          if (val && !mechs.includes(val)) {
-            mechs.push(val);
-            renderMatrix();
-          }
-        };
-        document.getElementById("save-matrix-btn").onclick = async () => {
-          await send("/api/matrix", { mechanics: mechs, cells });
-        };
-      }
-      renderMatrix();
-    }
-
-    function loadPromptComposer(stateData) {
-      const el = document.getElementById("tab-prompt");
-      const st = stateData?.initialized ? stateData.state : null;
-      const clean = (v) => (v && String(v).toLowerCase() !== "unspecified" ? String(v) : "");
-      const defGenre = clean(st?.project?.genre);
-      const defEngine = clean(st?.project?.engine);
-      const defStage = st?.lifecycle?.current_stage ? String(st.lifecycle.current_stage) : "";
-      const examples = [
-        "I want jumping to feel forgiving near ledges without making the game easy",
-        "Players always pick the biggest upgrade—I want each option to shine in a different situation",
-        "I want guards to hear a noise, investigate it, then go back to patrolling",
-        "Interiors look flat and objects look like they float off the floor",
-      ];
-
-      el.innerHTML = `
-        <div class="panel">
-          <h3 style="margin-top:0">Plain-English Prompt Composer</h3>
-          <p style="color:var(--muted);margin-top:4px">Describe what you want players to experience—or what feels wrong—in ordinary words. Ludic injects the right craft terms as leads, adds context guardrails, and builds a short copy-ready prompt for any AI.</p>
-          ${st ? `<p style="margin:6px 0 12px"><span class="badge ok">Auto-pulled from STATE.json</span> <span class="mono" style="color:var(--muted)">${esc([defGenre || "genre: any", defEngine || "engine: any", defStage ? `Stage ${defStage}` : ""].filter(Boolean).join(" · "))}</span></p>` : ""}
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" id="prompt-examples">
-            ${examples.map((ex, i) => `<button type="button" class="chip" data-example="${i}">${esc(ex)}</button>`).join("")}
-          </div>
-          <label for="prompt-input" style="display:block;margin-bottom:6px;font-weight:600">What do you want to build or fix?</label>
-          <textarea id="prompt-input" placeholder="Example: I want jumping to feel forgiving when I step off a ledge, without making the game easy."></textarea>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
-            <label>Dimension <select id="prompt-dimension"><option value="">Any</option><option value="2d">2D</option><option value="3d">3D</option></select></label>
-            <label>Mode <select id="prompt-mode"><option value="auto">Auto</option><option value="build">Build</option><option value="diagnose">Diagnose</option><option value="audit">Audit</option><option value="learn">Learn</option></select></label>
-            <label>Genre <input type="text" id="prompt-genre" value="${esc(defGenre)}" placeholder="e.g. platformer, puzzle, cozy" style="width:170px" /></label>
-            <label>Stage <select id="prompt-stage"><option value="">Auto</option>${[1,2,3,4,5,6,7,8,9].map((n) => `<option value="${n}"${defStage === String(n) ? " selected" : ""}>Stage ${n}</option>`).join("")}</select></label>
-            <button type="button" class="btn" id="prompt-build-btn">Compose Prompt</button>
-          </div>
-        </div>
-        <div id="prompt-result"></div>
-      `;
-
-      async function compose() {
-        const query = (document.getElementById("prompt-input").value || "").trim();
-        const out = document.getElementById("prompt-result");
-        if (!query) {
-          out.innerHTML = `<div class="panel"><p style="color:var(--muted)">Type a plain-English description above (or click one of the examples) and press <strong>Compose Prompt</strong>.</p></div>`;
-          return;
-        }
-        try {
-          const data = await api("/api/prompt", {
-            query,
-            dimension: document.getElementById("prompt-dimension").value || undefined,
-            mode: document.getElementById("prompt-mode").value || "auto",
-            genre: (document.getElementById("prompt-genre").value || "").trim() || undefined,
-            stage: document.getElementById("prompt-stage").value || undefined,
-          });
-          showNotice("");
+          const out = document.getElementById("watch-task-out");
           out.innerHTML = `
-            <div class="panel">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-                <div><strong>Ready-to-Send AI Prompt</strong> <span class="badge">${esc(data.mode)}</span></div>
-                <button type="button" class="btn" id="prompt-copy-btn">Copy Prompt</button>
-              </div>
-              <div class="prompt-box" id="prompt-output-text">${esc(data.prompt_text)}</div>
-              ${data.guardrails?.length ? `<div class="panel" style="border-color:var(--warn);margin-top:12px;margin-bottom:0"><strong>Context Caution:</strong><ul>${data.guardrails.map((g) => `<li>${esc(g)}</li>`).join("")}</ul></div>` : ""}
-            </div>
-            ${data.matched_terms?.length ? `
-              <div class="panel">
-                <h3 style="margin-top:0">Matched Craft Terms</h3>
-                <table>
-                  <tr><th>ID</th><th>Term</th><th>Plain-English Meaning</th><th>Avoid When</th></tr>
-                  ${data.matched_terms.map((m) => `<tr><td class="mono">${esc(m.id)}</td><td><strong>${esc(m.term)}</strong><br /><span class="badge">${esc(m.handbook_id)}</span></td><td>${esc(m.meaning)}</td><td style="color:var(--muted)">${esc(m.avoid_when)}</td></tr>`).join("")}
-                </table>
-              </div>
-            ` : ""}
-            ${data.related_symptoms?.length ? `<div class="panel"><strong>Related Diagnostic Symptoms:</strong><ul>${data.related_symptoms.map((s) => `<li><span class="mono">${esc(s.id)}</span> [${esc(s.discipline)}]: "${esc(s.symptom)}"</li>`).join("")}</ul></div>` : ""}
+            <div class="prompt-box mono" style="font-size:11px;max-height:260px;overflow:auto">${esc(task.task_prompt)}</div>
+            <button type="button" class="btn ghost" style="margin-top:6px" id="copy-task-btn">Copy Task for Codex / Claude Code / Antigravity</button>
           `;
-          const copyBtn = document.getElementById("prompt-copy-btn");
-          if (copyBtn) {
-            copyBtn.onclick = async () => {
-              try {
-                if (navigator.clipboard?.writeText) {
-                  await navigator.clipboard.writeText(data.prompt_text);
-                  copyBtn.textContent = "Copied!";
-                  setTimeout(() => { copyBtn.textContent = "Copy Prompt"; }, 1800);
-                }
-              } catch {
-                showNotice("Could not access clipboard automatically—select and copy the prompt text directly.");
-              }
-            };
-          }
-        } catch (err) {
-          showNotice(err.message);
-        }
-      }
+          document.getElementById("copy-task-btn").onclick = () => navigator.clipboard?.writeText(task.task_prompt).then(() => showNotice("Scoped 3-try agent task copied.", "ok"));
+        } catch (e) { showNotice(e.message); }
+      };
 
-      document.getElementById("prompt-build-btn").onclick = compose;
-      document.getElementById("prompt-input").addEventListener("keydown", (e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") compose();
-      });
-      el.querySelectorAll("[data-example]").forEach((btn) => {
-        btn.onclick = () => {
-          document.getElementById("prompt-input").value = examples[Number(btn.dataset.example)] || "";
-          compose();
+      const uploadEl = document.getElementById("watch-upload");
+      if (uploadEl) {
+        uploadEl.onchange = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const bundle = JSON.parse(await file.text());
+            await api("/api/playtests/ingest", { bundle });
+            showNotice(`Ingested ${file.name}.`, "ok");
+            await boot();
+          } catch (err) { showNotice(err.message); }
         };
-      });
+      }
     }
 
-    (async () => {
-      // Remove anything a game from an older Studio left behind at this address.
-      try {
-        for (const worker of await navigator.serviceWorker.getRegistrations()) await worker.unregister();
-      } catch {
-        // The browser does not allow service workers here, so there are none.
+    // ---------- JUDGE ROOM ----------
+    function renderJudgeRoom() {
+      const el = document.getElementById("room-judge");
+      const { xray, overview, bar_detail: bar, intent, spend, taste, pending_decisions: pending } = ptData;
+      const st = overview.state;
+      const jDot = document.getElementById("judge-dot");
+      jDot.hidden = pending.length === 0;
+      jDot.textContent = String(pending.length);
+
+      const humanHollow = !xray.human_proof.validated;
+
+      el.innerHTML = `
+        <div class="panel" style="border-left:4px solid var(--accent)">
+          <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap">
+            <div>
+              <span class="badge accent">${st ? `Stage ${st.lifecycle.current_stage} of 9 · ${esc(xray.phase.label)}` : esc(xray.phase.label)}</span>
+              <h2 style="margin:6px 0 4px">${esc(st ? st.handoff.riskiest_assumption : "Read-Only Existing Game X-Ray")}</h2>
+              <p class="subtle" style="margin:0"><strong>Next step:</strong> ${esc(xray.recommended_next)}</p>
+            </div>
+            ${!overview.initialized && xray.mode === "existing_audit" ? `
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <select id="adopt-stage">
+                  ${[1,2,3,4,5,6,7,8,9].map((n) => `<option value="${n}" ${n === 4 ? "selected" : ""}>Adopt at Stage ${n}</option>`).join("")}
+                </select>
+                <button type="button" class="btn" id="adopt-btn">Adopt into Ludic</button>
+              </div>` : ""}
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>The Honesty Split — Machine Proof vs. Human Proof</h3>
+          <div class="split-2">
+            <div class="honesty-col">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <strong>Machine Proof (Automated)</strong>
+                <span class="badge ok">Observed</span>
+              </div>
+              <div class="proof-row"><span>Engine &amp; Framework</span><span class="mono">${esc(xray.detected.engine)}${xray.detected.framework ? ` / ${esc(xray.detected.framework)}` : ""}</span></div>
+              <div class="proof-row"><span>Codebase Size</span><span class="mono">${xray.detected.script_count} scripts · ${xray.detected.asset_count} assets</span></div>
+              <div class="proof-row"><span>Static Probe Findings</span><span class="mono">${xray.machine_proof.static_findings}</span></div>
+              <div class="proof-row"><span>Scope Warnings</span><span class="mono">${xray.machine_proof.scope_warnings}</span></div>
+              <div class="proof-row"><span>External AI Spend</span><span class="mono">$${Number(spend?.billed_usd ?? 0).toFixed(2)} / $${Number(spend?.cap_usd ?? 0).toFixed(2)} cap</span></div>
+            </div>
+
+            <div class="honesty-col ${humanHollow ? "hollow" : ""}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <strong>Human Proof (Real Players Only)</strong>
+                <span class="badge ${humanHollow ? "warn" : "ok"}">${humanHollow ? "Unvalidated" : "Verified"}</span>
+              </div>
+              <div class="proof-row"><span>Confirmed Human Playtests</span><span class="mono">${xray.human_proof.confirmed_playtests}</span></div>
+              <div class="proof-row"><span>Bar for Great</span><span class="mono">${bar?.bar ? `v${bar.bar.version} vs ${esc(bar.bar.against)}` : "Not written yet"}</span></div>
+              <div class="proof-row"><span>Personal Taste Entries</span><span class="mono">${(taste?.entries || []).length} active · ${(taste?.waiting || []).length} waiting</span></div>
+              <p class="subtle" style="margin:10px 0 0">${esc(xray.human_proof.note)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <h3 style="margin:0">Pending Your Call (${pending.length})</h3>
+              <span class="subtle">Confirm human-only decisions right here in Studio — works seamlessly with Codex, Claude Code, and Antigravity (zero terminal required).</span>
+            </div>
+            ${overview.initialized ? `<button type="button" class="btn secondary" id="open-spend-cap">Set AI Spend Cap ($${Number(spend?.cap_usd ?? 0).toFixed(2)})</button>` : ""}
+          </div>
+          ${pending.length ? pending.map((p, idx) => `
+            <div class="pending-card">
+              <div>
+                <span class="badge accent">${esc(p.kind)}</span>
+                <strong style="margin-left:6px">${esc(p.title)}</strong>
+              </div>
+              <div>
+                ${p.kind === "taste" ? `<button type="button" class="btn ok" data-act="confirm-taste" data-id="${esc(p.id)}">Confirm Taste</button>` : ""}
+                ${p.kind === "playtest" ? `<button type="button" class="btn ok" data-act="confirm-pt" data-id="${esc(p.id)}">Confirm Human Playtest</button>` : ""}
+                ${p.kind === "option" ? `<button type="button" class="btn ok" data-act="confirm-opt" data-id="${esc(p.id)}" data-version="${esc(p.version || "")}">Pick ${esc(p.version || "Recommended")}</button>` : ""}
+                ${p.kind === "criterion" ? `<button type="button" class="btn" data-act="confirm-crit" data-id="${esc(p.id)}" data-stage="${esc(p.stage)}">Confirm Criterion</button>` : ""}
+                ${p.kind === "bar_result" ? `<button type="button" class="btn" data-act="confirm-bar-res" data-id="${esc(p.id)}">Record Result</button>` : ""}
+                ${p.kind === "bar_missing" ? `<button type="button" class="btn" onclick="document.getElementById('bar-editor').scrollIntoView({behavior:'smooth'})">Write Bar Below ↓</button>` : ""}
+              </div>
+            </div>`).join("") : `<p class="subtle" style="margin:0">Nothing waiting on you right now.</p>`}
+        </div>
+
+        ${overview.initialized ? `
+          <div class="split-2">
+            <div class="panel" id="bar-editor">
+              <h3>The Bar for Great (LUDIC-M10)</h3>
+              <p class="subtle">Required when graduating from <strong>Toy (Stage 4) → Loop (Stage 5)</strong> so happy accidents can emerge first, before sunk-cost production begins.</p>
+              ${bar?.bar ? `
+                <p><strong>Audience:</strong> ${esc(bar.bar.audience)}<br />
+                <strong>Peak Moment:</strong> ${esc(bar.bar.peak)}<br />
+                <strong>Hold up against:</strong> ${esc(bar.bar.against)}<br />
+                <strong>Words:</strong> <span class="mono">${esc((bar.bar.words || []).join(", "))}</span></p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                  <button type="button" class="btn secondary" id="bar-start-tests">Start Bar Tests</button>
+                  <button type="button" class="btn ghost" id="bar-override-btn">Record Deliberate Override</button>
+                </div>
+              ` : `
+                <div style="display:grid;gap:8px">
+                  <input id="bar-audience" type="text" placeholder="Audience (e.g. Players who enjoy 10-min cozy puzzles)" />
+                  <input id="bar-peak" type="text" placeholder="Peak moment players remember tomorrow" />
+                  <input id="bar-words" type="text" placeholder="4+ player words (e.g. waves, koi, lift, calm)" />
+                  <input id="bar-against" type="text" placeholder="Published game they'd play instead" />
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                    <input id="bar-comp" type="text" value="${st.project.workflow_scale === "lightweight" ? "5 players, 10 minutes, pass 3, stop 1" : "12 players, 15 minutes, pass 7, stop 3"}" />
+                    <input id="bar-moment" type="text" value="${st.project.workflow_scale === "lightweight" ? "5 players, pass 3, stop 1" : "12 players, pass 6, stop 2"}" />
+                  </div>
+                  ${st.project.workflow_scale !== "lightweight" ? `<input id="bar-returns" type="text" value="12 players, 7 days, pass 4, stop 1" />` : ""}
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button type="button" class="btn" id="bar-save-btn">Save Bar for Great</button>
+                    <button type="button" class="btn ghost" id="bar-override-btn">Record Deliberate Override</button>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="panel">
+              <h3>Creative Intent Compass (LUDIC-M07)</h3>
+              <p class="subtle">Protects what makes your game distinct so AI iterations never flatten intentional feel or restraint.</p>
+              <div style="display:grid;gap:8px">
+                <input id="intent-exp" type="text" value="${esc(intent?.player_experience || "")}" placeholder="Intended player feeling (e.g. Tactile calm and curious discovery)" />
+                <input id="intent-anti" type="text" value="${esc((intent?.anti_feelings || []).join("; "))}" placeholder="Anti-feelings (semicolon separated, e.g. frantic countdown stress)" />
+                <input id="intent-not" type="text" value="${esc((intent?.not_this_game || []).join("; "))}" placeholder="Explicit non-goals (e.g. no daily streaks; no skill trees)" />
+                <button type="button" class="btn secondary" id="intent-save-btn">Save Creative Intent</button>
+              </div>
+            </div>
+          </div>
+        ` : ""}
+
+        ${xray.findings.length ? `
+          <div class="panel">
+            <h3>Read-Only Audit Findings (${xray.findings.length})</h3>
+            <table>
+              <tr><th>Priority</th><th>Finding</th><th>File</th><th>Ref</th></tr>
+              ${xray.findings.map((f) => `
+                <tr>
+                  <td><span class="badge ${f.priority === "P1" ? "bad" : f.priority === "P2" ? "warn" : ""}">${esc(f.priority)}</span></td>
+                  <td><strong>${esc(f.title)}</strong><br /><span class="subtle">${esc(f.recommendation)}</span></td>
+                  <td class="mono">${esc(f.file)}</td>
+                  <td class="mono">${esc(f.handbook_ref)}</td>
+                </tr>`).join("")}
+            </table>
+          </div>` : ""}
+
+        ${overview.scorecard ? `
+          <div class="panel">
+            <h3>Ludic Scorecard — ${esc(overview.scorecard.normalized_score ?? "n/a")}/10</h3>
+            <p class="subtle">Coverage: <strong>${esc(overview.scorecard.coverage_pct ?? "n/a")}%</strong> · Recommendation: <span class="badge ${overview.scorecard.override_triggered ? "bad" : "ok"}">${esc(overview.scorecard.recommendation || "n/a")}</span></p>
+            <table>
+              <tr><th>Dimension</th><th>Weight</th><th>Score</th><th>Track</th></tr>
+              ${(overview.scorecard.scored_dimensions || []).map((d) => `
+                <tr>
+                  <td>${esc(d.label)}</td>
+                  <td class="mono">${esc(d.weight)}%</td>
+                  <td style="width:200px"><div class="bar-bg"><div class="bar-fill" style="width:${(Number(d.score) / 10) * 100}%"></div></div> <span class="mono">${esc(d.score)}/10</span></td>
+                  <td class="mono">${esc(d.evidence_track)}</td>
+                </tr>`).join("")}
+            </table>
+          </div>` : ""}
+      `;
+
+      // Wire Judge actions
+      const adoptBtn = document.getElementById("adopt-btn");
+      if (adoptBtn) {
+        adoptBtn.onclick = async () => {
+          try {
+            const stage = Number(document.getElementById("adopt-stage").value);
+            await api("/api/project/adopt", { stage, engine: xray.detected.engine });
+            showNotice(`Adopted project at Stage ${stage} with progressive tracking.`, "ok");
+            await boot();
+          } catch (e) { showNotice(e.message); }
+        };
       }
-      const stateData = await fill(["overview", "scorecard"], loadOverviewAndScorecard);
-      await Promise.all([
-        fill(["lab"], () => loadLab(stateData?.has_web_entry && stateData.game_port)),
-        fill(["playtests"], loadPlaytests),
-        fill(["probe"], loadProbe),
-        fill(["matrix"], loadMatrix),
-        fill(["prompt"], () => loadPromptComposer(stateData)),
-      ]);
-      showRefusedFiles();
-      setInterval(() => document.hidden || (showRefusedFiles(), showGames(), loadMoments()), 2000);
-    })();
+
+      el.querySelectorAll("[data-act='confirm-taste']").forEach((btn) => {
+        btn.onclick = async (ev) => {
+          const c = await ensureReviewerOrDialog(ev, "Confirm Taste Entry", `Confirm taste entry ${btn.dataset.id} in your personal taste file?`);
+          if (!c) return;
+          try { await api("/api/taste/confirm", { id: btn.dataset.id, confirm_name: c.confirm_name }, { humanEvent: c.event }); showNotice("Taste entry confirmed.", "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      });
+
+      el.querySelectorAll("[data-act='confirm-pt']").forEach((btn) => {
+        btn.onclick = async (ev) => {
+          const c = await ensureReviewerOrDialog(ev, "Confirm Human Playtest", `Confirm that ${btn.dataset.id} records genuine human play?`);
+          if (!c) return;
+          try { await api("/api/playtests/confirm", { playtest_id: btn.dataset.id, confirm_name: c.confirm_name }, { humanEvent: c.event }); showNotice(`${btn.dataset.id} confirmed as human evidence.`, "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      });
+
+      el.querySelectorAll("[data-act='confirm-opt']").forEach((btn) => {
+        btn.onclick = async (ev) => {
+          const c = await ensureReviewerOrDialog(ev, `Choose Option ${btn.dataset.version}`, `Accept recommended version "${btn.dataset.version}" for ${btn.dataset.id}?`);
+          if (!c) return;
+          try { await api("/api/options/choose", { option_id: btn.dataset.id, version_id: btn.dataset.version, confirm_name: c.confirm_name }, { humanEvent: c.event }); showNotice(`Chose ${btn.dataset.version} for ${btn.dataset.id}.`, "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      });
+
+      el.querySelectorAll("[data-act='confirm-crit']").forEach((btn) => {
+        btn.onclick = async () => {
+          const pts = (st?.playtests || []).filter((p) => p.confirmed || p.bundle);
+          const ref = pts.at(-1)?.id || "";
+          if (!ref) return showNotice("Confirm at least one human playtest note first so this criterion can cite it.");
+          const c = await askHumanDialog({ title: `Complete ${btn.dataset.id}`, body: `Citing playtest ${ref}. Only a person can verify human_only enjoyment criteria.`, requiredPhrase: "confirm" });
+          if (!c) return;
+          try {
+            await api("/api/criteria/confirm", { stage: Number(btn.dataset.stage), criterion_id: btn.dataset.id, ref, summary: `Confirmed in Ludic Studio citing ${ref}.`, confirm_name: c.confirm_name, confirm_phrase: c.confirm_phrase }, { humanEvent: c.event });
+            showNotice(`${btn.dataset.id} marked complete.`, "ok");
+            await boot();
+          } catch (e) { showNotice(e.message); }
+        };
+      });
+
+      el.querySelectorAll("[data-act='confirm-bar-res']").forEach((btn) => {
+        btn.onclick = async () => {
+          const c = await askHumanDialog({ title: `Record Bar Result (${btn.dataset.id})`, body: "This permanently records the Bar test outcome from observed player data.", requiredPhrase: "confirm" });
+          if (!c) return;
+          try { await api("/api/bar/result", { part: btn.dataset.id, confirm_name: c.confirm_name, confirm_phrase: c.confirm_phrase }, { humanEvent: c.event }); showNotice(`Recorded Bar result for ${btn.dataset.id}.`, "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      });
+
+      const barSave = document.getElementById("bar-save-btn");
+      if (barSave) {
+        barSave.onclick = async () => {
+          try {
+            await api("/api/bar/set", {
+              audience: document.getElementById("bar-audience").value.trim(),
+              peak: document.getElementById("bar-peak").value.trim(),
+              words: document.getElementById("bar-words").value.trim(),
+              against: document.getElementById("bar-against").value.trim(),
+              rewards: "none",
+              comparison: document.getElementById("bar-comp").value.trim(),
+              moment: document.getElementById("bar-moment").value.trim(),
+              returns: document.getElementById("bar-returns")?.value.trim() || undefined,
+            });
+            showNotice("Bar for Great saved — Toy → Loop graduation unlocked!", "ok");
+            await boot();
+          } catch (e) { showNotice(e.message); }
+        };
+      }
+
+      const barStart = document.getElementById("bar-start-tests");
+      if (barStart) {
+        barStart.onclick = async () => {
+          try { await api("/api/bar/test", {}); showNotice("Bar tests started.", "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      }
+
+      const barOver = document.getElementById("bar-override-btn");
+      if (barOver) {
+        barOver.onclick = async () => {
+          const c = await askHumanDialog({ title: "Override Bar for Great", body: "Proceeding against the Bar remains visibly recorded in status, handoff, and release files.", extraLabel: "Reason for proceeding against the Bar", extraPlaceholder: "e.g. Jam gift build for friends", requiredPhrase: "override" });
+          if (!c) return;
+          try { await api("/api/bar/override", { reason: c.extra, confirm_name: c.confirm_name, confirm_phrase: c.confirm_phrase }, { humanEvent: c.event }); showNotice("Bar override recorded.", "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      }
+
+      const spendBtn = document.getElementById("open-spend-cap");
+      if (spendBtn) {
+        spendBtn.onclick = async () => {
+          const dlg = await askHumanDialog({ title: "Authorize External AI Spend Cap", body: "Default external generation spend cap is $0.00. Enter the USD limit below and type that exact dollar amount (e.g. $5.00) to confirm.", extraLabel: "New Cap (USD)", extraPlaceholder: "5.00", extraDefault: "5.00", requiredPhrase: null });
+          if (!dlg) return;
+          const limit = Number(dlg.extra);
+          if (!Number.isFinite(limit) || limit < 0) return showNotice("Enter a valid USD number (e.g. 5.00).");
+          const confirmStep = await askHumanDialog({ title: `Confirm $${limit.toFixed(2)} Cap`, body: `Authorize up to $${limit.toFixed(2)} total external AI generation spend for this project.`, requiredPhrase: `$${limit.toFixed(2)}` });
+          if (!confirmStep) return;
+          try { await api("/api/spend/cap", { limit_usd: limit, reason: "Authorized in Ludic Studio Judge room", confirm_name: confirmStep.confirm_name, confirm_phrase: confirmStep.confirm_phrase }, { humanEvent: confirmStep.event }); showNotice(`External AI spend cap updated to $${limit.toFixed(2)}.`, "ok"); await boot(); }
+          catch (e) { showNotice(e.message); }
+        };
+      }
+
+      const intentSave = document.getElementById("intent-save-btn");
+      if (intentSave) {
+        intentSave.onclick = async () => {
+          try {
+            await api("/api/intent", {
+              player_experience: document.getElementById("intent-exp").value.trim(),
+              anti_feelings: document.getElementById("intent-anti").value.split(";").map((s) => s.trim()).filter(Boolean),
+              not_this_game: document.getElementById("intent-not").value.split(";").map((s) => s.trim()).filter(Boolean),
+            });
+            showNotice("Creative Intent saved.", "ok");
+            await boot();
+          } catch (e) { showNotice(e.message); }
+        };
+      }
+    }
+
+    async function showRefusedFiles() {
+      const files = await api("/api/refused-files").catch(() => []);
+      const box = document.getElementById("refused");
+      if (!files.length) { box.hidden = true; return; }
+      box.innerHTML = `<span><strong>Refused game files:</strong> ${files.map((f) => `${esc(f.file)} (${esc(f.reason)})`).join(" · ")}</span>`;
+      box.hidden = false;
+    }
+
+    async function boot() {
+      try {
+        ptData = await api("/api/playtable");
+        projectId = ptData.project_id;
+        const st = ptData.overview.state;
+        document.getElementById("project-title").textContent = st ? st.project.name : "Ludic Studio";
+        document.getElementById("project-meta").textContent = ptData.project_dir;
+        const pill = document.getElementById("phase-pill");
+        pill.textContent = ptData.xray.phase.label;
+        pill.className = `phase-pill ${ptData.xray.mode === "existing_audit" ? "audit" : ""}`;
+
+        await renderPlayRoom();
+        await renderWatchRoom();
+        renderJudgeRoom();
+        showRefusedFiles();
+        if (location.hash) setRoom(location.hash.slice(1));
+      } catch (err) {
+        showNotice(err.message);
+      }
+    }
+
+    boot();
+    setInterval(() => { refreshLiveGameControls(); showRefusedFiles(); }, 3000);
   </script>
 </body>
 </html>

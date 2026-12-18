@@ -94,11 +94,12 @@ import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProject
 import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
+import { runXray } from "./xray.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const SWITCHES = new Set(["all", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "json", "mcp", "no-save", "override", "prompt", "reject", "release", "save", "shared-state", "version", "window"]);
+const SWITCHES = new Set(["all", "all-files", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "json", "live", "mcp", "no-save", "override", "progressive", "prompt", "reject", "release", "save", "shared-state", "studio", "version", "window"]);
 const REPEATABLE = new Set(["anti-feeling", "diagnosis", "experiential", "game-origin", "input", "keep-consistent", "not-this-game", "observation", "path", "preference", "proposed-change", "regression-check", "rejected", "serve", "technical", "vary"]);
 
 /** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
@@ -189,8 +190,20 @@ const HELP = `Ludic v${getLudicVersion()} (https://ludic.design)
 
 Usage: ludic <command> [options]
 
+Playtable Quick Start (Porcelain):
+  new [--dir .] [--name "..."] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
+      Toy-first setup: progressive init + curated 3-variant starter kit ready for a Blind Tasting Flight.
+  xray [--dir .] [--live] [--studio] [--port 4173] [--json]
+      Strictly read-only X-Ray of any existing game folder (writes zero files to the game).
+  open [--dir .] [--port 4173] [--game-port N] [--game-origin URL] [--serve .ext] [--serve path] [--shared-state] [--host 127.0.0.1 [--allow-remote]]
+      Opens Ludic Studio (The Playtable) in Daylight Studio mode for either a new toy or an existing-game X-Ray.
+  share [--dir .] [--from FOLDER] [--json]
+      Prepares a tester build for human playtesting without release stripping.
+  ship [--dir .] [--store steam|itch|ios|android|web] [--from FOLDER] [--json]
+      Builds a release, runs release/perf/asset checks, and prepares optional store checklists.
+
 Project Lifecycle & State:
-  init [--dir .] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale lightweight|standard|full]
+  init [--dir .] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale lightweight|standard|full] [--progressive] [--all-files]
   adopt [--dir .] [--stage 1..9] [--reason TEXT] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale ...]
   status [--dir .] [--json]
   slice [--name TEXT] [--kind KIND] [--notes TEXT] [--experiential TEXT]... [--technical TEXT]... [--keep-consistent TEXT]... [--vary TEXT]... [--rejected "idea => why"]... [--ref PATH] [--append] [--dir .] [--json]
@@ -222,7 +235,7 @@ Bar for Great (what players must do for this game to count as great):
       Shows the bar, the tests and the next step. Start here.
   bar-set --audience TEXT --peak TEXT --words "a, b, c, d" --against GAME --rewards none|TEXT --comparison NUMBERS
       [--returns NUMBERS] --moment NUMBERS [--reason TEXT] [--dir .]
-      Writes it before Stage 4. NUMBERS look like "12 players, 15 minutes, pass 7, stop 3". To change it, give what is new and a --reason.
+      Writes it before Stage 5 (Toy -> Loop graduation). NUMBERS look like "12 players, 15 minutes, pass 7, stop 3". To change it, give what is new and a --reason.
   bar-test [comparison|returns|moment] [--reason TEXT] [--dir .]
       Starts the tests with players. From then on, their numbers are fixed. Testing the same game again
       after a change or stop needs a --reason, and a person confirms it.
@@ -256,7 +269,7 @@ Evaluation & Audits:
   scope-check [--dir .] [--json]
 
 Workbench (Runtime, Lab, Sim, Telemetry & Studio):
-  scaffold [--template web-canvas|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
+  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
   build-stamp [--dir .]
       Only for builds that "ludic build" cannot make. Run it right before, so their play data names the game version.
   checkpoint --label TEXT [--dir .]
@@ -413,7 +426,7 @@ const confirm = async (question) => (question ? askPerson(question) : undefined)
 /** Says what an existing project still lacks, when it is already past the stage where the bar is written. */
 function mentionMissingBar(dir) {
   const state = loadState(dir);
-  if (state.lifecycle.current_stage > 3 && !readBar(dir)) console.error(barLines(dir, state)[0]);
+  if (state.lifecycle.current_stage > 4 && !readBar(dir)) console.error(barLines(dir, state)[0]);
 }
 
 async function main() {
@@ -437,7 +450,74 @@ async function main() {
     return;
   }
 
+  const launchStudio = async (targetDir, opts = {}) => {
+    const srv = createStudioServer({
+      projectDir: targetDir,
+      port: flags.port !== undefined ? Number(flags.port) : 4173,
+      host: flags.host || "127.0.0.1",
+      allowRemote: Boolean(flags["allow-remote"]),
+      gamePort: flags["game-port"] !== undefined ? Number(flags["game-port"]) : undefined,
+      gameOrigins: (flags["game-origin"] || []).flatMap((v) => v.split(",")),
+      serve: flags.serve || [],
+      sharedState: Boolean(flags["shared-state"]),
+      onRefusedGame: (origin) =>
+        console.log(`A page at ${origin} tried to send play data and was refused. If it is your game, restart Studio with --game-origin ${origin}`),
+      ...opts,
+    });
+    const started = await srv.start();
+    console.log(`Ludic Studio running at ${started.openUrls.join(" or ")} (project: ${path.resolve(targetDir)})`);
+    if (srv.remote) console.log("Anyone with a full address can view and change this project. Traffic is not encrypted, so use a network you trust.");
+    console.log("Press Ctrl+C to stop.");
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, async () => {
+      await srv.stop();
+      process.exit(0);
+    });
+  };
+
   switch (cmd) {
+    case "new": {
+      const template = flags.template || "web-canvas";
+      const name = flags.name || path.basename(path.resolve(dir)) || "Ludic Toy";
+      const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+      const { report } = initProject(dir, {
+        name,
+        genre: flags.genre || genreMap[template] || "unspecified",
+        platform: "web",
+        engine: "web",
+        scale: flags.scale || "standard",
+        stage: 4,
+        progressive: true,
+      });
+      const scaffold = scaffoldToy(dir, { template, name, force: Boolean(flags.force) });
+      console.log(JSON.stringify({ mode: "toy_first", init: report, scaffold, next: `Run "ludic open --dir ${path.resolve(dir)}" to open the Blind Tasting Flight in Playtable Studio.` }, null, 2));
+      if (flags.studio) await launchStudio(dir);
+      break;
+    }
+    case "xray": {
+      const report = runXray(dir, { live: Boolean(flags.live) });
+      console.log(JSON.stringify(report, null, 2));
+      if (flags.studio) await launchStudio(dir, { readOnly: true, keepLive: false });
+      break;
+    }
+    case "share": {
+      const result = await buildGame(dir, { release: false, from: flags.from });
+      console.log(JSON.stringify({ mode: "tester_share", ...result }, null, 2));
+      if (!result.passed) process.exitCode = 1;
+      break;
+    }
+    case "ship": {
+      const result = await buildGame(dir, { release: true, capture: true, from: flags.from });
+      const releaseDir = result.folder ? path.join(path.resolve(dir), result.folder, "game") : null;
+      const releaseCheck = releaseDir && fs.existsSync(releaseDir) ? checkRelease(releaseDir) : null;
+      const store = flags.store ? prepareStore(dir, { store: flags.store }) : null;
+      console.log(JSON.stringify({ build: result, release_check: releaseCheck, ...(store ? { store } : {}) }, null, 2));
+      if (!result.passed || (releaseCheck && releaseCheck.status !== "passed")) process.exitCode = 1;
+      break;
+    }
+    case "open": {
+      await launchStudio(dir);
+      break;
+    }
     case "init": {
       const { report } = initProject(dir, {
         name: flags.name,
@@ -445,6 +525,8 @@ async function main() {
         platform: flags.platform,
         engine: flags.engine,
         scale: flags.scale || "standard",
+        progressive: Boolean(flags.progressive),
+        allFiles: Boolean(flags["all-files"]),
       });
       console.log(JSON.stringify(report, null, 2));
       break;

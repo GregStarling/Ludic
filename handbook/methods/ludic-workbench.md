@@ -16,19 +16,19 @@ Ludic Workbench turns methodology guidance into runnable, zero-dependency engine
 | Module | CLI / MCP | Purpose |
 | :--- | :--- | :--- |
 | **Playing the Game** | `ludic play`, `play-bots`, `feel`, `replay`, MCP `ludic_play_*` | Starts the real web game, plays it step by step, returns pictures and state, lets bots search it and measures how it feels. See [`LUDIC-M09`](playing-the-game.md). |
-| **The Bar & Taste** | `ludic bar`, `ludic taste`, `ludic options` | What players must do for the game to count as great ([`LUDIC-M10`](great-game-bar.md)), and what its owner likes, with weak versions rejected first ([`LUDIC-M11`](taste.md)). Studio shows the bar and its results. A person confirms in a terminal. |
+| **The Bar & Taste** | Studio `Judge` / `Play`, `ludic bar`, `ludic taste`, `ludic options` | What players must do for the game to count as great ([`LUDIC-M10`](great-game-bar.md)), and what its owner likes, with weak versions rejected first ([`LUDIC-M11`](taste.md)). A person confirms directly in Ludic Studio (or in a terminal). |
 | **Live Tuning & A/B Lab** | `ludic tuning-init`, `ludic tuning-diff`, `ludic tuning-promote` | Declarative `ludic.tuning.json` sliders, A/B/C variants, blind A/B testing, and winner promotion into `DECISIONS.md`. |
 | **Runtime Bridges** | `runtime/web`, `runtime/godot`, `runtime/unity`, `runtime/unreal` | Drop-in SDKs for live HUD tuning, procedural SFX (`ludic-sfx.js`), deterministic input replay, and behavioral telemetry. |
 | **Behavioral Telemetry** | `ludic playtest-analyze`, `ludic playtest-ingest` | Computes median first-action, retry friction, hesitation spikes, death hotspots, and voluntary replay rates. Only play that a person confirmed satisfies `human_only` gates. |
 | **Headless Bot Simulator** | `ludic sim <sim-module.mjs>` | Runs `random`, `greedy`, `cautious`, `aggressive`, and `noop` bots to catch crashes, soft-locks, impossible loops, and dominant strategies before human playtests. |
 | **Engine & Scope Probes** | `ludic probe`, `ludic scope-check` | Read-only static inspection for Web, Godot, and Unity; Unreal projects are only recognized and counted (missing delta-time, instant-snap motion, slow retries, unclamped shake, oversized assets). The scope check finds production work that is too early in Stages 1–4, and files that the content list does not cover in Stages 5–9. |
-| **Stage 4 Scaffolds** | `ludic scaffold --template ...` | Generates self-contained `web-canvas`, `godot`, or `unity` greybox prototypes with fixed timesteps and live tuning, or a 3D Unreal project (`unreal-third-person`, `unreal-first-person`). |
+| **Stage 4 Scaffolds** | `ludic scaffold --template ...` | Generates self-contained `web-canvas` (platformer), `web-top-down`, `web-physics-toy`, `web-tactical-grid`, `godot`, or `unity` greybox prototypes with fixed timesteps and 3 live `A/B/C` variants, or a 3D Unreal project (`unreal-third-person`, `unreal-first-person`). |
 | **Checkpoints** | `ludic checkpoint`, `ludic checkpoint-restore` | Saves the whole game before a change and returns to it when the change made things worse. |
 | **Build Records** | `ludic build-stamp`, `ludic status` | Names the game version behind every result and lists evidence that may be out of date. |
 | **Recorded Checks** | `ludic run-check --kind ...` | Runs a project's own accessibility or regression test, or Ludic's own performance, style or asset check, and saves a result that production criteria can cite. |
 | **Builds, Speed & Release** | `ludic build`, `perf-check`, `release-check`, `store-ready` | Makes builds that were started and played, measures them against a budget, and prepares stores. See [`LUDIC-M08`](build-and-release.md). |
 | **Blender Models** | `ludic export-model`, `ludic check-model` | Exports a `.blend` file with the settings each engine needs, and finds model faults before they reach the engine. |
-| **Local Studio & MCP** | `ludic studio`, `ludic mcp` | Local browser dashboard (`127.0.0.1:4173`) and stdio JSON-RPC 2.0 MCP server. The game runs at an address of its own, so its code cannot read or change project records. |
+| **Local Studio (Playtable) & MCP** | `ludic`, `ludic xray`, `ludic studio`, `ludic mcp` | Canvas-first 3-room local workbench (`Play`, `Watch`, `Judge`) with **Daylight Studio** and **Warm Darkroom** themes, Tier-0 read-only X-Ray for existing games, Tier-1 live Blind Tasting Flights, Studio-native human confirmation (`via: "studio"`), and stdio JSON-RPC 2.0 MCP server. |
 
 ## Where the Tuning File Lives
 
@@ -71,9 +71,17 @@ A playtest that you type in with `ludic playtest` is tied to the game as it is i
 
 `ludic build` puts a stamp into every build ([`LUDIC-M08`](build-and-release.md#builds)). For a build that it cannot make, such as one for a phone, run `ludic build-stamp` right before. It writes `ludic.build.json` beside the tuning file, and the game copies it into its play data. Without it, Ludic can compare the tuning values but not the files. While you play through Studio, or from the editor with Studio sync on, Studio fills this in.
 
-## Studio
+## Studio (The Playtable)
 
-Run `ludic studio --dir <game>` and open the address it prints. A web game runs inside Studio, in the Ludic Lab tab.
+Run `ludic` (or `ludic studio --dir <game>`) and open the address it prints. Studio opens in **Daylight Studio** by default with a one-click **Warm Darkroom** toggle, organized into three spatial rooms:
+
+- **Play:** The live game canvas (or Companion Monitor for native Unity/Godot/Unreal builds), tactile feel sliders, `1 / 2 / 3` Blind Tasting Flights, and plain-English craft term lookup.
+- **Watch:** The Playtest Reel timeline (wins, hesitations, failures, auto-hydrated moment notes, and one-click scoped agent tasks), embedded side-by-side comparisons (`ludic/comparisons/`), and the Tier-0 read-only X-Ray contact sheet.
+- **Judge:** The Riskiest Assumption, the **Machine Proof vs. Human Proof** honesty split, Creative Intent, inline **Bar for Great** editor, and the **Pending Your Call** decision queue.
+
+### Human Confirmation in Studio
+
+When working inside **Codex, Claude Code, or Antigravity**, agents run without an interactive terminal. Studio is therefore the primary human confirmation surface for taste entries, Blind Tasting Flight picks, playtest notes, `human_only` criteria, Bar results/overrides, and external generation spend caps. Studio verifies real same-origin browser clicks (`e.isTrusted`, non-webdriver, non-headless, ephemeral in-memory session proof, and deliberate typed confirmation for high-stakes guardrails) and never exposes confirmation endpoints over MCP. Terminal confirmation (`askPerson`) remains available as an optional CLI fallback.
 
 ### Tuning
 

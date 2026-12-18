@@ -6,8 +6,8 @@
 
 ## Quick Commands
 
-- **Read-only audit probe:** `ludic probe --dir <game>` (also runs `scope-check`).
-- **Stage 4 toy starter:** `ludic scaffold --template web-canvas|godot|unity|unreal-third-person|unreal-first-person --dir <dir> --name "..."`. The Unreal ones need an installed engine and an empty folder.
+- **Read-only audit X-Ray & probe:** `ludic xray --dir <game>` (zero-write read-only scan + Playtable Tier-0 view) or `ludic probe --dir <game>` (also runs `scope-check`).
+- **Stage 4 toy starters (4 web chassis + 3D):** `ludic scaffold --template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|godot|unity|unreal-third-person|unreal-first-person --dir <dir> --name "..."`. Adapt `rules.mjs` and the 3 `A/B/C` variants in `ludic.tuning.json` to match the user's hook. The Unreal ones need an installed engine and an empty folder.
 - **Unattended Unreal runs:** add `NO_UPLOADS` from `src/unreal.mjs`, or a crash sends the project's log and paths to Epic.
 - **Live tuning & variants:** `ludic tuning-init` → `ludic tuning-validate` → `ludic tuning-diff --a default --b A` → `ludic tuning-promote --variant A`
 - **Tuning file location:** differs by engine. Let the commands find it and never create a second copy.

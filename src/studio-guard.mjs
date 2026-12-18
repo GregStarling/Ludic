@@ -254,6 +254,8 @@ export function createGuard({ host, allowRemote = false, gameOrigins = [], onRef
   const refusedGames = new Set();
   const token = crypto.randomBytes(24).toString("base64url");
   const session = crypto.randomBytes(24).toString("base64url");
+  const humanProof = crypto.randomBytes(24).toString("base64url");
+  const HEADLESS_UA = /HeadlessChrome|Playwright|Puppeteer|PhantomJS/i;
   const deny = (error, status = 403) => ({ status, error });
 
   // Browsers share cookies between ports, so two Studios need different names.
@@ -376,10 +378,44 @@ export function createGuard({ host, allowRemote = false, gameOrigins = [], onRef
     return deny("Changes are only accepted from the Studio page.");
   }
 
+  /**
+   * Verifies that a human-gated decision originated from a real click in Studio's browser UI,
+   * blocking MCP/scripted requests, automated browsers, and cross-origin calls.
+   */
+  function verifyHumanConfirm(req, body = {}, { requiredPhrase = null } = {}) {
+    if (req.headers["sec-fetch-site"] !== "same-origin") {
+      return deny("Only a person clicking inside Ludic Studio can confirm this (same-origin browser check failed).");
+    }
+    if (HEADLESS_UA.test(String(req.headers["user-agent"] || ""))) {
+      return deny("Automated browsers cannot confirm human decisions.");
+    }
+    const offered = String(req.headers["x-ludic-human-proof"] || "");
+    if (!offered || !sameText(offered, humanProof)) {
+      return deny("Studio human confirmation proof is missing or stale. Reload Ludic Studio and try again.");
+    }
+    if (body?.trusted_click !== true || body?.webdriver !== false) {
+      return deny("Human confirmation requires a real click in a non-automated browser.");
+    }
+    const name = String(body?.confirm_name ?? body?.observer ?? "").trim().slice(0, 80);
+    if (!name) {
+      return deny("Enter your name or nickname to confirm this decision.", 400);
+    }
+    if (requiredPhrase !== null) {
+      const expected = String(requiredPhrase).trim().toLowerCase();
+      const typed = String(body?.confirm_phrase ?? "").trim().toLowerCase();
+      if (typed !== expected) {
+        return deny(`Type "${requiredPhrase}" to confirm this high-stakes action.`, 400);
+      }
+    }
+    return null;
+  }
+
   return {
     ports,
     check,
     checkGame,
+    verifyHumanConfirm,
+    humanProof,
     refusedGames,
     remote,
     token: remote ? token : null,

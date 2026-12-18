@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { TUNING_GENRE_PRESETS, loadTuningConfig } from "./tuning.mjs";
+import { EXTRA_WEB_TEMPLATES, buildExtraWebEntries } from "./scaffold-kits.mjs";
 import { findTuningFiles } from "./tuning-path.mjs";
 import { findUnreal } from "./unreal.mjs";
 import { createUnrealProject, freeProjectName, unrealProjectName } from "./unreal-project.mjs";
@@ -22,11 +23,14 @@ const UNREAL_STARTERS = {
   "unreal-first-person": { preset: "first-person", epic: "TP_FirstPerson" },
 };
 
-export const SCAFFOLD_TEMPLATES = ["web-canvas", "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
+export const SCAFFOLD_TEMPLATES = ["web-canvas", ...EXTRA_WEB_TEMPLATES, "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
 
 /** Files each engine makes again by itself, which do not belong in version control. */
 const GITIGNORES = {
   "web-canvas": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
+  "web-top-down": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
+  "web-physics-toy": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
+  "web-tactical-grid": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
   godot: ["ludic.build.json", ".godot/", ".import/", "export/", "build/", "*.translation", ".DS_Store"],
   unity: [
     "ludic.build.json", "ludic.build.json.meta", "/[Ll]ibrary/", "/[Tt]emp/", "/[Oo]bj/", "/[Bb]uild/", "/[Bb]uilds/", "/[Ll]ogs/", "/[Uu]ser[Ss]ettings/",
@@ -852,6 +856,10 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
       { rel: "index.html", content: buildWebHtml(name) },
       { rel: "ludic/drive.json", content: WEB_DRIVE },
     ];
+  } else if (EXTRA_WEB_TEMPLATES.includes(template)) {
+    const runtimeJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-runtime.js"), "utf8");
+    const sfxJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-sfx.js"), "utf8");
+    entries = buildExtraWebEntries(template, name, runtimeJs, sfxJs);
   } else if (template === "godot") {
     entries = buildGodotFiles(name);
   } else if (template === "unity") {

@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { assetKind } from "./asset-kinds.mjs";
+import { readBar } from "./bar.mjs";
 import { checkContent } from "./content.mjs";
 import { isLudicFile, slashed } from "./places.mjs";
 import { featuresIn } from "./scope-words.mjs";
@@ -255,6 +256,15 @@ export function checkScopeCreep(projectDir) {
       if (stage > 4 && isAgreed(f.rel, feature.name)) continue;
       warnings.push({ category: feature.category, file: f.rel, match: feature.match, stage, recommendation: advice(feature) });
     }
+  }
+  if (stage === 4 && warnings.length > 0 && !readBar(absDir)) {
+    warnings.push({
+      category: "bar_graduation",
+      file: "ludic/BAR.json",
+      match: "Stage 4 toy growing into full game without Bar for Great",
+      stage,
+      recommendation: "Looks like this toy is becoming a real game — lock your Bar for Great in Ludic Studio (Judge) before building further (LUDIC-M10).",
+    });
   }
 
   return { checked: true, stage, warnings, notes, content, skipped_folders: skipped };
