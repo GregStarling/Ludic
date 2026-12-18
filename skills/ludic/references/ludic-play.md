@@ -18,8 +18,9 @@ Every `ludic <command>` means `node <ludic-root>/bin/ludic.mjs <command>`. Add `
 
    With MCP, give the same list as `steps` to `ludic_play`. `"until":"end"` stops at a win or a failure, and `ended_by` says which. With `"win"`, the game goes on after a failure. `reached: false` means that the step ended without what you waited for. Look at the picture to find out why. Hold an input for a step or let it go by leaving it out. A press is an input that goes from 0 to something.
 4. **Fail once on purpose, and win once.** Look at both pictures. If you cannot win, run `ludic play-bots`: `way_to_win` holds steps that work, and a failure names the error or says that no bot won.
-5. **Compare a change.** Use the same seed and steps before and after. For a value: `--set moveSpeed=300` or `--variant B`, or MCP `ludic_play_change` with `restart: true`. For feel: `ludic feel` before and after. Change one thing at a time. Trying a value this way changes no file, so it needs no checkpoint. The picture does not show such a value: read `values` in the result.
-6. **Report** in three groups, each with its file, state or number: **Seen** (in a picture that you opened), **Measured** (from the state, events or a command), **Not tried**. Then one thing that you would change first, and why.
+5. **Compare a change.** Use the same seed and steps before and after. For a value: `--set moveSpeed=300` or `--variant B`, or MCP `ludic_play_change` with `restart: true`. For matched side-by-side images + state diffs: `ludic compare` (`LUDIC-M17`). For feel: `ludic feel` before and after. Change one thing at a time. Trying a value this way changes no file, so it needs no checkpoint. The picture does not show such a value: read `values` in the result.
+6. **Prove playability & divergence.** Run `ludic verify-play` (`ludic_verify_play`) to confirm reproducible starting states, divergent outcomes on alternative/refusal inputs (no scripted facades), and failure recovery without reloading. Always label captures honestly (`scripted_capture`, `live_gameplay_capture`, `concept_art`, etc., `LUDIC-M09`).
+7. **Report** in three groups, each with its file, state or number: **Seen** (in a picture that you opened), **Measured** (from the state, events or a command), **Not tried**. Then one thing that you would change first, and why.
 
 ## What Counts
 
@@ -38,5 +39,7 @@ Every `ludic <command>` means `node <ludic-root>/bin/ludic.mjs <command>`. Add `
 | Real key presses, for a game without `runGame()` | `{"keys":["ArrowRight"],"ms":500}` as a step | the same in `--steps` |
 | A page that is not `index.html` | `page` | `--page dist/index.html` |
 | Repeat a person's recorded run, or try it on another variant | — | `ludic replay <recording.json> [--variant B]` |
+| Prove input divergence & recovery | `ludic_verify_play` | `ludic verify-play [--spec FILE]` |
+| Matched before/after comparison | `ludic_compare` | `ludic compare --steps <file> --set-b ...` |
 
 Details, limits and the files: `handbook/methods/playing-the-game.md` (`LUDIC-M09`).

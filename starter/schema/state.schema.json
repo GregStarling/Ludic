@@ -183,6 +183,15 @@
       }
     },
     "checks": { "type": "array", "description": "Results written by `ludic run-check`." },
+    "vertical_slice": {
+      "type": ["object", "null"],
+      "description": "Optional representative vertical slice label (LUDIC-M16).",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": ["string", "null"] },
+        "set_at": { "type": "string" }
+      }
+    },
     "handoff": {
       "type": "object",
       "required": ["objective", "riskiest_assumption", "recommended_next_action", "open_questions", "updated_at"],

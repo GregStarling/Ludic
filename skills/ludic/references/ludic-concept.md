@@ -6,7 +6,7 @@
 
 ## Procedure
 
-1. Read `handbook/lifecycle/S01-discovery.md` (`LUDIC-S01`) and `handbook/PHILOSOPHY.md` (`LUDIC-H01`).
+1. Read `handbook/lifecycle/S01-discovery.md` (`LUDIC-S01`) and `handbook/PHILOSOPHY.md` (`LUDIC-H01`). When tackling an unfamiliar craft problem, study established patterns first via `handbook/methods/reference-driven-development.md` (`LUDIC-M15`).
 2. **If no `ludic/` folder exists yet:** Ask lightweight clarifying questions only if essential (scale: `lightweight` vs `standard`, target platform/engine if known), then initialize safely with `ludic init` (never overwrite existing files).
 3. **If the user starts with a vague idea:** Extract the core player fantasy/verb, propose 2–3 contrasting directions, identify the riskiest assumption, and propose a 15-minute paper/sketch test.
 4. **If the user supplies an unusually detailed specification:** Respect their effort, **do not discard ideas**—instead extract the central riskiest hypothesis, separate Stage 1–4 essentials from Stage 6–8 features (saving late features in `ludic/BACKLOG.md`), and ask which single core loop must prove fun first.

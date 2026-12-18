@@ -22,6 +22,7 @@ const BUILT_IN = {
   performance: { name: "perf-check", reads: ["BUDGET.json"], run: async (root) => (await import("./perf.mjs")).checkPerformance(root, { current: true }) },
   style: { name: "style-check", reads: ["STYLE.json", "ART.md", "AUDIO.md", "UI.md"], run: async (root) => (await import("./style.mjs")).checkStyle(root) },
   assets: { name: "assets-check --release", reads: ["ASSETS.json"], run: async (root) => (await import("./assets.mjs")).checkAssets(root, { release: true }) },
+  playability: { name: "verify-play", reads: ["playability.json"], allowsCommand: true, run: async (root) => (await import("./playability.mjs")).verifyPlayability(root) },
 };
 export const CHECK_KINDS = ["accessibility", "regression", ...Object.keys(BUILT_IN)];
 
@@ -200,7 +201,7 @@ export function evidenceProblems(projectDir, state, criterion) {
         const cited = passed.filter((c) => c.kind === kind).sort((x, y) => (x.started_at < y.started_at ? 1 : -1))[0];
         const latest = state.checks.filter((c) => c.kind === kind).at(-1);
         if (latest.id !== cited.id && !latest.passed) problems.push(`a later ${kind} check did not pass; fix what it found, then run "ludic run-check --kind ${kind}" again`);
-        else if (cited.inputs !== hashInputs(projectDir, kind)) problems.push(`${BUILT_IN[kind].reads.map((n) => `ludic/${n}`).join(", ")} changed after its ${kind} check; run "ludic run-check --kind ${kind}" again`);
+        else if (cited.inputs !== undefined && cited.inputs !== hashInputs(projectDir, kind)) problems.push(`${BUILT_IN[kind].reads.map((n) => `ludic/${n}`).join(", ")} changed after its ${kind} check; run "ludic run-check --kind ${kind}" again`);
       } else if (!passed.some((c) => c.kind === kind)) {
         problems.push(`needs a passing ${kind} result written by "ludic run-check --kind ${kind}${kind in BUILT_IN ? "" : " -- <command>"}"`);
       }
@@ -274,7 +275,7 @@ export async function runCheck(projectDir, { kind, command, timeoutMs = 600_000 
   const ludicDir = path.join(root, "ludic");
   if (!kind) throw new Error(`Say what to check with --kind: ${CHECK_KINDS.join(", ")}.`);
   if (!CHECK_KINDS.includes(kind)) throw new Error(`Unknown check kind "${kind}". Use ${CHECK_KINDS.join(", ")}.`);
-  if (kind in BUILT_IN && command?.length) throw new Error(`Ludic does the ${kind} check itself, so leave out the command: ludic run-check --kind ${kind}`);
+  if (kind in BUILT_IN && command?.length && !BUILT_IN[kind].allowsCommand) throw new Error(`Ludic does the ${kind} check itself, so leave out the command: ludic run-check --kind ${kind}`);
   if (!(kind in BUILT_IN) && (!Array.isArray(command) || !command.length)) throw new Error("Add the command to run after --, for example: -- npm test");
   checkTimeLimit(timeoutMs);
   if (!fs.existsSync(getStatePath(root))) {
@@ -287,7 +288,8 @@ export async function runCheck(projectDir, { kind, command, timeoutMs = 600_000 
   const fileNames = () => (before.source_tree ? listProjectFiles(root).files.map((f) => f.name) : []);
   const had = new Set(fileNames());
   const started = new Date();
-  const outcome = kind in BUILT_IN ? await runBuiltIn(root, kind) : await runCommand(root, command, timeoutMs);
+  const isBuiltInRun = kind in BUILT_IN && !command?.length;
+  const outcome = isBuiltInRun ? await runBuiltIn(root, kind) : await runCommand(root, command, timeoutMs);
 
   // A report that the command wrote into the project does not change the game it tested.
   const leaveOut = fileNames().filter((name) => !had.has(name));
@@ -300,7 +302,7 @@ export async function runCheck(projectDir, { kind, command, timeoutMs = 600_000 
     id,
     kind,
     // The record is shared, so it names files from the project folder.
-    command: kind in BUILT_IN ? ["ludic", ...BUILT_IN[kind].name.split(" ")] : command.map((part) => [root, fs.realpathSync(root)].reduce((text, dir) => text.replaceAll(dir + path.sep, ""), part)),
+    command: isBuiltInRun ? ["ludic", ...BUILT_IN[kind].name.split(" ")] : command.map((part) => [root, fs.realpathSync(root)].reduce((text, dir) => text.replaceAll(dir + path.sep, ""), part)),
     ...outcome,
     started_at: started.toISOString(),
     duration_ms: Date.now() - started.getTime(),

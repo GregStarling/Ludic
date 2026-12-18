@@ -38,6 +38,10 @@
 | `/ludic ship` | Prepare a release: build it, check the finished files, and list what the store needs. A person submits |
 | `/ludic bar` | Write the bar for great, test it with players, and see whether the game passed |
 | `/ludic taste` | Show what you like and dislike in games, and record more of it in your own words |
+| `/ludic diagnose` | Map a plain-English complaint to craft vocabulary, root causes, and cheap `$0` experiments (`LUDIC-M13`) |
+| `/ludic verify` | Prove reproducible starts, divergent input outcomes, and recovery on the real game (`LUDIC-M09`) |
+| `/ludic compare` | Capture matched before/after frames and state deltas into an HTML viewer (`LUDIC-M17`) |
+| `/ludic spend` | Track `$0`-default AI generation budgets, pre-flight estimates, and cache hits (`LUDIC-M18`) |
 
 ## Natural-Language Equivalents
 
@@ -51,6 +55,9 @@
 - *"Turn these findings into a roadmap"* → `/ludic gaps` roadmap
 - *"Compare this version against the previous audit"* → `/ludic audit regression`
 - *"Get my game ready for Steam"* / *"Ship this game"* → `/ludic ship`
+- *"My jump feels floaty"* / *"Something looks wrong"* → `/ludic diagnose`
+- *"Prove this is genuinely playable, not faked"* → `/ludic verify`
+- *"Show before and after side by side"* → `/ludic compare`
 
 ## Non-Slash Fallback
 
@@ -61,6 +68,7 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | Command | Purpose |
 | :--- | :--- |
 | `ludic probe --dir <game>` | Read-only engine detection and static game-feel/accessibility/scope probes |
+| `ludic slice [--name TEXT]` | Show or name the 4-axis vertical slice benchmark (`playability`, `feel`, `style`, `performance`; `LUDIC-M16`) |
 | `ludic scope-check --dir <game>` | In Stages 1–4, find production work that is too early. In Stages 5–9, find features and files that are not on the content list, and show what is finished and what is left |
 | `ludic content --title TEXT --tier must\|should --path <file or folder>` / `content-update <ID>` | List what the game will contain. Repeat `--path` for several places. Use `--status done` or `--tier cut` later |
 | `ludic content-freeze` | Freeze the list in a project that was already in production. Entering Stage 8 does this by itself |
@@ -83,10 +91,10 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic playtest-confirm <PT-ID>` | A person who watched confirms a note made with `ludic playtest`. Only then does a scorecard count it as human evidence. [Why](../handbook/methods/ludic-scorecard.md) |
 | `ludic criterion --stage N --id ID --status complete --evidence-type TYPE --summary TEXT --ref FILE\|ID` | Complete a criterion. The ref must be a file in the project or a saved record such as `DEC-001`; separate several with commas |
 | `ludic criterion --stage N --id ID --status waived\|inapplicable --summary REASON --observer NAME` | Leave a criterion out. The name is the person who decided it |
-| `ludic run-check --kind accessibility\|regression -- <command>` | Run your own test command and save a result. `S08-C3`, `S08-C4` and `S09-C3` accept nothing else |
-| `ludic run-check --kind performance\|style\|assets` | Run Ludic's own check and save the result. It counts only when the status is `passed`. `S08-C1` needs `performance`, `S08-C2` needs `style`, and `S09-C3` needs `performance` and `assets` |
+| `ludic run-check --kind accessibility\|regression\|playability -- <command>` | Run your own test command and save a result. `S08-C3`, `S08-C4` and `S09-C3` accept nothing else |
+| `ludic run-check --kind performance\|style\|assets\|playability` | Run Ludic's own check and save the result. It counts only when the status is `passed`. `S08-C1` needs `performance`, `S08-C2` needs `style`, and `S09-C3` needs `performance` and `assets` |
 | `ludic style-check [<file or folder>...]` | Compare images, sounds and text sizes with `ludic/STYLE.json`. Name a file to check it before it goes into the game. The status is `unchecked`, not `passed`, when Ludic could not measure everything. [What it covers](../handbook/methods/creative-direction.md#what-a-program-can-check) |
-| `ludic assets-scan` / `asset-record <file>... --source TYPE --license TEXT ...` / `asset-approve <file>... --observer NAME` | Record where each asset came from, who may use it and who approved it. A name can be a pattern such as `"music/**"`. A folder that ends in `/` becomes one record, and parts with their own record keep it. Changing the file or its origin, license or proof removes the approval |
+| `ludic assets-scan` / `asset-record <file>... --source TYPE [--gen-id GEN-001] --license TEXT ...` / `asset-approve <file>... --observer NAME` | Record where each asset came from, who may use it and who approved it (`--gen-id` links non-sensitive provider/model provenance from `ludic/spend/ledger.json`). A name can be a pattern such as `"music/**"`. A folder that ends in `/` becomes one record, and parts with their own record keep it. Changing the file or its origin, license or proof removes the approval |
 | `ludic assets-check [--release]` / `credits` | Report missing records, changed files and missing licenses, and name the folders that were skipped. Write the credits, third-party notices and AI disclosure. [How it works](../handbook/methods/creative-direction.md) |
 | `ludic upgrade --dir <game>` | Update whichever Ludic skills are installed and convert older project records, with a backup in `ludic/backups/` |
 | `ludic uninstall [--target <tool>] --dir <game>` | Remove Ludic from one tool, or from every tool it is installed for. Your game and its `ludic/` records stay |
@@ -95,6 +103,10 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic play-bots` | Let bots play the real web game. Fails when it reports an error, with the inputs that lead there, or when no bot can win |
 | `ludic feel [--save]` | Measure how the real web game answers to inputs, and fail when that changed since the last `--save` |
 | `ludic replay <recording.json> [--variant B]` | Repeat a recorded run, or see what another variant changes in it |
+| `ludic diagnose [<query>] [--discipline TEXT] [--id SYM-XX]` | Search the Diagnostic Field Guide (`LUDIC-M13`) by symptom, discipline, or ID |
+| `ludic verify-play [--spec FILE\|JSON] [--seed N]` | Verify reproducible start, intended vs. alternative input divergence, and failure recovery (`LUDIC-M09`) |
+| `ludic compare [--steps FILE\|JSON] [--set-b k=v] \| [--before IMG --after IMG]` | Capture matched before/after screenshots, pixel diffs, state deltas, and `compare.html` (`LUDIC-M17`) |
+| `ludic spend` / `spend-cap` / `spend-plan` / `spend-reserve` / `spend-settle` | `$0`-default AI generation cost controls with human terminal cap authorization, SHA-256 input caching, and timeout locking (`LUDIC-M18`) |
 | `ludic studio --dir <game> --port 4173` | Launch local Ludic Studio browser dashboard and live telemetry bridge |
 | `ludic studio --game-origin http://localhost:5173` | Also accept play data from a game running on its own address |
 | `ludic studio --serve .ext --serve path` | Also serve a file type, file or folder that Studio refused. Repeat it for each one |

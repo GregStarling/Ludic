@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/spend.schema.json",
+  "title": "Ludic AI Generation Cost Ledger",
+  "description": "Private, gitignored cost ledger enforcing $0 default cap, integer microdollar accounting, cache reuse, and timeout locking (LUDIC-M18).",
+  "type": "object",
+  "required": ["schema_version", "cap_micro", "jobs"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "cap_micro": { "type": "integer", "minimum": 0 },
+    "per_job_cap_micro": { "type": ["integer", "null"], "minimum": 0 },
+    "cap_set_by": { "type": ["string", "null"] },
+    "cap_set_at": { "type": ["string", "null"] },
+    "cap_reason": { "type": ["string", "null"] },
+    "cap_history": { "type": "array" },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "asset", "purpose", "provider", "model", "state", "estimate_micro"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^GEN-\\d{3,}$" },
+          "asset": { "type": "string" },
+          "purpose": { "type": "string" },
+          "stage": { "type": "string", "enum": ["concept", "reference", "asset", "batch"] },
+          "provider": { "type": "string" },
+          "model": { "type": "string" },
+          "rights": { "type": "string" },
+          "input_fingerprint": { "type": "string" },
+          "state": { "type": "string", "enum": ["planned", "reserved", "timeout_pending", "billed", "rejected", "cancelled"] },
+          "estimate_micro": { "type": "integer", "minimum": 0 },
+          "reserved_micro": { "type": "integer", "minimum": 0 },
+          "billed_micro": { "type": ["integer", "null"], "minimum": 0 },
+          "request_id": { "type": ["string", "null"] },
+          "local_file": { "type": ["string", "null"] },
+          "outcome": { "type": ["string", "null"] },
+          "next_test": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

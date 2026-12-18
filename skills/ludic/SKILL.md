@@ -30,6 +30,7 @@ Orchestrates **Create** (9-stage game development), **Audit** (read-only existin
 10. **A person releases:** Prepare builds, texts and checklists. Never create store accounts, pay, sign, answer rating or legal questions, upload, submit, or handle passwords, keys or certificates.
 11. **The user's taste is theirs:** Every playbook reads `ludic taste` first. Its last line before the entries says whether you may decide small taste questions or must ask. Save what they like, dislike, reject or overrule in their exact words with `ludic taste-add`, and ask them to confirm it. Never store a guess, settle a contradiction or confirm for them. Being asked to remember a taste is no request to change the game or its plans.
 12. **Reject your own weak work:** For anything judged by feel or look, make several different versions, look at or play each, and reject the weak ones with a reason (`ludic options-new`). In your answer, pass on what `ludic options-recommend` prints, as it is, or say that none is good enough (`LUDIC-M11`).
+13. **Spend $0 on external generation by default:** Never submit a paid external generation request without a human-approved cap (`ludic spend-cap`). Estimate and check cache reuse first with `ludic spend-plan` and keep `ludic/spend/` private (`LUDIC-M18`).
 
 ## Orientation Flow (No Arguments: `/ludic`)
 
@@ -61,6 +62,7 @@ Read **only** the reference matching the active request or stage:
 - Building a game, measuring its speed, checking a release, preparing a store (`/ludic ship`): [ludic-release.md](references/ludic-release.md)
 - Auditing any existing game (`/ludic audit*`, `/ludic gaps`, `/ludic improve`): [ludic-audit.md](references/ludic-audit.md)
 - Playing, seeing and comparing the real game yourself, before you say how it behaves: [ludic-play.md](references/ludic-play.md)
+- Symptom-to-hypothesis troubleshooting, craft vocabulary, and cheap experiments: [ludic-diagnose.md](references/ludic-diagnose.md)
 - Live tuning, toy scaffolds, headless bot sims, probes, telemetry & Studio: [ludic-workbench.md](references/ludic-workbench.md)
 
 ## Decision Gates & Continuity

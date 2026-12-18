@@ -35,6 +35,10 @@
 | `/ludic ship` | Read `ludic-release` + `LUDIC-M08`: release build, checks on the finished files, store list. Never submits. |
 | `/ludic bar` | Read `ludic-playtest` + `LUDIC-M10`, run `ludic bar` and do the next step it names with the user. A person confirms results and overrides. |
 | `/ludic taste` | Read `LUDIC-M11`, run `ludic taste`, and note what the user likes, dislikes or overrules with `ludic taste-add`. They confirm it in their own terminal. |
+| `/ludic diagnose` | Read `ludic-diagnose` + `LUDIC-M13`, run `ludic diagnose "<symptom>"` to map complaints to causes and cheap `$0` experiments. |
+| `/ludic verify` | Read `ludic-play` + `LUDIC-M09`, run `ludic verify-play` to test reproducible start, input divergence, and failure recovery. |
+| `/ludic compare` | Read `LUDIC-M17`, run `ludic compare` to generate matched before/after captures, state diffs, and `compare.html`. |
+| `/ludic spend` | Read `LUDIC-M18`, run `ludic spend` or `ludic spend-plan` (`$0` default cap; only a person raises it via `ludic spend-cap`). |
 
 ## Natural-Language Intent Mapping
 
@@ -53,6 +57,10 @@
 - *"Is my game great?"* / *"Is it better than `<game>`?"* → `/ludic bar`. Only players can answer this, never a score.
 - *"I don't like this"* / *"I prefer the other one"* / *"Remember that I hate this"* → `/ludic taste`.
 - *"Show me some options"* → several versions with `ludic options-new`, only the best shown (`LUDIC-M11`).
+- *"Something feels off"* / *"My jump feels floaty"* / *"It looks like a miniature"* → `/ludic diagnose` (`LUDIC-M13`).
+- *"Is this actually playable or faked?"* / *"Walk past test"* → `/ludic verify` (`ludic verify-play`, `LUDIC-M09`).
+- *"Compare before and after"* / *"Show both takes side by side"* → `/ludic compare` (`ludic compare`, `LUDIC-M17`).
+- *"How much will generating assets cost?"* → `/ludic spend` (`ludic spend-plan`, `LUDIC-M18`).
 
 ## Non-Slash Fallback
 

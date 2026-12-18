@@ -4,6 +4,7 @@ import { writeFileAtomic } from "./store.mjs";
 import { barLines } from "./bar.mjs";
 import { dueBacklog, sortBacklog, titleOf } from "./backlog.mjs";
 import { getStageDefinition } from "./stages.mjs";
+import { verticalSliceLine, verticalSliceSummary } from "./vertical-slice.mjs";
 
 /** Pages made from STATE.json, which people read but do not edit. */
 export const GENERATED_VIEWS = ["PROGRESS.md", "HANDOFF.md", "BACKLOG.md", "CONTENT.md"];
@@ -30,7 +31,7 @@ const needsEvidence = (c) => c.legacy_unverified || (c.human_only && c.status ==
 const isSatisfied = (c) => !needsEvidence(c) && ["complete", "waived", "inapplicable"].includes(c.status);
 
 /** `bar` holds the lines about the bar for great, from barLines(). */
-export function renderStatusView(state, bar = []) {
+export function renderStatusView(state, bar = [], slice = null) {
   const curNum = state.lifecycle.current_stage;
   const stageDef = getStageDefinition(curNum);
   const stageState = state.stages[String(curNum)];
@@ -54,6 +55,7 @@ export function renderStatusView(state, bar = []) {
 
   lines.push("");
   if (bar.length) lines.push(...bar, "");
+  if (slice) lines.push(verticalSliceLine(slice), "");
   lines.push(`Biggest unresolved risk • ${state.handoff.riskiest_assumption}`);
   lines.push(`Recommended next action • ${state.handoff.recommended_next_action}`);
 
@@ -68,7 +70,7 @@ export function renderStatusView(state, bar = []) {
   return lines.join("\n") + "\n";
 }
 
-export function renderProgressMarkdown(state, bar) {
+export function renderProgressMarkdown(state, bar, slice = null) {
   const lines = [
     GENERATED_HEADER + `# ${state.project.name} — Progress`,
     "",
@@ -92,7 +94,7 @@ export function renderProgressMarkdown(state, bar) {
   lines.push("");
   lines.push("## Active Stage Checklist");
   lines.push("");
-  lines.push(renderStatusView(state, bar).trimEnd());
+  lines.push(renderStatusView(state, bar, slice).trimEnd());
 
   if (state.overrides.length > 0) {
     lines.push("");
@@ -106,7 +108,7 @@ export function renderProgressMarkdown(state, bar) {
   return lines.join("\n") + "\n";
 }
 
-export function renderHandoffMarkdown(state, bar = []) {
+export function renderHandoffMarkdown(state, bar = [], slice = null) {
   const curNum = state.lifecycle.current_stage;
   const stageDef = getStageDefinition(curNum);
   const recentExps = state.experiments.slice(-3);
@@ -127,6 +129,19 @@ export function renderHandoffMarkdown(state, bar = []) {
     `- **Recommended Next Action:** ${state.handoff.recommended_next_action}`,
     "",
     ...(bar.length ? ["## Bar for Great", "", ...bar.map((line) => `- ${line}`), ""] : []),
+    ...(slice
+      ? [
+          "## Vertical Slice",
+          "",
+          `- **Slice:** ${slice.name || "Not named yet (`ludic slice --name ...`)"}`,
+          `- **Playability:** ${slice.axes.playability}`,
+          `- **Feel Baseline:** ${slice.axes.feel.replace("_", " ")}`,
+          `- **Style:** ${slice.axes.style.replace("_", " ")}`,
+          `- **Performance:** ${slice.axes.performance.replace("_", " ")}`,
+          `- **Ready to scale:** ${slice.ready ? "yes" : "no"}`,
+          "",
+        ]
+      : []),
     "## Open Questions",
     "",
   ];
@@ -204,9 +219,10 @@ export function renderAllViews(projectDir, state) {
   fs.mkdirSync(ludicDir, { recursive: true });
   const render = [renderProgressMarkdown, renderHandoffMarkdown, renderBacklogMarkdown, renderContentMarkdown];
   const bar = barLines(projectDir, state);
+  const slice = verticalSliceSummary(projectDir, state);
   return GENERATED_VIEWS.map((name, i) => {
     const outPath = path.join(ludicDir, name);
-    writeFileAtomic(outPath, render[i](state, bar));
+    writeFileAtomic(outPath, render[i](state, bar, slice));
     return outPath;
   });
 }

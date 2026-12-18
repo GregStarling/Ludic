@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/playability.schema.json",
+  "title": "Ludic Proof of Playability Spec",
+  "description": "Verifies reproducible start, input divergence between intended and alternative runs, and failure-to-recovery without reloading (LUDIC-M09).",
+  "type": "object",
+  "required": ["intended", "alternative"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "seed": { "type": "integer", "default": 7 },
+    "intended": { "$ref": "#/$defs/runSpec" },
+    "alternative": { "$ref": "#/$defs/runSpec" },
+    "recovery": {
+      "type": "object",
+      "required": ["fail_steps", "recover_steps"],
+      "properties": {
+        "fail_steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "recover_steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "expect_fail_events": { "type": "array", "items": { "type": "string" } },
+        "expect_recover_events": { "type": "array", "items": { "type": "string" } },
+        "expect_recover_ended_by": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "properties": {
+        "frames": { "type": "integer", "minimum": 1 },
+        "until": { "type": ["string", "object"] },
+        "max_frames": { "type": "integer", "minimum": 1 },
+        "inputs": { "type": "object", "additionalProperties": { "type": "number" } },
+        "keys": { "type": "array", "items": { "type": "string" } },
+        "ms": { "type": "number", "minimum": 0 },
+        "label": { "type": "string" }
+      }
+    },
+    "runSpec": {
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "label": { "type": "string" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "expect_ended_by": { "type": "string" },
+        "expect_events": { "type": "array", "items": { "type": "string" } },
+        "forbid_events": { "type": "array", "items": { "type": "string" } },
+        "expect_state": { "type": "object" }
+      }
+    }
+  }
+}

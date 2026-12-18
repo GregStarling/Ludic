@@ -8,7 +8,7 @@ import path from "node:path";
 import { runGit } from "./git.mjs";
 import { writeFileAtomic } from "./store.mjs";
 
-export const PRIVATE_FOLDERS = ["playtests", "moments"];
+export const PRIVATE_FOLDERS = ["playtests", "moments", "comparisons", "spend"];
 
 const RULES = [
   "# What testers did stays on this computer. To share it anyway, use git add -f. Handbook: LUDIC-M12, Testers' privacy.",

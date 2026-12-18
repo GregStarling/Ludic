@@ -26,6 +26,9 @@ Deliver the full intended scope—content, art, animation, sound, music, persist
 - [`LUDIC-M04`](../methods/ludic-audit.md) — Regression checks against baseline
 - [`LUDIC-M07`](../methods/creative-direction.md) — Art, audio and interface direction, and asset records
 - [`LUDIC-M08`](../methods/build-and-release.md) — Performance budgets, builds and store preparation
+- [`LUDIC-M14`](../methods/asset-production.md) — Engine-agnostic asset handoffs and graybox swap validation
+- [`LUDIC-M16`](../methods/vertical-slice.md) — Vertical slice quality floor before content multiplication
+- [`LUDIC-M18`](../methods/generation-cost-controls.md) — `$0`-default AI generation cost controls and caching
 
 ## 5. Responsibilities (Human vs. AI)
 - **Human:** Owns creative direction, scope discipline, art/audio polish, and production tradeoffs.

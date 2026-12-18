@@ -75,7 +75,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
 | `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
 
-## Core Methods (`LUDIC-M01`–`LUDIC-M12`)
+## Core Methods (`LUDIC-M01`–`LUDIC-M18`)
 
 | ID | Method | Purpose |
 | :--- | :--- | :--- |
@@ -87,7 +87,13 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M06` | [Ludic Workbench](methods/ludic-workbench.md) | Live tuning, runtime bridges, bot simulation, probes, Studio & MCP |
 | `LUDIC-M07` | [Creative Direction & Asset Records](methods/creative-direction.md) | Art, audio & interface direction, style checks, asset origin, licenses & approval |
 | `LUDIC-M08` | [Drive, Measure, Build & Release](methods/build-and-release.md) | Drive files, frame times & errors, builds, release mode, budgets & store lists |
-| `LUDIC-M09` | [Play, Watch & Measure the Real Game](methods/playing-the-game.md) | What counts as observed play, pictures, recordings, bots in the real game, feel in numbers |
+| `LUDIC-M09` | [Play, Watch & Measure the Real Game](methods/playing-the-game.md) | What counts as observed play, proof of playability, recordings, bots, feel in numbers |
 | `LUDIC-M10` | [The Bar for Great](methods/great-game-bar.md) | What players must do for the game to count as great, written before building, tested before production and release |
 | `LUDIC-M11` | [Taste & Options](methods/taste.md) | The owner's taste in their own words, a prediction test, and rejecting weak versions first |
 | `LUDIC-M12` | [Play Data & Testers' Privacy](methods/play-data.md) | What replay, retry and vote numbers mean, the consent note, deleting data, the privacy declaration |
+| `LUDIC-M13` | [Diagnostic Field Guide](methods/diagnostic-field-guide.md) | Symptom-based troubleshooting linking plain-English complaints to craft terms, root causes, and cheap experiments |
+| `LUDIC-M14` | [Asset Production Pipeline](methods/asset-production.md) | Engine- and model-agnostic progression from concept and graybox to verified multi-format assets |
+| `LUDIC-M15` | [Reference-Driven Development](methods/reference-driven-development.md) | Learning from established developer talks, postmortems, and open-source implementations |
+| `LUDIC-M16` | [Quality Benchmarks & Vertical Slices](methods/vertical-slice.md) | Verifying one representative slice across playability, feel, presentation, and performance before scaling |
+| `LUDIC-M17` | [Evidence-Based Visual Comparison](methods/visual-comparison.md) | Matched before/after captures, five-view checks, frame-by-frame analysis, and independent evaluation axes |
+| `LUDIC-M18` | [AI Generation Cost Controls](methods/generation-cost-controls.md) | `$0` default caps, human terminal authorization, pre-flight estimates, caching, and fidelity staging |

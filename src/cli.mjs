@@ -82,6 +82,11 @@ import { createStudioServer } from "./studio.mjs";
 import { playSteps } from "./play-host.mjs";
 import { checkFeel, playBotsInGame, replayInGame } from "./play-checks.mjs";
 import { startMcpStdioServer } from "./mcp.mjs";
+import { diagnoseSymptom, formatDiagnosis } from "./diagnose.mjs";
+import { verifyPlayability } from "./playability.mjs";
+import { compareImagePairs, compareRuns } from "./compare.mjs";
+import { askAboutSpendCap, planGeneration, reserveGeneration, setSpendCap, settleGeneration, spendStatus } from "./spend.mjs";
+import { setVerticalSlice, verticalSliceLine, verticalSliceSummary } from "./vertical-slice.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
 
@@ -89,7 +94,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
 const SWITCHES = new Set(["all", "allow-remote", "capture", "compare", "contradicts-ai", "force", "give-up", "help", "json", "mcp", "no-save", "override", "reject", "release", "save", "shared-state", "version", "window"]);
-const REPEATABLE = new Set(["game-origin", "path", "serve"]);
+const REPEATABLE = new Set(["game-origin", "input", "path", "serve"]);
 
 /** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
 function reportMcp(results) {
@@ -183,14 +188,16 @@ Project Lifecycle & State:
   init [--dir .] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale lightweight|standard|full]
   adopt [--dir .] [--stage 1..9] [--reason TEXT] [--name "..."] [--genre ...] [--platform ...] [--engine ...] [--scale ...]
   status [--dir .] [--json]
+  slice [--name TEXT] [--notes TEXT] [--dir .] [--json]
+      Shows or names the 4-axis vertical slice benchmark (playability, feel, style, performance; LUDIC-M16).
   render [--dir .]
   check [--dir .]
   criterion --stage N --id ID --status STATUS [--evidence-type TYPE] [--observer NAME] [--summary TEXT] [--ref FILE|ID] [--date YYYY-MM-DD] [--dir .]
       Completing one needs --evidence-type, --summary and a --ref to a project file or record ID.
       One about people needs a playtest such as PT-001 as its --ref, and a person who confirms it in a terminal window.
-  run-check --kind accessibility|regression [--timeout SECONDS] [--dir .] -- <command>
+  run-check --kind accessibility|regression|playability [--timeout SECONDS] [--dir .] -- <command>
       Runs your test command and saves a result that production criteria can cite.
-  run-check --kind performance|style|assets [--dir .]
+  run-check --kind performance|style|assets|playability [--dir .]
       Runs Ludic's own check and saves the result. S08-C1 needs performance, S08-C2 style, and S09-C3 performance and assets.
   advance [--dir .] [--reason TEXT] [--override --rationale TEXT --authorized-by NAME]
   revisit --stage N --reason TEXT [--keep ID,ID --observer NAME] [--dir .]
@@ -227,8 +234,8 @@ Art, Audio & Asset Records:
   style-check [<file or folder>...] [--dir .]
       Compare images, sounds and text sizes with ludic/STYLE.json. Lists what a person has to look at as "unchecked".
   assets-scan [--dir .]
-  asset-record <file, folder/ or pattern>... --source made|generated|bought|downloaded|commissioned [--author NAME] [--license TEXT]
-      [--license-file FILE] [--proof TEXT] [--tool NAME --model NAME --prompt TEXT --seed N] [--human-edits TEXT] [--notes TEXT] [--dir .]
+  asset-record <file, folder/ or pattern>... [--source made|generated|bought|downloaded|commissioned] [--author NAME] [--license TEXT]
+      [--license-file FILE] [--proof TEXT] [--tool NAME --model NAME --prompt TEXT --seed N] [--gen-id GEN-ID] [--human-edits TEXT] [--notes TEXT] [--dir .]
       A folder with / at the end becomes one record. Changing the file or its origin, license or proof removes the approval.
   asset-approve <file or pattern>... --observer NAME [--reason TEXT] [--reject] [--dir .]
   assets-check [--release] [--dir .]
@@ -271,6 +278,24 @@ Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts 
       Measures how the game answers to inputs. Fails when that changed since the last --save.
   replay <recording.json> [--variant NAME] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Plays a recording again. With --variant it says when and how the run would differ.
+  diagnose [<query>] [--discipline TEXT] [--id SYM-XX] [--limit N] [--json]
+      Searches the Diagnostic Field Guide (LUDIC-M13) by plain-English symptom, craft discipline, or symptom ID.
+  verify-play [--spec FILE|JSON] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Verifies reproducible start, intended vs. alternative input divergence, and failure recovery (LUDIC-M09).
+  compare [--steps FILE|JSON] [--seed N] [--variant-a NAME] [--variant-b NAME] [--set-a name=number,...] [--set-b name=number,...] [--label-a TEXT] [--label-b TEXT] [--before IMG --after IMG] [--title TEXT] [--evidence-kind KIND] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+      Runs matched before/after captures or compares two image files, writing ludic/comparisons/<ID>/compare.html (LUDIC-M17).
+
+AI Generation Cost Controls (default cap is $0.00; creates no files until paid work is planned):
+  spend [--dir .] [--json]
+      Shows current external generation cap ($0 default), billed, reserved, timeout-pending, and remaining headroom.
+  spend-cap --limit USD [--per-job USD] [--reason TEXT] [--dir .]
+      Only a person can raise or change the external generation cap, in their own terminal.
+  spend-plan --asset NAME --purpose TEXT --provider NAME --model NAME --estimate USD [--stage concept|reference|asset|batch] [--input FILE]... [--settings JSON] [--next-test TEXT] [--rights TEXT] [--dir .]
+      Estimates one generation job, checks SHA-256 input cache reuse, and checks cap headroom without spending.
+  spend-reserve <GEN-ID> [--request-id ID] [--dir .]
+      Reserves estimated budget before submitting an external paid request (refused at $0 cap or over budget).
+  spend-settle <GEN-ID> --status billed|rejected|cancelled|timeout [--billed USD] [--local-file FILE] [--outcome TEXT] [--dir .]
+      Reconciles actual charge, releases cancelled jobs, or locks timed-out jobs pending reconciliation.
 Taste & Options (your taste file is ~/.ludic/taste.json, or the file that LUDIC_TASTE names):
   taste [--about TOPIC] [--budget TOKENS] [--all] [--json]
       What the person likes and dislikes, and whether the agent may decide small taste questions. Read it first.
@@ -423,11 +448,20 @@ async function main() {
     }
     case "status": {
       const state = loadState(dir);
+      const slice = verticalSliceSummary(dir, state);
       if (flags.json) {
-        console.log(JSON.stringify({ ...state, older_evidence: findOlderEvidence(dir, state) }, null, 2));
+        console.log(JSON.stringify({ ...state, ...(slice ? { vertical_slice_summary: slice } : {}), older_evidence: findOlderEvidence(dir, state) }, null, 2));
       } else {
-        process.stdout.write(renderStatusView(state, barLines(dir, state)) + renderOlderEvidence(findOlderEvidence(dir, state)));
+        process.stdout.write(renderStatusView(state, barLines(dir, state), slice) + renderOlderEvidence(findOlderEvidence(dir, state)));
       }
+      break;
+    }
+    case "slice": {
+      const res = flags.name !== undefined
+        ? setVerticalSlice(dir, { name: flags.name, notes: flags.notes || "" })
+        : verticalSliceSummary(dir, loadState(dir), { force: true });
+      if (flags.json) console.log(JSON.stringify(res, null, 2));
+      else console.log(verticalSliceLine(res));
       break;
     }
     case "render": {
@@ -943,6 +977,115 @@ async function main() {
     case "replay": {
       if (!positional[1]) throw new Error("replay needs the file of a recording, which you download in the game's overlay (F9).");
       finish(await replayInGame(dir, positional[1], { ...playOptions(flags), variant: undefined, against: flags.variant }), flags.out);
+      break;
+    }
+    case "diagnose": {
+      const query = positional.slice(1).join(" ");
+      const res = diagnoseSymptom(query, {
+        discipline: flags.discipline,
+        id: flags.id,
+        limit: flags.limit === undefined ? undefined : Number(flags.limit),
+      });
+      if (flags.json) console.log(JSON.stringify(res, null, 2));
+      else console.log(formatDiagnosis(res));
+      break;
+    }
+    case "verify-play": {
+      const result = await verifyPlayability(dir, {
+        ...playOptions(flags),
+        spec: flags.spec,
+        seed: flags.seed === undefined ? undefined : Number(flags.seed),
+      });
+      finish(result, flags.out);
+      break;
+    }
+    case "compare": {
+      let result;
+      if (flags.before || flags.after) {
+        if (!flags.before || !flags.after) throw new Error("Image comparison requires both --before and --after.");
+        result = await compareImagePairs(dir, {
+          before: flags.before,
+          after: flags.after,
+          labelA: flags["label-a"] || "Before",
+          labelB: flags["label-b"] || "After",
+          title: flags.title || "Visual Image Comparison",
+          evidenceKind: flags["evidence-kind"] || "concept_art",
+        });
+      } else {
+        const given = flags.steps;
+        if (!given) throw new Error("compare needs either --steps FILE|JSON or --before IMG --after IMG.");
+        const parsed = given.trim().startsWith("[") || given.trim().startsWith("{") ? JSON.parse(given) : readJsonFile(given);
+        const steps = Array.isArray(parsed) ? parsed : parsed.steps;
+        result = await compareRuns(dir, {
+          page: flags.page,
+          window: Boolean(flags.window),
+          serve: flags.serve,
+          steps,
+          seed: flags.seed === undefined ? (parsed.seed ?? 7) : Number(flags.seed),
+          variantA: flags["variant-a"] ?? null,
+          variantB: flags["variant-b"] ?? null,
+          setA: flags["set-a"] ? readValues(flags["set-a"]) : null,
+          setB: flags["set-b"] ? readValues(flags["set-b"]) : null,
+          labelA: flags["label-a"] ?? null,
+          labelB: flags["label-b"] ?? null,
+          title: flags.title || "Controlled Before/After Comparison",
+          evidenceKind: flags["evidence-kind"] || "scripted_capture",
+        });
+      }
+      const outJson = JSON.stringify(result, null, 2);
+      if (flags.out) fs.writeFileSync(path.resolve(flags.out), `${outJson}\n`, "utf8");
+      console.log(outJson);
+      break;
+    }
+    case "spend": {
+      console.log(JSON.stringify(spendStatus(dir), null, 2));
+      break;
+    }
+    case "spend-cap": {
+      if (flags.limit === undefined) throw new Error("spend-cap requires --limit USD.");
+      const confirmation = await confirm(askAboutSpendCap(dir, {
+        limitUsd: flags.limit,
+        perJobUsd: flags["per-job"],
+        reason: flags.reason,
+      }));
+      console.log(JSON.stringify(setSpendCap(dir, {
+        limitUsd: flags.limit,
+        perJobUsd: flags["per-job"] ?? null,
+        reason: flags.reason || "",
+        confirmation,
+      }), null, 2));
+      break;
+    }
+    case "spend-plan": {
+      if (flags.estimate === undefined) throw new Error("spend-plan requires --estimate USD.");
+      const settings = flags.settings ? (flags.settings.trim().startsWith("{") ? JSON.parse(flags.settings) : readJsonFile(flags.settings)) : {};
+      console.log(JSON.stringify(planGeneration(dir, {
+        asset: flags.asset,
+        purpose: flags.purpose,
+        stage: flags.stage || "asset",
+        provider: flags.provider,
+        model: flags.model,
+        estimateUsd: flags.estimate,
+        inputs: flags.input || [],
+        settings,
+        nextTest: flags["next-test"] || "",
+        rights: flags.rights || "unverified",
+      }), null, 2));
+      break;
+    }
+    case "spend-reserve": {
+      if (!positional[1]) throw new Error("spend-reserve requires a job ID (e.g. GEN-001).");
+      console.log(JSON.stringify(reserveGeneration(dir, positional[1], { requestId: flags["request-id"] ?? null }), null, 2));
+      break;
+    }
+    case "spend-settle": {
+      if (!positional[1]) throw new Error("spend-settle requires a job ID (e.g. GEN-001).");
+      console.log(JSON.stringify(settleGeneration(dir, positional[1], {
+        status: flags.status,
+        billedUsd: flags.billed ?? null,
+        localFile: flags["local-file"] ?? null,
+        outcome: flags.outcome || "",
+      }), null, 2));
       break;
     }
     case "playtest-analyze": {

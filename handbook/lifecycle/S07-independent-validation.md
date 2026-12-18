@@ -26,6 +26,7 @@ Test the game honestly against representative uninitiated players before committ
 - [`LUDIC-M03`](../methods/ludic-critic.md) — Ludic Critic
 - [`LUDIC-F06`](../frameworks/playtesting-and-empiricism.md) — Empirical playtesting
 - [`LUDIC-M10`](../methods/great-game-bar.md) — The bar for great: player comparison, return visits, remembered moment
+- [`LUDIC-M16`](../methods/vertical-slice.md) — Quality benchmarks and vertical slices before scaling content
 
 ## 5. Responsibilities (Human vs. AI)
 - **Human:** Recruits representative testers, conducts silent observations, records honest outcomes (even when painful).

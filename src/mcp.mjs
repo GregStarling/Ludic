@@ -21,6 +21,11 @@ import { findMomentPicture, listMoments } from "./moments.mjs";
 import { barLines } from "./bar.mjs";
 import { openPlay } from "./play-host.mjs";
 import { checkFeel, playBotsInGame } from "./play-checks.mjs";
+import { verifyPlayability } from "./playability.mjs";
+import { compareImagePairs, compareRuns } from "./compare.mjs";
+import { diagnoseSymptom } from "./diagnose.mjs";
+import { planGeneration, spendStatus } from "./spend.mjs";
+import { verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -94,6 +99,43 @@ const PLAY_TOOLS = [
     name: "ludic_feel",
     description: "Measure how the real web game answers to inputs (frames to motion, jump height and time, stopping distance, retry time) and compare that with the saved numbers.",
     inputSchema: { type: "object", properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, save: { type: "boolean", description: "Keep these numbers as the ones to compare with" } } },
+  },
+  {
+    name: "ludic_verify_play",
+    description: "Verify proof of playability on the real web game: reproducible starting state, intended vs. alternative input divergence (detecting scripted/hardcoded behavior), and optional failure recovery.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        page: { type: "string" },
+        seed: { type: "integer" },
+        variant: { type: "string" },
+        set: NUMBERS,
+        spec: { type: "object", description: "Optional playability spec with intended, alternative, and recovery step sequences" },
+        spec_file: { type: "string", description: "Optional path to a playability JSON spec" },
+      },
+    },
+  },
+  {
+    name: "ludic_compare",
+    description: "Run controlled before/after captures with matched seed, steps, and viewport (or compare two image files) to inspect state diffs, pixel changes, and generate an HTML viewer.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        page: { type: "string" },
+        seed: { type: "integer" },
+        steps: { type: "array", items: PLAY_STEP },
+        variant_a: { type: "string" },
+        variant_b: { type: "string" },
+        set_a: NUMBERS,
+        set_b: NUMBERS,
+        before: { type: "string", description: "Path to before image when comparing two static images" },
+        after: { type: "string", description: "Path to after image when comparing two static images" },
+        title: { type: "string" },
+        evidence_kind: { type: "string" },
+      },
+    },
   },
 ];
 
@@ -228,6 +270,48 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "ludic_diagnose",
+    description: "Search the Ludic Diagnostic Field Guide (LUDIC-M13) by plain-English symptom description, craft discipline, or symptom ID (SYM-XX).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Plain-English description of what feels or looks wrong" },
+        discipline: { type: "string", description: "Optional discipline filter (e.g. Movement, Camera, Audio)" },
+        id: { type: "string", description: "Exact symptom ID such as SYM-04" },
+        limit: { type: "integer", description: "Maximum results (default 5)" },
+      },
+    },
+  },
+  {
+    name: "ludic_spend_status",
+    description: "Read the project's external AI generation spend cap ($0 default), billed total, reserved headroom, and cache reuse summary (creates no files if unused).",
+    inputSchema: {
+      type: "object",
+      properties: { dir: { type: "string", description: "Project directory path" } },
+    },
+  },
+  {
+    name: "ludic_spend_plan",
+    description: "Plan and estimate a proposed AI asset generation job, check SHA-256 input cache reuse, and verify spend cap headroom without reserving or spending.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        asset: { type: "string" },
+        purpose: { type: "string" },
+        stage: { type: "string", enum: ["concept", "reference", "asset", "batch"] },
+        provider: { type: "string" },
+        model: { type: "string" },
+        estimate_usd: { type: "number" },
+        inputs: { type: "array", items: { type: "string" } },
+        settings: { type: "object" },
+        next_test: { type: "string" },
+        rights: { type: "string" },
+      },
+      required: ["asset", "purpose", "provider", "model", "estimate_usd"],
+    },
+  },
   ...PLAY_TOOLS,
 ];
 
@@ -312,6 +396,25 @@ async function runPlayTool(name, args, dir) {
   }
   if (name === "ludic_play_bots") return withPicture(await playBotsInGame(dir, { ...args, values: args.set }));
   if (name === "ludic_feel") return withPicture(await checkFeel(dir, { page: args.page, variant: args.variant, values: args.set, save: args.save === true }));
+  if (name === "ludic_verify_play") {
+    return withPicture(await verifyPlayability(dir, { page: args.page, seed: args.seed, variant: args.variant, values: args.set, spec: args.spec, specFile: args.spec_file }));
+  }
+  if (name === "ludic_compare") {
+    if (args.before || args.after) {
+      return withPicture(await compareImagePairs(dir, { before: args.before, after: args.after, title: args.title, evidenceKind: args.evidence_kind || "concept_art" }));
+    }
+    return withPicture(await compareRuns(dir, {
+      page: args.page,
+      seed: args.seed,
+      steps: args.steps,
+      variantA: args.variant_a ?? null,
+      variantB: args.variant_b ?? null,
+      setA: args.set_a ?? null,
+      setB: args.set_b ?? null,
+      title: args.title,
+      evidenceKind: args.evidence_kind || "scripted_capture",
+    }));
+  }
   if (name === "ludic_moments") {
     const all = listMoments(dir);
     const chosen = args.file ? all.find((m) => m.file === args.file) : all[0];
@@ -358,7 +461,8 @@ async function executeTool(name, args = {}, context = {}) {
       const dir = args.dir || defaultDir;
       const state = loadState(dir);
       const drift = checkDrift(dir);
-      return { state, drift, older_evidence: findOlderEvidence(dir, state), bar: barLines(dir, state) };
+      const slice = verticalSliceSummary(dir, state);
+      return { state, drift, older_evidence: findOlderEvidence(dir, state), bar: barLines(dir, state), ...(slice ? { vertical_slice: slice } : {}) };
     }
     case "ludic_taste": {
       return describeTaste({ about: args.about, all: args.all === true });
@@ -438,6 +542,31 @@ async function executeTool(name, args = {}, context = {}) {
           summary: e.summary,
         })),
       };
+    }
+    case "ludic_diagnose": {
+      return diagnoseSymptom(args.query || "", {
+        discipline: args.discipline,
+        id: args.id,
+        limit: args.limit,
+        repoRoot,
+      });
+    }
+    case "ludic_spend_status": {
+      return spendStatus(args.dir || defaultDir);
+    }
+    case "ludic_spend_plan": {
+      return planGeneration(args.dir || defaultDir, {
+        asset: args.asset,
+        purpose: args.purpose,
+        stage: args.stage || "asset",
+        provider: args.provider,
+        model: args.model,
+        estimateUsd: args.estimate_usd,
+        inputs: args.inputs || [],
+        settings: args.settings || {},
+        nextTest: args.next_test || "",
+        rights: args.rights || "unverified",
+      });
     }
     default:
       throw new Error(`Unknown MCP tool: ${name}`);

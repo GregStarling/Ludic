@@ -9,6 +9,7 @@ import { foreignNotice, licensesIn, readLicense } from "./code-notices.mjs";
 import { covers, isLudicFile, slashed } from "./places.mjs";
 import { listGameFiles, listSkippedFolders } from "./probe.mjs";
 import { getLudicDir, getStatePath } from "./state.mjs";
+import { findGenerationJob } from "./spend.mjs";
 import { sha256, undoOnFailure, withProjectLock, writeFileAtomic, writeJsonAtomic } from "./store.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -17,7 +18,7 @@ const MAX_TEXT_BYTES = 8 * 1024 * 1024;
 export const SOURCES = ["made", "generated", "bought", "downloaded", "commissioned", "unknown"];
 const THIRD_PARTY = ["bought", "downloaded", "commissioned"];
 /** What a person can fill in. Everything else in a record is worked out from the file. */
-export const RECORD_FIELDS = ["source", "author", "tool", "model", "prompt", "seed", "license", "license_file", "proof", "human_edits", "notes"];
+export const RECORD_FIELDS = ["source", "author", "tool", "model", "prompt", "seed", "gen_id", "license", "license_file", "proof", "human_edits", "notes"];
 
 /** What a person agrees to when approving, besides the file itself. */
 const APPROVED_FACTS = ["source", "license", "proof", "author", "tool", "model"];
@@ -376,6 +377,19 @@ function select(root, records, names, files, find) {
 export function recordAsset(projectDir, names, fields) {
   const given = Object.fromEntries(RECORD_FIELDS.filter((key) => fields[key] !== undefined).map((key) => [key, String(fields[key]).trim()]));
   if (!Object.keys(given).length) throw new Error("Say something about the asset, for example --source downloaded --license CC-BY-4.0 --proof https://example.com/where-it-came-from");
+  if (given.gen_id) {
+    given.gen_id = given.gen_id.toUpperCase();
+    if (!/^GEN-\d{3,}$/.test(given.gen_id)) {
+      throw new Error(`Invalid generation job ID "${given.gen_id}". Expected format like GEN-001. Nothing was changed.`);
+    }
+    const job = findGenerationJob(projectDir, given.gen_id);
+    if (!job) {
+      throw new Error(`Generation job "${given.gen_id}" was not found in ludic/spend/ledger.json. Plan it first with "ludic spend-plan", or omit --gen-id. Nothing was changed.`);
+    }
+    given.source ??= "generated";
+    given.tool ??= job.provider;
+    given.model ??= job.model;
+  }
   if (given.source && !SOURCES.includes(given.source)) throw new Error(`Unknown source "${given.source}". Use ${SOURCES.join(", ")}.`);
   return changeAssets(projectDir, (root, data) => {
     if (given.license_file) {

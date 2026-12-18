@@ -85,7 +85,7 @@ A game that cannot show its right to use an asset may have to be pulled from sal
 
 `ludic/ASSETS.json` has one record for each piece of art, sound, font, plugin and package:
 
-- **Origin:** made by hand, generated, bought, downloaded, commissioned, or unknown. For generated assets also the tool, the model, the prompt and the seed.
+- **Origin:** made by hand, generated, bought, downloaded, commissioned, or unknown. For generated assets also the tool, the model, the prompt and the seed (or pass `--gen-id GEN-001` to auto-fill provider/model from your local spend ledger without copying prices into `ASSETS.json`). Before paying for external generation or running asset pipelines, follow [`LUDIC-M14`](asset-production.md) and [`LUDIC-M18`](generation-cost-controls.md).
 - **License and proof:** the license and where it can be shown, for example a receipt or a page address.
 - **Human edits:** what a person changed after generating or downloading it.
 - **Approval:** who approved it. Approval belongs to the exact file and to its recorded source, author, tool, model, license and proof. When one of them changes, a person has to approve again. Changing only the notes keeps the approval. A rejection stays until the file changes or a person approves it.

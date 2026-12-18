@@ -42,4 +42,4 @@ Often the best fix is **removal, retuning, camera framing, or better feedback**â
 - **Exceptions:** Hard crashes, soft-locks, or severe input lag should be fixed immediately without over-theorizing.
 
 ## Further Reading
-- Ludic Audit (`LUDIC-M04`), Ludic Critic (`LUDIC-M03`).
+- [Diagnostic Field Guide](../methods/diagnostic-field-guide.md) (`LUDIC-M13`), [Ludic Audit](../methods/ludic-audit.md) (`LUDIC-M04`), [Ludic Critic](../methods/ludic-critic.md) (`LUDIC-M03`).

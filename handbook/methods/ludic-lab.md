@@ -28,6 +28,7 @@ Every meaningful experiment uses [experiment-record.md](../../starter/templates/
 - **Feature flags & variant toggles:** Switch between Variant A and B inside one sandbox build with a hotkey.
 - **Deterministic seeds & input replays:** Replay identical encounters or physics sequences after tuning changes.
 - **Isolated scenario rooms & simulation harnesses:** Test economy balance or combat diversity in headless scripts or single-room fixtures before building full levels.
+- **Symptom diagnosis & matched comparisons:** Narrow vague complaints with [`LUDIC-M13`](diagnostic-field-guide.md) (`ludic diagnose`) and capture side-by-side before/after evidence with [`LUDIC-M17`](visual-comparison.md) (`ludic compare`).
 
 ## Prioritizing What to Test
 

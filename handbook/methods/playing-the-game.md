@@ -109,3 +109,41 @@ If your `state()` uses other names, or the game has no jump, describe it in `lud
 ```
 
 `up` is -1 when a smaller `y` is higher on the screen. `fail` holds steps that end in a failure.
+
+## Proof of Playability
+
+A screenshot or a passing build proves that an app launches, not that a game is genuinely playable. Scripted tours, auto-advancing scenes, and hardcoded win states can look convincing while ignoring the player.
+
+Separate four distinct questions and never treat one as proof of another:
+
+| Layer | Question | What Can Verify It |
+| :--- | :--- | :--- |
+| **1. Technical functionality** | Do ordinary controls work, diverge cleanly on different choices, and recover from failure? | `ludic verify-play`, `ludic play-bots`, `ludic feel` (`scripted_capture`, `bot`) |
+| **2. Usability** | Does an unguided person understand what to do and why they failed? | Silent human observation (`LUDIC-P11`) |
+| **3. Game feel** | Does the interaction feel responsive, weighty, and crisp? | Human feel judgment + `ludic feel --save` lock |
+| **4. Enjoyment** | Do target players choose this game and come back on their own? | Human-only tests in `LUDIC-M10` (The Bar for Great) |
+
+### The Divergence & Recovery Proof (`ludic verify-play`)
+
+Prove that a mechanic responds to player agency instead of playing back a hidden script:
+
+1. **Reproducible starting state:** Reset twice to the same seed and verify identical initial state.
+2. **Intended path (Run A):** Use ordinary player controls (not debug flags or auto-tours) to perform the mechanic or reach the goal.
+3. **Alternative / refusal path (Run B):** From the **exact same start**, deliberately take another action—walk past the door, stand still, or choose the opposite branch. Confirm that state and visuals diverge and that no win/progress event fired falsely.
+4. **Failure & recovery (Run C):** Trigger a miss, collision block, or failure state, then recover and succeed without reloading the application. Check for soft-locks, stale prompts, or duplicate events.
+5. **Asset-swap invariance:** Run the same proof before and after replacing graybox shapes with production art (`LUDIC-M14`). If art changes mechanical outcomes, fix the coupling.
+
+Add a project-specific test in `ludic/playability.json` (or run `ludic verify-play` with no spec for a basic input-vs-idle divergence probe on any `runGame()` web game). To record the result as citable check evidence, run `ludic run-check --kind playability` (or `ludic run-check --kind playability -- <command>` for Unity, Godot, Unreal, or custom engines). Pair this with cold-launch checks (`ludic build --release`), edge inputs (press/hold/interrupt/focus-loss), and exported audio checks (confirm non-zero, unclipped sound aligns with visual contact).
+
+## Honest Evidence & Capture Labels
+
+Label every image, clip, or build with its exact origin so nobody mistakes concept art or a scripted demo for live gameplay (`LUDIC-M17`):
+
+| Label | What It Is | What to Preserve |
+| :--- | :--- | :--- |
+| `concept_art` | Generated still, painted target, or image edit | Source inputs, prompt/seed, design intent |
+| `motion_reference` | Generated video or animation study of a proposed move | Original input and target movement change |
+| `offline_render` | Film rendered offline from a 3D scene | Camera, scene version, and renderer |
+| `scripted_capture` | In-engine capture driven by programmed inputs (`ludic play`, `ludic verify-play`) | Build, seed, input script, and uncut take |
+| `live_gameplay_capture` | Human playing an actual build | Controls, working build, and uncut take |
+| `playable_build` | Something another person can launch and control | Tested launch path, version, dependencies, known limits |

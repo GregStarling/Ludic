@@ -41,4 +41,4 @@ Games with great feel and primitive visuals regularly out-play visually stunning
 - **Exceptions:** Games whose **central riskiest hypothesis** is an atmospheric or visual perception mechanic (e.g., light/shadow stealth or optical-illusion puzzles) should prototype that specific visual cue early using minimal representative assets.
 
 ## Further Reading
-- Steve Swink, *Game Feel* (`LUDIC-F02`).
+- Steve Swink, *Game Feel* (`LUDIC-F02`), [Asset Production Pipeline](../methods/asset-production.md) (`LUDIC-M14`), [Evidence-Based Visual Comparison](../methods/visual-comparison.md) (`LUDIC-M17`).
