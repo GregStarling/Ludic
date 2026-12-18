@@ -250,3 +250,109 @@ How time-sensitive actions create readable commitment, counterplay, weight, and 
 - **Applies to:** `dimension: 2d, 3d` | `genres: action, combat, adventure, stealth, shooter, brawler` | `feelings: powerful, clever, tense` | `stages: 3, 4, 5, 6`
 - **Epistemic tier:** Practitioner heuristic (a pattern across shipped action games; see *Seen in*).
 - **How to evaluate:** Technical: check that dropped weapons stay reachable and never clip through floors, that every disarmed enemy resolves to a working behavior (no stuck AI), and that disarms cannot chain into a stunlock. Human: watch whether players notice the weapon leave the hand and use the moment without being told.
+
+### VOC-088: Grab & Throw (Enemies and Objects as Projectiles)
+- **Layer:** Player Actions & Systems
+- **Aliases:** grab, grab and throw, pick up and throw, carry, toss, hurl, grapple throw, gravity gun, inhale and spit
+- **Sounds like:** "pick up a bad guy and hurl him at the others", "lift a crate and throw it", "fling stuff around the room"
+- **Plain-English meaning:** The player seizes an enemy or object and launches it, turning things in the world, including opponents, into weapons.
+- **Player outcome:** Every room becomes an arsenal; using one enemy to knock down others feels clever and powerful.
+- **Fits best:** Action platformers, brawlers, physics sandboxes, and immersive sims.
+- **Avoid / counterproductive when:** Physics is unreliable enough that throws go wild, or there is nothing interesting to hit.
+- **Tradeoffs & risks:** Throwing makes fights systemic (`VOC-035`) but can trivialize them if anything can be thrown at any time. Carried things block the view in 3D and need a clear hold position.
+- **Decisions to make:**
+  - *What can be grabbed?* Small enemies only, stunned enemies only, marked objects, or everything.
+  - *How is it aimed?* Straight ahead, along the stick, with an arc preview, or with auto-aim at the nearest enemy (`VOC-013`).
+  - *What does a thrown thing do?* Damage what it hits, knock it down, break, explode, or bounce.
+  - *What does carrying cost?* Slower movement, no jumping, or no other attacks.
+  - *Can enemies grab the player?*
+- **Settings to tune:** grab range and angle, throw speed and arc, damage on impact, how long a grabbed enemy can be held before escaping, and movement speed while carrying.
+- **Versions to try:**
+  - *A. Pick-up-and-throw:* lift enemies or items overhead and throw them straight ahead.
+  - *B. Physics gun:* pull any loose object to a point in front of you and launch it.
+  - *C. Swallow and spit:* take in an enemy and fire it back out as a projectile.
+- **Common mistakes:** throws that travel through walls (`VOC-014`); no indication of what can be grabbed (`VOC-063`); holding something while being hit with no rule for what happens; throws that are always stronger than attacks, so nothing else gets used.
+- **Seen in:** *Super Mario Bros. 2* (pick up enemies and vegetables and throw them), *Half-Life 2* (the Gravity Gun pulls and launches objects), *Kirby* games (inhale an enemy and spit it out).
+- **Related & alternatives:** `VOC-014` (Physics & Colliders), `VOC-027` (Projectiles), `VOC-035` (Systemic Interactions), `VOC-023` (Knockback), `VOC-082` (Disarm).
+- **Applies to:** `dimension: 2d, 3d` | `genres: action, platformer, brawler, sandbox, shooter` | `feelings: powerful, clever, delighted` | `stages: 3, 4, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped action games; see *Seen in*).
+- **How to evaluate:** Technical: throw every grabbable thing at walls, floors, enemies and the player at different speeds, and check for tunnelling and stuck states. Human: watch whether players use the environment and enemies as weapons without being told.
+
+### VOC-089: Time Dilation (Slow Motion & Bullet Time)
+- **Layer:** Rules & Feel
+- **Aliases:** slow motion, slow-mo, bullet time, time dilation, focus mode, reflex time, time slow, time stop
+- **Sounds like:** "make everything go slow so I can aim", "a power that freezes the world for a second", "time only moves when I move"
+- **Plain-English meaning:** Slowing (or stopping) the world while the player keeps acting at near-normal speed, so a dangerous moment becomes a moment of control.
+- **Player outcome:** The player feels superhuman and cinematic; chaotic fights become readable and stylish.
+- **Fits best:** Shooters, action games, and stylish combat.
+- **Avoid / counterproductive when:** Multiplayer (you cannot slow everyone's time), or when slow motion is always available and the game becomes easy.
+- **Tradeoffs & risks:** A meter keeps slow motion special; unlimited slow motion changes the genre into a puzzle. Slowing audio and effects sells the moment, but slowing input or aiming makes it feel sluggish.
+- **Decisions to make:**
+  - *How is it triggered?* A button with a meter, automatically at key moments, or tied to the player's own movement.
+  - *What slows?* Enemies and projectiles only, or also the player's movement while aim stays fast.
+  - *What limits it?* A draining meter that refills, kills that refill it, or a cooldown (`VOC-026`).
+  - *How is it shown and heard?* Colour shift, motion blur, low-pitched audio (`VOC-069`).
+- **Settings to tune:** the slow-down factor (for example a quarter or a half), meter size, drain and refill rates, how fast time eases in and out, and whether the player's own speed is also reduced.
+- **Versions to try:**
+  - *A. Meter bullet time:* a button slows the world while aim stays fast; a meter drains and slowly refills.
+  - *B. Time follows you:* the world moves only when the player moves.
+  - *C. Automatic slow-mo:* a brief slow down on near misses or final hits only.
+- **Common mistakes:** physics and animation that break at low time scales (`VOC-059`); slowing the player's aim along with the world; no clear cue when it ends; audio that stays at normal speed and breaks the effect.
+- **Seen in:** *Max Payne* (bullet time), *F.E.A.R.* (reflex time on a meter that refills when unused and can be enlarged), *Superhot* (time moves only when the player moves).
+- **Related & alternatives:** `VOC-017` (Hit Stop), `VOC-026` (Cooldowns & Resources), `VOC-059` (Fixed Timestep), `VOC-066` (Assist Modes), `VOC-069` (Reduced Motion).
+- **Applies to:** `dimension: 3d, 2d` | `genres: shooter, action, combat` | `feelings: powerful, precise, tense` | `stages: 3, 4, 5`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped action games; see *Seen in*).
+- **How to evaluate:** Technical: run physics, animation, audio and timers at several time scales and confirm they stay consistent. Human: watch whether players save slow motion for the right moments or use it constantly.
+
+### VOC-090: Auto-Attack & One-Input Action
+- **Layer:** Player Actions & Design Structure
+- **Aliases:** auto-attack, auto-fire, automatic weapons, auto-aim, movement-only combat, survivors-like, bullet heaven
+- **Sounds like:** "the player only moves and the weapons shoot by themselves", "dodge through hordes while my guns keep blasting without me pressing anything", "pick upgrades and watch the screen fill with attacks"
+- **Plain-English meaning:** Attacks happen on their own on a timer or when enemies come close; the player's skill is in where they move and which upgrades they choose.
+- **Player outcome:** Huge spectacle with almost no input; the decisions move to positioning and building a combination of weapons.
+- **Fits best:** Survivors-like roguelites, mobile action games, and casual arena games.
+- **Avoid / counterproductive when:** The fun should come from aiming or timing attacks, or the build choices are too thin to carry the game.
+- **Tradeoffs & risks:** Taking aiming away lowers the skill floor and moves all depth into builds and movement (`VOC-031`, `VOC-032`). Without strong build synergies, runs feel the same (`VOC-043`).
+- **Decisions to make:**
+  - *What triggers attacks?* A timer, nearest enemy in range, or direction of movement.
+  - *Who aims?* Automatic targeting, facing direction, or an optional manual aim.
+  - *What does the player decide?* Movement, upgrade picks, and perhaps when to use one active ability.
+  - *How do weapons combine?* Synergies and evolutions are where depth lives.
+- **Settings to tune:** attack intervals, target selection (nearest, strongest, random), enemy count and spawn rate over time (`VOC-055`), upgrade choices offered per level, and screen-clutter limits (`VOC-064`).
+- **Versions to try:**
+  - *A. Pure auto:* movement only; weapons fire on their own.
+  - *B. Auto with one active:* weapons fire on their own plus one button for a dash or bomb.
+  - *C. Optional manual aim:* automatic by default with manual aim for players who want it.
+- **Common mistakes:** so many effects that the player loses sight of their character; upgrades that are only bigger numbers; no meaningful choice between upgrade options; difficulty that only adds more health to enemies (`VOC-028`).
+- **Seen in:** *Vampire Survivors* (weapons attack automatically; the player moves and chooses upgrades), *Brotato* (weapons fire automatically by default, with an optional manual aim).
+- **Related & alternatives:** `VOC-043` (Run-Based Play), `VOC-042` (Progression), `VOC-031` (Orthogonal Differentiation), `VOC-055` (Encounter Directors), `VOC-064` (HUD & Clutter).
+- **Applies to:** `dimension: 2d, 3d` | `genres: roguelite, action, arcade, casual` | `feelings: powerful, delighted, strategic` | `stages: 2, 3, 4, 5`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped survivors-like games; see *Seen in*).
+- **How to evaluate:** Technical: simulate long runs with bots to check spawn pacing, performance with many effects (`VOC-081`), and dominant builds (`ludic sim`). Human: ask players which upgrade choice was hardest, and whether runs felt different.
+
+### VOC-091: Possession, Mind Control & Capture
+- **Layer:** Player Actions & Systems
+- **Aliases:** possession, possess, mind control, body swap, capture, hijack, puppet, take over
+- **Sounds like:** "jump into an enemy and control it", "take over a guard to get past a door", "use another creature's abilities for a while"
+- **Plain-English meaning:** The player temporarily takes control of another character or creature, using its body, abilities and access instead of their own.
+- **Player outcome:** Every enemy becomes a possible tool or disguise; the player feels clever when the right host solves a problem.
+- **Fits best:** Puzzle platformers, stealth games, and adventure games with varied creatures.
+- **Avoid / counterproductive when:** Hosts are too similar to matter, or possession is so strong that ordinary play is never needed.
+- **Tradeoffs & risks:** Every possessable creature needs controls, animation and level support; the payoff is variety. Leaving the player's own body vulnerable while possessing adds tension.
+- **Decisions to make:**
+  - *Who can be possessed?* Any enemy, certain types, or only weakened ones.
+  - *What happens to your own body?* It stays behind and can be attacked, or disappears.
+  - *How long does it last?* Until you leave, until the host dies, or on a timer.
+  - *What does each host give?* Movement, weapons, access (keys, uniforms), or a disguise (`VOC-098`).
+  - *What stops you?* Range, line of sight, special blockers in the level.
+- **Settings to tune:** possession range, how long entering and leaving takes, duration limit, and how fast control returns when the host dies.
+- **Versions to try:**
+  - *A. Chant from cover:* possess a nearby enemy while your body stays defenceless behind.
+  - *B. Capture and use:* throw something at a creature to take it over and use its abilities.
+  - *C. Short hijack:* take over an enemy for a few seconds to open a door or attack its friends (`VOC-097`).
+- **Common mistakes:** possessed creatures that control worse than they should; unclear which creatures can be possessed (`VOC-063`); losing the player's body with no way back; hosts that make the player's own abilities pointless.
+- **Seen in:** *Oddworld: Abe's Oddysee* (Abe chants to possess Sligs while his own body stays defenceless; chant suppressors stop him), *Super Mario Odyssey* (Cappy captures enemies and objects so Mario can use their abilities).
+- **Related & alternatives:** `VOC-087` (Transformation), `VOC-097` (Infighting & Charm), `VOC-098` (Disguise), `VOC-052` (Stealth Rules), `VOC-036` (Puzzle Structures).
+- **Applies to:** `dimension: 2d, 3d` | `genres: puzzle, platformer, stealth, adventure, action` | `feelings: clever, curious, powerful, delighted` | `stages: 3, 4, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped games; see *Seen in*).
+- **How to evaluate:** Technical: possess every host type in tight spaces, mid-air and in combat, and confirm control returns correctly when a host dies. Human: watch whether players think of possession on their own when stuck.

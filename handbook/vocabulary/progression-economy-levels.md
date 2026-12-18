@@ -152,3 +152,57 @@ How games sustain interest across minutes and sessions through meaningful growth
 - **Applies to:** `dimension: 2d, 3d` | `genres: narrative, rpg, adventure, simulation, cozy` | `feelings: connected, curious, tense, clever` | `stages: 2, 3, 5, 6, 8`
 - **Epistemic tier:** Practitioner heuristic (interactive narrative craft; foldback/state-driven narrative design).
 - **How to evaluate:** Technical: exercise every flag branch plus save/reload persistence (optionally track canonical facts, character knowledge boundaries, and voice examples in `starter/templates/narrative-state-ledger.md` for narrative-driven projects). Human: ask players whether choices matched their intent and whether later reactions made them care (`SYM-34`).
+
+### VOC-095: Farming, Growth Timers & Daily Cycles
+- **Layer:** Systems & Pacing
+- **Aliases:** farming, crops, planting, harvest, growth timer, watering, seasons, day cycle, daily routine, garden, farm sim
+- **Sounds like:** "sow seeds and come back when they're ready", "water my garden every morning", "grow things to sell for money"
+- **Plain-English meaning:** Things the player plants or raises grow over in-game time, need simple care, and pay off later, which builds a daily rhythm and a reason to come back.
+- **Player outcome:** A calm sense of tending something and watching it thrive; planning what to plant becomes a satisfying puzzle.
+- **Fits best:** Cozy life sims, survival games, and management games.
+- **Avoid / counterproductive when:** Waiting is the only thing to do, care becomes a chore that crowds out everything else, or real-time timers are used to sell skips.
+- **Tradeoffs & risks:** Growth timers create anticipation and pacing but can feel like waiting rooms (`VOC-046`). Punishing neglect (crops die) raises stakes but can make players anxious in a game meant to relax them (`LUDIC-P07`).
+- **Decisions to make:**
+  - *What clock drives growth?* In-game days, real time, or player actions.
+  - *What care is needed?* Watering, weeding, fertilizer, protection from pests or weather.
+  - *What happens with neglect?* Nothing, slower growth, or loss.
+  - *What changes with seasons?* What can grow, prices, and events.
+  - *How does it scale?* Tools and automation (sprinklers, helpers) so the farm can grow without more chores.
+- **Settings to tune:** days to grow per crop, sell price per crop against seed cost (`VOC-044`), energy or time spent per care action, and the length of a day and season.
+- **Versions to try:**
+  - *A. Seasonal farm:* crops grow over in-game days, need daily watering, and only some grow in each season.
+  - *B. Gentle garden:* plants grow when the player returns, with no penalty for being away.
+  - *C. Automation path:* hand-watering at first, then tools and helpers take over so attention moves elsewhere.
+- **Common mistakes:** daily chores that eat the whole day as the farm grows; no automation; prices that make one crop always best (`VOC-032`); punishing absence in a game meant to be relaxing.
+- **Seen in:** *Stardew Valley* (crops grow over in-game days and seasons, with watering and sprinklers), the *Harvest Moon* series (daily farming routines across seasons).
+- **Related & alternatives:** `VOC-044` (Resource Economy), `VOC-046` (Motivation & Grind), `VOC-056` (Schedules & Routines), `VOC-092` (Crafting), `VOC-094` (Fishing).
+- **Applies to:** `dimension: 2d, 3d` | `genres: cozy, simulation, survival, management` | `feelings: relaxed, creative, strategic, connected` | `stages: 2, 3, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped life sims; see *Seen in*).
+- **How to evaluate:** Technical: simulate a season of play to check income, chore time per day, and whether one crop dominates (`ludic sim`). Human: ask players what they plan to do tomorrow; a plan means the rhythm works.
+
+### VOC-096: Taming, Capture & Creature Collection
+- **Layer:** Systems & Progression
+- **Aliases:** taming, tame, capture, catching, creature collection, monster collecting, pets, companions, befriending, bonding
+- **Sounds like:** "make friends with a wild creature so it joins me", "catch them all and build a team", "knock out a beast and feed it until it trusts me"
+- **Plain-English meaning:** Wild creatures can be won over, captured or befriended and then kept, so building a group of companions becomes a goal in itself.
+- **Player outcome:** Attachment to individual creatures and the joy of collecting; every new kind of creature is a reason to explore.
+- **Fits best:** Monster-collecting RPGs, survival games, and cozy adventures.
+- **Avoid / counterproductive when:** Creatures are interchangeable, or taming is a long, fragile process that fails for unclear reasons.
+- **Tradeoffs & risks:** Many collectable creatures drive exploration but need distinct roles (`VOC-031`). Combat-based capture (weaken, then catch) is clear; kindness-based taming is gentler but harder to read.
+- **Decisions to make:**
+  - *How is a creature won?* Weaken and capture, feed and gain trust, complete a task, or luck.
+  - *What does the creature do afterwards?* Fight beside you, carry you (`VOC-085`), work, or simply be collected.
+  - *How many can you keep?* A small team with storage, or everyone at once.
+  - *Can taming fail or be undone?*
+  - *What makes each creature special?* Abilities, rarity, personality.
+- **Settings to tune:** capture chance by creature health and item used, taming time, rarity of each creature (`VOC-045`), team size, and how much a creature grows with the player.
+- **Versions to try:**
+  - *A. Weaken and catch:* lower a creature's health, then use an item with a chance to capture it.
+  - *B. Knock out and feed:* put a creature to sleep, then feed it the right food until it is tamed.
+  - *C. Earn trust:* approach calmly and offer food over several visits until it follows you.
+- **Common mistakes:** capture chance hidden with no feedback; long tames lost to one mistake; creatures with no differences beyond looks; nowhere to see your collection.
+- **Seen in:** *Pokémon* games (weaken a wild Pokémon, then throw a Poké Ball to catch it), *ARK: Survival Evolved* (knock a creature unconscious, then feed it until it is tamed).
+- **Related & alternatives:** `VOC-085` (Mounts), `VOC-045` (Rarity), `VOC-031` (Orthogonal Differentiation), `VOC-055` (Companions & Coordination), `VOC-046` (Collections & Motivation).
+- **Applies to:** `dimension: 2d, 3d` | `genres: rpg, survival, adventure, cozy` | `feelings: connected, curious, delighted, strategic` | `stages: 2, 3, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped games; see *Seen in*).
+- **How to evaluate:** Technical: check capture and taming odds against the design table and confirm a tame cannot silently fail. Human: ask players which creature is their favourite and why; a reason means attachment.

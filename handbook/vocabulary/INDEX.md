@@ -122,13 +122,15 @@ Read only the module(s) relevant to your game, or query across all modules via `
 
 | ID | Domain Module | Focus |
 | :--- | :--- | :--- |
-| `LUDIC-V01` | [Controls, Movement & Camera](controls-movement-camera.md) | Input forgiveness, locomotion feel, traversal, camera framing, physics & vehicle handling |
-| `LUDIC-V02` | [Actions, Combat & Timing](actions-combat-timing.md) | Attack phases, telegraphs, hitboxes, parries, i-frames, cooldowns, encounter patterns, rhythm |
-| `LUDIC-V03` | [Decisions, Puzzles & Systems](decisions-puzzles-systems.md) | Orthogonal differentiation, feedback loops, randomness, PCG, emergence, puzzles, tactics, deckbuilding, logistics |
-| `LUDIC-V04` | [Progression, Economy, Levels & Narrative](progression-economy-levels.md) | Skill/horizontal/vertical growth, sinks/inflation, topology, signposting, checkpoints, branching narrative |
-| `LUDIC-V05` | [AI, Multiplayer & Engineering Craft](ai-multiplayer-engineering.md) | Perception/suspicion, FSM/BT/Utility/GOAP, pathfinding, co-op, netcode, fixed timesteps, serialization, test harnesses |
+| `LUDIC-V01` | [Controls, Movement & Camera](controls-movement-camera.md) | Input forgiveness, locomotion feel, traversal, camera framing, physics & vehicle handling, stomp & pogo, gravity, mounts, portals, transformation |
+| `LUDIC-V02` | [Actions, Combat & Timing](actions-combat-timing.md) | Attack phases, telegraphs, hitboxes, parries, i-frames, cooldowns, encounter patterns, rhythm, disarm, grab & throw, bullet time, auto-attack, possession |
+| `LUDIC-V03` | [Decisions, Puzzles & Systems](decisions-puzzles-systems.md) | Orthogonal differentiation, feedback loops, randomness, PCG, emergence, puzzles, tactics, deckbuilding, logistics, crafting, lockpicking & hacking, fishing |
+| `LUDIC-V04` | [Progression, Economy, Levels & Narrative](progression-economy-levels.md) | Skill/horizontal/vertical growth, sinks/inflation, topology, signposting, checkpoints, branching narrative, farming, taming & creature collection |
+| `LUDIC-V05` | [AI, Multiplayer & Engineering Craft](ai-multiplayer-engineering.md) | Perception/suspicion, FSM/BT/Utility/GOAP, pathfinding, co-op, netcode, fixed timesteps, serialization, test harnesses, infighting & charm, disguise, stealing |
 | `LUDIC-V06` | [Feel, Readability, Audio & Accessibility](feel-readability-accessibility.md) | Juice, hit stop, motion principles, affordances, HUD/diegetic UI, onboarding, assist modes, spatial & adaptive audio |
 | `LUDIC-V07` | [Visual Craft, Rendering & Performance](visual-rendering-performance.md) | Problem-oriented clusters covering lighting, GI, shadows/AO, reflections, PBR materials, LOD/culling, atmosphere, water, foliage, camera/AA, animation/VFX, and frame budgets |
+
+**Spell entries.** Newer entries (`VOC-082` onward) add five sections for a creator who knows what they want but not the craft words: *Decisions to make* (the questions to settle first), *Settings to tune*, *Versions to try*, *Common mistakes*, and *Seen in* (shipped games that use it; the less familiar claims were checked against reviews and guides, while the best-known examples were not). `ludic vocab` prints them, and `ludic prompt` turns the decisions into questions the agent asks before building.
 
 **Troubleshooting something that already feels broken?** Use the [Diagnostic Field Guide](../methods/diagnostic-field-guide.md) (`LUDIC-M13`) or run `ludic diagnose "<symptom>"`.
 

@@ -7,6 +7,8 @@
  *   node tests/spellbook.mjs          print the score and every miss
  *   node tests/spellbook.mjs --json   print the full result as JSON
  *   node tests/spellbook.mjs --save   also save today's handled requests as the floor
+ *   node tests/spellbook.mjs --heldout  score the held-out set instead (never saved,
+ *                                       never tuned against: see its `about`)
  *
  * A request with `accept` is a hit when one of those entries is in the top 3
  * results (top-1 is reported too). A request with `gap` names a technique the
@@ -23,13 +25,14 @@ import { lookupVocabulary } from "../src/vocab.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const INTENTS_PATH = path.join(HERE, "fixtures", "spellbook-intents.json");
+export const HELDOUT_PATH = path.join(HERE, "fixtures", "spellbook-heldout.json");
 export const FLOOR_PATH = path.join(HERE, "results", "spellbook.json");
 const TOP_K = 3;
 
 const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0);
 
-export function loadIntents() {
-  return JSON.parse(fs.readFileSync(INTENTS_PATH, "utf8"));
+export function loadIntents(file = INTENTS_PATH) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
 export function measureSpellbook(intents = loadIntents()) {
@@ -113,15 +116,16 @@ function report(result) {
     }
   }
   lines.push("");
-  lines.push(`Techniques the atlas lacks: ${result.gaps.techniques.join(", ")}`);
+  if (result.gaps.techniques.length) lines.push(`Techniques the atlas lacks: ${result.gaps.techniques.join(", ")}`);
   return lines.join("\n");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const result = measureSpellbook();
+  const heldout = process.argv.includes("--heldout");
+  const result = measureSpellbook(loadIntents(heldout ? HELDOUT_PATH : INTENTS_PATH));
   if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
-  else console.log(report(result));
-  if (process.argv.includes("--save")) {
+  else console.log((heldout ? "HELD-OUT SET\n" : "") + report(result));
+  if (process.argv.includes("--save") && !heldout) {
     fs.mkdirSync(path.dirname(FLOOR_PATH), { recursive: true });
     // The floor is the list of requests handled today, not a percentage:
     // adding new, harder requests to the set must never fail the tests.

@@ -138,3 +138,82 @@ How non-player agents behave legibly, when multiplayer adds real value, and whic
 - **Applies to:** `dimension: 2d, 3d` | `genres: all` | `feelings: precise` | `stages: 4, 5, 6, 7, 8, 9`
 - **Epistemic tier:** Established craft (`LUDIC-H01`, `LUDIC-M09`, `LUDIC-M14`).
 - **How to evaluate:** Technical: run isolated scenario checks (`ludic verify-play`, `ludic feel`, `ludic compare`, `ludic release-check`). Human: validate enjoyment independently in silent playtests (`LUDIC-P11`).
+
+### VOC-097: Infighting, Charm & Faction Manipulation
+- **Layer:** NPC Behavior & Systems
+- **Aliases:** infighting, monster infighting, charm, dominate, factions, faction hostility, aggro redirection
+- **Sounds like:** "get two groups of enemies to attack each other", "turn a monster to my side for a while", "lure them into hitting their own allies"
+- **Plain-English meaning:** Enemies can be provoked, tricked or magically turned into fighting each other or fighting for the player, so the player wins by setting up a fight rather than only taking part in one.
+- **Player outcome:** Feeling cunning: the player watches a plan unfold as enemies tear into each other.
+- **Fits best:** Shooters with varied enemies, stealth and immersive sims, open-world games with factions, and tactics games.
+- **Avoid / counterproductive when:** Enemies are all one faction with no way to tell them apart, or turning them is so strong that fights stop mattering.
+- **Tradeoffs & risks:** Accidental infighting (a stray shot provokes revenge) makes the world feel alive but can be unreliable; a deliberate charm ability is reliable but needs limits. Players need to see who is fighting whom (`VOC-063`).
+- **Decisions to make:**
+  - *How does it start?* Friendly fire provoking revenge, a charm or dominate ability, noise or bait, or rival factions meeting.
+  - *How long does it last?* Until one side dies, on a timer, or permanently.
+  - *Who can be turned?* Any enemy, weakened ones, or only lower ranks.
+  - *How do you see it?* Colour, icons, or behavior that shows a turned enemy (`VOC-063`).
+  - *Can it backfire?* Turned enemies that later betray the player add drama.
+- **Settings to tune:** chance and conditions for revenge after friendly fire, how long an enemy holds a grudge, duration of charm effects, and which factions are hostile to which.
+- **Versions to try:**
+  - *A. Friendly-fire revenge:* an enemy hit by another enemy's attack turns on the attacker.
+  - *B. Dominate the weak:* weakened enemies can be turned to fight for the player.
+  - *C. Bait between factions:* lure one group into another group's territory and let them fight.
+- **Common mistakes:** infighting that is invisible, so players don't notice their plan worked; charm with no limit that ends challenge; turned enemies with broken pathing (`VOC-054`); unclear rules for what starts a fight.
+- **Seen in:** *Doom* (monster infighting: monsters hurt by another monster's attack often turn on it), *Middle-earth: Shadow of Mordor* (weakened orcs can be dominated mid-battle and fight for the player).
+- **Related & alternatives:** `VOC-053` (NPC Decision Architectures), `VOC-055` (Tactical Roles), `VOC-091` (Possession & Mind Control), `VOC-035` (Systemic Interactions), `VOC-063` (Readability).
+- **Applies to:** `dimension: 2d, 3d` | `genres: shooter, action, stealth, strategy, tactics, rpg` | `feelings: clever, strategic, powerful` | `stages: 3, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped games; see *Seen in*).
+- **How to evaluate:** Technical: set up mixed groups in a test scene, provoke them in every way, and confirm grudges, factions and timers resolve without stuck AI. Human: watch whether players try to set enemies against each other without being told it is possible.
+
+### VOC-098: Disguise & Social Stealth
+- **Layer:** NPC Behavior & Rules
+- **Aliases:** disguise, disguises, costume, uniform, social stealth, blending in, hiding in plain sight, suspicion, trespassing
+- **Sounds like:** "dress as a waiter to get into the party", "walk past guards because I look like one of them", "some people can see through my costume"
+- **Plain-English meaning:** The player changes how NPCs see them, usually by wearing the right clothes, so access depends on who you appear to be rather than whether you are seen at all.
+- **Player outcome:** The thrill of walking through a crowded place in plain sight, and the tension of meeting the one person who might recognize you.
+- **Fits best:** Stealth games, heist games, and immersive sims set in populated places.
+- **Avoid / counterproductive when:** The world has few NPCs with distinct roles, or disguises make everyone ignore the player completely.
+- **Tradeoffs & risks:** Perfect disguises remove tension; unpredictable suspicion feels unfair. The craft is in clear rules for who notices you and visible feedback as suspicion grows (`VOC-052`).
+- **Decisions to make:**
+  - *How do you get a disguise?* Take it from someone, find it, or buy it.
+  - *Who can see through it?* Nobody, people in the same role, or certain watchful characters.
+  - *What breaks it?* Suspicious actions, being in the wrong area, staying too close, or being seen changing.
+  - *How does suspicion show?* Icons, meters, NPC lines, or body language (`VOC-063`).
+- **Settings to tune:** how fast suspicion rises and falls, the distance at which watchful characters notice you, which areas each disguise allows, and how long an alert lasts.
+- **Versions to try:**
+  - *A. Role access:* each outfit opens the areas that role belongs in.
+  - *B. Watchful few:* most people accept the disguise, but people in the same role or bosses' guards look closely.
+  - *C. Suspicion meter:* strange behavior while disguised fills a meter that brings guards to check.
+- **Common mistakes:** no feedback before being caught; disguises that work everywhere; not marking who can see through them; NPCs who react to the clothes but ignore obviously illegal actions.
+- **Seen in:** *Hitman* (2016) (disguises give access; people in the same role and certain watchful characters, called enforcers, can see through them).
+- **Related & alternatives:** `VOC-052` (Perception & Stealth Rules), `VOC-091` (Possession), `VOC-087` (Transformation), `VOC-063` (Readability), `VOC-099` (Stealing).
+- **Applies to:** `dimension: 3d, 2d` | `genres: stealth, adventure, action, rpg` | `feelings: tense, clever, curious` | `stages: 3, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (one canonical game; see *Seen in*).
+- **How to evaluate:** Technical: walk every disguise through every area and past every type of watcher, and check suspicion rules and alerts. Human: ask players who they were worried about and why; a clear answer means the rules read.
+
+### VOC-099: Stealing & Pickpocketing
+- **Layer:** Player Actions & NPC Behavior
+- **Aliases:** stealing, steal, pickpocket, pickpocketing, theft, swipe, filch, thieving
+- **Sounds like:** "take things off people without them noticing", "snatch a key from a guard's belt", "lift coins from someone's pocket while they walk"
+- **Plain-English meaning:** The player takes items from characters or places that do not want to give them, with a risk of being noticed and consequences if caught.
+- **Player outcome:** Risk and reward in small moments; getting away with it feels sly and satisfying.
+- **Fits best:** Stealth games, RPGs, open-world games, and mischievous comedy games.
+- **Avoid / counterproductive when:** There is nothing worth taking, or consequences are so harsh that players reload after every attempt.
+- **Tradeoffs & risks:** Visible odds let players make choices; hidden odds feel random. Consequences such as fines, hostility or bounties make crime meaningful but need a way back.
+- **Decisions to make:**
+  - *How does stealing work?* Grab from behind, a menu with a success chance, a timing minigame (`VOC-093`), or a command in combat.
+  - *What can be taken?* Anything carried, only marked items, or keys and purses.
+  - *What raises the risk?* Being seen, item value, the owner's alertness (`VOC-052`).
+  - *What happens when caught?* Alarm, fight, fine, bounty, or worse prices in shops (`VOC-044`).
+- **Settings to tune:** success chance against item value and player skill, the time it takes, noise and visibility while stealing, and how long a crime is remembered.
+- **Versions to try:**
+  - *A. Sneak and lift:* approach unseen from behind and take what hangs from a belt.
+  - *B. Shown odds:* a menu shows each item's chance of success; failure alerts the owner.
+  - *C. Mischief:* steal objects in plain sight and run, with the owner giving chase.
+- **Common mistakes:** stealing with no consequences, so everything is free; consequences with no way back; items worth nothing; no feedback on how close you were to being caught.
+- **Seen in:** *Thief: The Dark Project* (purses and keys can be lifted from guards' belts), *The Elder Scrolls V: Skyrim* (heavier items are more likely to be noticed, and a failed attempt is reported as a crime with a bounty), *Untitled Goose Game* (the goose steals villagers' belongings).
+- **Related & alternatives:** `VOC-052` (Perception & Stealth Rules), `VOC-093` (Skill-Check Minigames), `VOC-098` (Disguise), `VOC-044` (Resource Economy), `VOC-045` (Loot).
+- **Applies to:** `dimension: 2d, 3d` | `genres: stealth, rpg, adventure, casual` | `feelings: tense, clever, delighted` | `stages: 3, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped games; see *Seen in*).
+- **How to evaluate:** Technical: steal from every NPC type seen and unseen, and confirm alerts, consequences and their expiry. Human: watch whether players weigh the risk before stealing or steal everything without thought.

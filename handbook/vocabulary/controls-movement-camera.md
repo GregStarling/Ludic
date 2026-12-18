@@ -222,3 +222,137 @@ How player intent turns into responsive motion, spatial perception, and physical
 - **Applies to:** `dimension: 2d, 3d` | `genres: racing, action, simulation, sandbox` | `feelings: powerful, precise, tense, delighted` | `stages: 3, 4, 5`
 - **Epistemic tier:** Practitioner heuristic (separate tire/suspension spring frequency examples are project-specific anecdotes, not universal requirements).
 - **How to evaluate:** Technical: test broad corner, tight corner, recovery, and keyboard vs. gamepad curves on the same test track (`ludic compare`). Human: ask players which handling profile feels controllable and joyful, not which looks most realistic.
+
+### VOC-083: Stomp, Pogo & Bounce Attacks
+- **Layer:** Player Actions & Feel
+- **Aliases:** stomp, head stomp, goomba stomp, pogo, pogo jump, pogo bounce, down-strike, downward thrust, nail-bounce, shovel drop, bounce attack
+- **Sounds like:** "jump on top of enemies to squash them", "hit downward in the air and spring back up", "use enemies as stepping stones across a pit"
+- **Plain-English meaning:** Landing on, or striking downward into, an enemy or hazard defeats or damages it and launches the player back upward, so attacking and moving become the same action.
+- **Player outcome:** Enemies and spikes stop being only obstacles and become springboards; bouncing from one to the next feels skillful and lets levels ask for midair routes.
+- **Fits best:** 2D and 3D platformers, action platformers, and metroidvanias.
+- **Avoid / counterproductive when:** The camera hides what is below the player, enemies are too tall or round to land on reliably, or the game is about grounded, deliberate combat.
+- **Tradeoffs & risks:** A generous bounce makes long bounce runs easy and joyful but can trivialize pits; a strict one adds mastery but punishes near misses. Decide early whether hazards can be bounced on, because level design depends on it.
+- **Decisions to make:**
+  - *How is it triggered?* Simply landing on top (stomp), or a dedicated down-attack in midair (pogo).
+  - *What can you bounce on?* Enemies only, also hazards like spikes, also projectiles or special objects. Mark bounceable things visibly (`VOC-063`).
+  - *How high is the bounce, and can the player add to it?* Holding jump for a higher bounce gives control; a fixed bounce is easier to design around.
+  - *What happens to the target?* Defeated, damaged, stunned, or unharmed (used purely as a platform).
+  - *What can't be bounced on?* Spiked or armored enemies teach the player to read before landing.
+- **Settings to tune:** bounce height (fixed and held), how far below the player a down-strike reaches, the width of the landing check compared with the enemy's sprite, a brief invulnerability on contact (`VOC-022`), and whether bouncing restores air moves such as a dash or double jump.
+- **Versions to try:**
+  - *A. Classic stomp:* landing on an enemy's head defeats it and gives a small bounce; holding jump bounces higher.
+  - *B. Pogo strike:* a dedicated downward attack bounces off enemies and spikes alike, opening routes over hazard floors.
+  - *C. Bounce that refreshes:* every bounce restores the dash or double jump, so skilled players can stay airborne for long chains.
+- **Common mistakes:** a landing check narrower than the sprite, so stomps that look right fail; touching an enemy's side hurting the player when the player was clearly coming down on it; no way to tell which surfaces are bounceable; a bounce too low to clear the next gap.
+- **Seen in:** *Super Mario Bros.* (stomping on enemies), *Hollow Knight* (a downward nail strike bounces off enemies, spikes and some objects, called the pogo), *Shovel Knight* (the Shovel Drop, after the downward thrust in *Zelda II* and *DuckTales*).
+- **Related & alternatives:** `VOC-003` (Jump Arc), `VOC-008` (Traversal Verbs), `VOC-022` (i-Frames), `VOC-018` (Hitboxes), `VOC-063` (Readability).
+- **Applies to:** `dimension: 2d, 3d` | `genres: platformer, action, adventure` | `feelings: precise, powerful, delighted` | `stages: 3, 4, 5`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped platformers; see *Seen in*).
+- **How to evaluate:** Technical: test landing on enemy edges, centers and corners at several fall speeds, and confirm that side contact and top contact resolve as designed. Human: watch whether players start chaining bounces on their own and whether failed stomps feel fair.
+
+### VOC-084: Gravity Manipulation (Flip, Shift & Local Gravity)
+- **Layer:** Rules & Feel
+- **Aliases:** gravity flip, gravity reversal, gravity shift, gravity switch, wall walking, ceiling walking, planetoid gravity, gravity fields, zero gravity
+- **Sounds like:** "fall upward onto the ceiling", "walk up walls when I turn the world", "each little planet pulls you toward it"
+- **Plain-English meaning:** Letting the player change which way is "down", for themselves, for objects, or for the whole level, so the same space can be crossed in new directions.
+- **Player outcome:** Familiar rooms become fresh puzzles; the player feels clever when a reorientation reveals the way forward.
+- **Fits best:** Puzzle platformers, action platformers, and 3D exploration games.
+- **Avoid / counterproductive when:** The camera or controls cannot keep up with the new orientation, players lose track of up and down, or motion sensitivity is not considered (`VOC-069`).
+- **Tradeoffs & risks:** Flipping instead of jumping is elegant but replaces a familiar verb, so teach it early. Free gravity in 3D is spectacular but hard to read; fixed directions are easier to design levels for.
+- **Decisions to make:**
+  - *Who is affected?* Only the player, chosen objects, or the whole world.
+  - *How many directions?* Two (flip up and down), four (walls too), or any direction.
+  - *When can it be used?* Only while standing on a surface, also in midair, or only at switches in the level.
+  - *What does the camera do?* Rotate with the player, stay fixed, or rotate smoothly with a delay (`VOC-010`, `VOC-011`).
+  - *Does it replace jumping or sit alongside it?*
+- **Settings to tune:** time to reach full falling speed after a flip, camera rotation speed, whether momentum carries through a flip, how many flips are allowed in midair, and a short delay before the next flip.
+- **Versions to try:**
+  - *A. Flip instead of jump:* the player cannot jump and reverses gravity while standing on a surface.
+  - *B. Wall turns:* stepping onto marked surfaces turns the world so walls become floors.
+  - *C. Planetoids:* small bodies each pull the player toward their centre, so running around them is natural.
+- **Common mistakes:** a camera that flips instantly and disorients; no clear cue for which way is currently down; flips that can be spammed to hover indefinitely; levels that only work one way because flipping was added late.
+- **Seen in:** *VVVVVV* (no jump; the player flips gravity while standing on a surface), *Super Mario Galaxy* (small planets with their own gravity), *Gravity Rush* (the player shifts the direction of gravity).
+- **Related & alternatives:** `VOC-003` (Jump Arc), `VOC-008` (Traversal Verbs), `VOC-010` (Camera Perspective), `VOC-069` (Reduced Motion), `VOC-036` (Puzzle Structures).
+- **Applies to:** `dimension: 2d, 3d` | `genres: platformer, puzzle, action, adventure` | `feelings: clever, curious, delighted, precise` | `stages: 3, 4, 5`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped platformers; see *Seen in*).
+- **How to evaluate:** Technical: test flips at every surface type, at speed, in midair and next to hazards, and confirm the collision shape follows the new orientation. Human: ask players which way is down right after a flip; watch for hesitation and motion discomfort.
+
+### VOC-085: Mounts & Riding (Horses, Creatures & Rideable Companions)
+- **Layer:** Player Actions & Systems
+- **Aliases:** mount, mounts, riding, horse, horseback, steed, mounted combat, mount bonding, calling a mount, saddle
+- **Sounds like:** "gallop across the open world", "whistle and my horse comes running", "fight from the back of a creature"
+- **Plain-English meaning:** Giving the player a creature or vehicle-like companion they climb onto to travel faster, cross terrain, or fight differently, often with its own personality and needs.
+- **Player outcome:** Big spaces become pleasant to cross, and a mount the player has cared for becomes a companion they remember.
+- **Fits best:** Open-world adventure, RPGs, westerns, and exploration games with large maps.
+- **Avoid / counterproductive when:** The world is small or dense enough that a mount is slower than walking, or fast travel already makes it pointless.
+- **Tradeoffs & risks:** Realistic mounts (stamina, fear, momentum) build attachment but can frustrate; arcade mounts are convenient but forgettable. Mounted movement needs its own camera and control tuning (`VOC-004`, `VOC-015`).
+- **Decisions to make:**
+  - *How does the player get one?* Given, bought, or caught and tamed (`VOC-096`).
+  - *How does it come back?* Whistle within range, appear anywhere, or must be walked to.
+  - *How much does it have its own mind?* Follows roads by itself, avoids cliffs, gets scared, or obeys exactly.
+  - *What does riding change?* Only speed, or also combat, reach, and which places can be entered.
+  - *Can it be lost or hurt?* Permanent loss gives weight and risk of real frustration.
+- **Settings to tune:** walk, trot and gallop speeds, turn radius at each speed, acceleration and stopping distance, stamina drain and recovery, call range, and how close to an edge it will refuse to go.
+- **Versions to try:**
+  - *A. Faithful steed:* comes when called, follows roads on its own, and grows braver as the player cares for it.
+  - *B. Fast taxi:* instant to summon, no stamina, purely for speed.
+  - *C. Creature mounts:* each rideable creature unlocks a different movement, such as swimming, climbing or gliding.
+- **Common mistakes:** mounts that get stuck on small rocks; turning so wide that riding through towns is a chore; summoning that fails silently; mounted combat that reuses on-foot controls without adjusting reach and camera.
+- **Seen in:** *Shadow of the Colossus* (the horse Agro), *Red Dead Redemption 2* (a bond with the horse grows through brushing, feeding and riding and unlocks new moves), *The Legend of Zelda: Breath of the Wild* (mount a wild horse, calm it as it bucks, then register it at a stable to keep it).
+- **Related & alternatives:** `VOC-004` (Momentum), `VOC-015` (Vehicle Handling), `VOC-096` (Taming), `VOC-047` (Level Topology), `VOC-054` (Pathfinding).
+- **Applies to:** `dimension: 3d, 2d` | `genres: adventure, rpg, action, simulation` | `feelings: connected, powerful, relaxed, curious` | `stages: 3, 5, 8`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped open-world games; see *Seen in*).
+- **How to evaluate:** Technical: ride every terrain type and slope, call the mount from awkward places, and check pathing near cliffs and water. Human: ask testers whether they would rather ride or walk between two places, and why.
+
+### VOC-086: Portals & Linked Spaces
+- **Layer:** Rules & Level Design
+- **Aliases:** portal, portals, portal gun, wormhole, linked doorways, teleporter pair, see-through portal, non-Euclidean space
+- **Sounds like:** "go in one hole and come out of another one across the room", "keep my speed when I pop out at the far end", "look through a doorway into another place"
+- **Plain-English meaning:** Two connected openings where whatever enters one leaves the other, often keeping speed and direction, so space can be folded and momentum redirected.
+- **Player outcome:** "Thinking with portals": the player solves problems by rearranging space itself, and the aha moments are memorable.
+- **Fits best:** First-person puzzle games, puzzle platformers, and arena games built around movement.
+- **Avoid / counterproductive when:** The engine cannot render or simulate objects passing through cleanly, or levels are not built around it (then portals become a shortcut that breaks everything).
+- **Tradeoffs & risks:** Player-placed portals give enormous freedom and require tight control over which surfaces accept them; fixed portals are easy to design and easy to forget. Rendering through portals and objects half-way through are technically demanding.
+- **Decisions to make:**
+  - *Who places them?* The player, the level designer, or both.
+  - *Where can they go?* Any surface or only marked ones; this is the main design lever.
+  - *What keeps its speed?* Player, objects, projectiles, light; whether momentum is kept is the heart of the mechanic.
+  - *Can you see through them?*
+  - *How many at once?* One pair, several pairs, or colour-coded sets.
+- **Settings to tune:** which surfaces accept portals, minimum portal spacing, exit speed (kept, capped or boosted), a short delay before re-entering, and how the camera turns on exit.
+- **Versions to try:**
+  - *A. Player-placed pair:* two portals shot onto marked surfaces; speed is kept on exit.
+  - *B. Fixed doorways:* the level designer places linked doors, used for surprise and shortcuts.
+  - *C. Portal momentum:* the puzzle is to fall far enough to fling out of the second portal across a gap.
+- **Common mistakes:** surfaces that accept portals but look the same as ones that don't; getting stuck half-way through; losing orientation on exit; momentum rules that feel inconsistent.
+- **Seen in:** *Portal* and *Portal 2* (a portal gun places linked openings that keep the player's speed).
+- **Related & alternatives:** `VOC-036` (Puzzle Structures), `VOC-047` (Level Topology & Shortcuts), `VOC-014` (Physics & Colliders), `VOC-004` (Momentum), `VOC-063` (Readability).
+- **Applies to:** `dimension: 3d, 2d` | `genres: puzzle, platformer, action, shooter` | `feelings: clever, curious, delighted` | `stages: 3, 4, 5`
+- **Epistemic tier:** Practitioner heuristic (one canonical example; see *Seen in*).
+- **How to evaluate:** Technical: send the player, objects and projectiles through at many speeds and angles, and check rendering and collision half-way through. Human: watch whether players form a plan before placing portals, or only try things at random.
+
+### VOC-087: Transformation & Shapeshifting
+- **Layer:** Player Actions & Level Design
+- **Aliases:** shapeshift, shapeshifting, transformation, transform, morph, morph ball, animal form, alternate form, disguise as object, mimic
+- **Sounds like:** "become small enough to roll through a tunnel", "change into a creature with different abilities", "hide by looking like a piece of furniture"
+- **Plain-English meaning:** Letting the player switch to a different body with different movement, size or abilities, so the same world opens differently in each form.
+- **Player outcome:** Each form feels like a new way of seeing the level; switching at the right moment becomes a puzzle and a pleasure.
+- **Fits best:** Metroidvanias, adventure games, immersive sims, and puzzle platformers.
+- **Avoid / counterproductive when:** Forms are only cosmetic, or one form is better at everything so the others are never used (`VOC-032`).
+- **Tradeoffs & risks:** Every form multiplies animation, collision and level-design work. Two or three forms with sharply different strengths beat many similar ones (`VOC-031`).
+- **Decisions to make:**
+  - *What does each form change?* Size, movement, senses, combat, what enemies think you are.
+  - *How do you switch?* Anywhere instantly, at set points, or with a cost or delay.
+  - *What can't a form do?* Limits are what make each form matter.
+  - *How are forms gained?* All at once, or one by one as keys to new areas (`VOC-047`).
+- **Settings to tune:** switch time, size and collision shape of each form, speed and jump of each form, and any cost or cooldown on switching (`VOC-026`).
+- **Versions to try:**
+  - *A. Small form:* a compact form that fits through low tunnels but cannot attack.
+  - *B. Animal form:* a different body with stronger senses or movement, used to explore.
+  - *C. Object mimic:* turn into a nearby object to hide or slip through a gap.
+- **Common mistakes:** switching inside a space too small for the new form; forms that differ only in looks; unclear which form a gap or door needs; slow switching that interrupts play.
+- **Seen in:** *Metroid* (the Morph Ball rolls through narrow tunnels), *The Legend of Zelda: Twilight Princess* (Link's wolf form), *Prey* (2017; Mimic Matter turns the player into small objects to squeeze through gaps).
+- **Related & alternatives:** `VOC-008` (Traversal Verbs), `VOC-031` (Orthogonal Differentiation), `VOC-047` (Ability Gating), `VOC-091` (Possession), `VOC-098` (Disguise).
+- **Applies to:** `dimension: 2d, 3d` | `genres: adventure, platformer, action, puzzle` | `feelings: curious, clever, delighted, powerful` | `stages: 3, 4, 5, 6`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped games; see *Seen in*).
+- **How to evaluate:** Technical: switch forms in tight spaces, mid-jump, and during attacks, and confirm the collision shape changes safely. Human: watch whether players switch forms on their own to solve problems, or only when told.

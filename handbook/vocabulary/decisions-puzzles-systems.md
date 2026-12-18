@@ -166,3 +166,83 @@ How compact rules combine into meaningful choices, clever puzzles, strategic div
 - **Applies to:** `dimension: 2d, 3d` | `genres: sandbox, cozy, builder, simulation` | `feelings: creative, relaxed, curious, delighted` | `stages: 2, 3, 4, 5`
 - **Epistemic tier:** Practitioner heuristic (`LUDIC-P03`, `LUDIC-F03` SDT Autonomy).
 - **How to evaluate:** Technical: verify placement validation, previews, undo, and state persistence cleanly. Human: watch whether testers voluntarily keep tinkering with no instructions or score counter.
+
+### VOC-092: Crafting & Recipes
+- **Layer:** Systems & Economy
+- **Aliases:** crafting, craft, recipes, recipe book, forge, forging, smithing, workbench, materials, ingredients, salvage, upgrade materials
+- **Sounds like:** "turn the junk I collect into gear", "combine ingredients into something new", "hunt a monster and build armor from its parts"
+- **Plain-English meaning:** Players gather materials and combine them, following known or discovered recipes, into tools, gear, food or buildings, which gives collecting a purpose.
+- **Player outcome:** Exploring and fighting feed a clear goal ("I need three more of those"), and making something yourself feels earned.
+- **Fits best:** Survival, sandbox, RPGs, monster-hunting games, and cozy life sims.
+- **Avoid / counterproductive when:** Crafting is a menu chore between the parts that are fun, or recipes are so many and so similar that players need a wiki.
+- **Tradeoffs & risks:** Crafting gives every resource a use but adds inventory management (`VOC-044`). Discoverable recipes reward curiosity; listed recipes respect players' time. Too many tiers turn it into a grind (`VOC-046`).
+- **Decisions to make:**
+  - *How are recipes learned?* Listed from the start, found in the world, or discovered by experimenting.
+  - *What does crafting make?* Gear, consumables, buildings, or upgrades to things you already have.
+  - *Where can you craft?* Anywhere, at a station, or only at home.
+  - *Where do materials come from?* Gathering, defeating specific enemies, or breaking down old items.
+  - *How many tiers?* Each tier is a progression step (`VOC-042`).
+- **Settings to tune:** materials per recipe, drop rates of rare materials (`VOC-045`), inventory and stack sizes, crafting time, and how many recipes are available at once.
+- **Versions to try:**
+  - *A. Station crafting:* recipes are listed; craft at a workbench with the right materials.
+  - *B. Discovery crafting:* players place items in a grid or pot and learn recipes by trying.
+  - *C. Trophy crafting:* gear is made from the parts of particular defeated creatures, so each hunt has a goal.
+- **Common mistakes:** dozens of near-identical recipes; rare materials gated by pure luck with no protection (`VOC-045`); crafting menus that hide what you're missing; gear that is outdated before you can afford it.
+- **Seen in:** *Minecraft* (items placed in a crafting grid make tools and blocks), *Monster Hunter* games (weapons and armor forged from parts of hunted monsters), *Don't Starve* (survival crafting from gathered materials).
+- **Related & alternatives:** `VOC-040` (Production Chains & Survival Loops), `VOC-044` (Resource Economy), `VOC-045` (Loot & Rarity), `VOC-042` (Progression), `VOC-041` (Sandbox).
+- **Applies to:** `dimension: 2d, 3d` | `genres: survival, sandbox, rpg, cozy, builder, adventure` | `feelings: creative, strategic, curious, relaxed` | `stages: 3, 5, 6, 8`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped survival and sandbox games; see *Seen in*).
+- **How to evaluate:** Technical: simulate material income against recipe costs over a long session to find bottlenecks and gluts (`ludic sim`). Human: watch whether players know what they are collecting for, and whether they open the crafting menu by choice.
+
+### VOC-093: Lockpicking, Hacking & Skill-Check Minigames
+- **Layer:** Player Actions & Design Structure
+- **Aliases:** lockpicking, lock picking, hacking, hacking minigame, skill check, minigame, safecracking, terminal hacking, quick-time puzzle
+- **Sounds like:** "open locked chests with a little puzzle", "break into a computer by guessing a password", "a small timing game to crack a safe"
+- **Plain-English meaning:** A short, self-contained game inside the game that stands for a skill such as opening a lock or breaking into a computer, so the player does it rather than only rolling a dice check.
+- **Player outcome:** Locked things feel like small challenges the player beats themselves, and access feels earned.
+- **Fits best:** RPGs, immersive sims, stealth games, and heist games.
+- **Avoid / counterproductive when:** The minigame repeats hundreds of times without variation, interrupts tension badly, or has nothing to do with the rest of the game.
+- **Tradeoffs & risks:** Player skill and character skill compete: decide whether stats help (wider sweet spot, more tries) or the minigame is pure player skill. Repetition is the main risk; keep it short and offer a way to skip (`VOC-066`).
+- **Decisions to make:**
+  - *What skill does it test?* Feel and timing, logic, or memory.
+  - *Does the character's skill matter?* Wider windows, fewer stages, or an automatic success at high skill.
+  - *What does failure cost?* A broken pick, noise that alerts guards (`VOC-052`), a lockout, or nothing.
+  - *Is there another way in?* A key, force, or a different route.
+  - *Does time keep moving?* Enemies acting during the minigame adds tension.
+- **Settings to tune:** size of the sweet spot or allowed guesses per difficulty, number of stages, time limit if any, and cost per failure.
+- **Versions to try:**
+  - *A. Feel the sweet spot:* rotate a pick until it catches, then turn; too much force breaks the pick.
+  - *B. Word puzzle:* choose a password from a list; each wrong guess tells you how many letters were right.
+  - *C. Timing ring:* press as a moving marker passes through a target zone, with fewer tries on harder locks.
+- **Common mistakes:** the same minigame hundreds of times with no change; no option to skip for players who dislike it; no connection to the fiction; failure costs so harsh that players reload.
+- **Seen in:** *The Elder Scrolls V: Skyrim* (rotate the pick to find the sweet spot; turning in the wrong spot strains and breaks it), *Fallout 3* (terminal hacking: guess the password from a list of words; each wrong guess shows how many letters are in the right place, and too many wrong guesses lock the terminal).
+- **Related & alternatives:** `VOC-036` (Puzzle Structures), `VOC-052` (Stealth Rules), `VOC-066` (Assist Modes), `VOC-030` (Timing Windows), `VOC-099` (Stealing).
+- **Applies to:** `dimension: 2d, 3d` | `genres: rpg, stealth, adventure, puzzle` | `feelings: tense, clever, precise` | `stages: 3, 4, 5, 8`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped RPGs; see *Seen in*).
+- **How to evaluate:** Technical: confirm every difficulty can be solved and that failure costs apply consistently. Human: count how many times a player does it in an hour and watch for the point where it stops being fun.
+
+### VOC-094: Fishing & Catch Minigames
+- **Layer:** Player Actions & Design Structure
+- **Aliases:** fishing, fishing minigame, cast, reel, bite, hook, catch, angling, fish collection
+- **Sounds like:** "cast a line and wait for a bite", "reel in a fish that fights back", "a relaxing side activity at the lake"
+- **Plain-English meaning:** A small activity of casting, waiting for a bite, and reacting or wrestling to land the catch, often with a collection of different fish to find.
+- **Player outcome:** A calm rhythm of waiting and a burst of excitement when something bites; collecting rare catches gives a long-term goal.
+- **Fits best:** Cozy life sims, open-world RPGs, adventure games, and dedicated fishing games.
+- **Avoid / counterproductive when:** It is mandatory and frustrating for players who came for something else, or the waiting is long with nothing to look at.
+- **Tradeoffs & risks:** A simple react-to-the-bite version is relaxing and accessible; a struggle minigame adds skill but can turn the relaxing thing stressful. Rare fish tied to time, weather or place create reasons to explore.
+- **Decisions to make:**
+  - *How does the bite show?* Bobber dips, sound, vibration, or a prompt (`VOC-068`).
+  - *What happens after the bite?* A single timed press, or a struggle minigame.
+  - *What makes fish different?* Where, when and in which weather they appear, and how hard they fight.
+  - *What do catches do?* Sell, cook, collect, or donate to a museum.
+- **Settings to tune:** wait time before a bite, reaction window after the bite, struggle difficulty per fish, and how the player's gear or skill makes it easier.
+- **Versions to try:**
+  - *A. Wait and react:* cast, watch the bobber, press when it dips.
+  - *B. Struggle bar:* keep a moving fish inside a bar that you push up and let fall; progress fills while it is inside.
+  - *C. Tension line:* reel in while easing off when the line is close to snapping.
+- **Common mistakes:** bites that only show by sound; long waits with no feedback; a struggle so hard that a relaxing game becomes stressful; no gear or skill progression to make it easier over time.
+- **Seen in:** *Stardew Valley* (keep the fish inside a green bar until the progress meter fills; skill makes the bar bigger), *Animal Crossing* games (cast and press when the fish bites), *The Legend of Zelda: Ocarina of Time* (the fishing pond).
+- **Related & alternatives:** `VOC-030` (Timing Windows), `VOC-066` (Assist Modes), `VOC-046` (Motivation & Collections), `VOC-095` (Farming), `VOC-093` (Skill-Check Minigames).
+- **Applies to:** `dimension: 2d, 3d` | `genres: cozy, simulation, rpg, adventure, casual` | `feelings: relaxed, delighted, curious, precise` | `stages: 3, 4, 5`
+- **Epistemic tier:** Practitioner heuristic (a pattern across shipped life sims; see *Seen in*).
+- **How to evaluate:** Technical: confirm bite timing, cues and difficulty per fish match the design table. Human: watch whether players fish by choice when nothing requires it.

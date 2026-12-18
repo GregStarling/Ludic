@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadVocabularyCatalog, lookupVocabulary, formatVocabulary, composeVocabPrompt } from "../src/vocab.mjs";
+import { loadVocabularyCatalog, lookupVocabulary, formatVocabulary, composeVocabPrompt, decisionQuestions } from "../src/vocab.mjs";
 import { handleMcpRequest } from "../src/mcp.mjs";
 import { measureContextCosts } from "../src/context-cost.mjs";
 import { initProject } from "../src/state.mjs";
@@ -345,4 +345,38 @@ test("Prompt Composer: plain English -> concise copy-ready prompts, diagnose mod
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("spell entries parse their extra sections, and plain entries stay without them", () => {
+  const catalog = loadVocabularyCatalog(REPO);
+  const disarm = catalog.concepts.find((c) => c.id === "VOC-082");
+  assert.ok(disarm.decisions.length >= 4, "Disarm should list its decisions");
+  assert.ok(disarm.versions.length >= 2, "Disarm should list versions to try");
+  assert.match(disarm.seen_in, /Superhot/);
+  assert.ok(disarm.settings && disarm.mistakes);
+  assert.ok(decisionQuestions(disarm).includes("Where does the weapon go?"));
+  const coyote = catalog.concepts.find((c) => c.id === "VOC-001");
+  for (const key of ["decisions", "versions", "settings", "mistakes", "seen_in"]) {
+    assert.equal(coyote[key], undefined, `VOC-001 should have no ${key}`);
+  }
+});
+
+test("vocab output shows spell sections for the top match, and the prompt asks the decisions first", () => {
+  const text = formatVocabulary(lookupVocabulary("I want to disarm a person", { repoRoot: REPO }));
+  assert.match(text, /=== VOC-082/);
+  assert.match(text, /Decisions to make:/);
+  assert.match(text, /Versions to try:/);
+  assert.equal((text.match(/Decisions to make:/g) || []).length, 1, "only the top match prints its spell sections");
+
+  const prompt = composeVocabPrompt("I want to disarm a person", { repoRoot: REPO }).prompt_text;
+  assert.match(prompt, /Before building, settle these choices/);
+  assert.match(prompt, /Where does the weapon go\?/);
+  assert.ok(prompt.indexOf("Before building") < prompt.indexOf("Build or propose"), "questions come before the build instruction");
+});
+
+// Uses a technique the atlas lacks today; if someone writes a jetpack entry, pick another uncovered one.
+test("a request the vocabulary does not cover is labeled loose, not answered confidently", () => {
+  const result = lookupVocabulary("a jetpack so I can fly around the level", { repoRoot: REPO });
+  assert.equal(result.coverage, "weak");
+  assert.match(formatVocabulary(result), /Loose match/);
 });

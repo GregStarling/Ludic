@@ -29,6 +29,16 @@ const FIELD_MAP = {
   "how to evaluate": "how_to_evaluate",
 };
 
+// Spell sections (handbook/vocabulary entries in the fuller format, e.g. VOC-082).
+// Each may hold inline text, indented sub-bullets, or both; all are optional.
+const SPELL_FIELD_MAP = {
+  "decisions to make": "decisions",
+  "settings to tune": "settings",
+  "versions to try": "versions",
+  "common mistakes": "mistakes",
+  "seen in": "seen_in",
+};
+
 const STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do", "does", "for",
   "from", "get", "give", "gives", "had", "has", "have", "how", "i", "if", "in", "into",
@@ -162,6 +172,28 @@ function parseFeelingMap(indexContent) {
   return map;
 }
 
+/** Turns parsed spell sections into concept fields: lists for decisions and versions, text for the rest. */
+function spellSections(spell = {}) {
+  const out = {};
+  for (const [key, { text, items }] of Object.entries(spell)) {
+    if (key === "decisions" || key === "versions") {
+      const list = items.length ? items : text ? [text] : [];
+      if (list.length) out[key] = list;
+    } else {
+      const joined = [text, ...items].filter(Boolean).join(" ");
+      if (joined) out[key] = joined;
+    }
+  }
+  return out;
+}
+
+/** The questions a spell entry asks the creator: the italic lead of each decision. */
+export function decisionQuestions(concept) {
+  return (concept?.decisions || [])
+    .map((d) => /^\*([^*]+)\*/.exec(d)?.[1]?.trim())
+    .filter(Boolean);
+}
+
 /** Loads and parses handbook/vocabulary/*.md directly from disk. */
 export function loadVocabularyCatalog(repoRoot = REPO_ROOT) {
   const vocabDir = path.join(repoRoot, VOCAB_DIR_REL);
@@ -200,6 +232,7 @@ export function loadVocabularyCatalog(repoRoot = REPO_ROOT) {
 
     const lines = text.split(/\r?\n/);
     let current = null;
+    let spellKey = null;
 
     const flush = () => {
       if (!current) return;
@@ -234,6 +267,7 @@ export function loadVocabularyCatalog(repoRoot = REPO_ROOT) {
         stages: applies.stages,
         epistemic_tier: current.epistemic_tier,
         how_to_evaluate: current.how_to_evaluate,
+        ...spellSections(current.spell),
       });
       current = null;
     };
@@ -257,15 +291,25 @@ export function loadVocabularyCatalog(repoRoot = REPO_ROOT) {
           applies_to_raw: "",
           epistemic_tier: "",
           how_to_evaluate: "",
+          spell: {},
         };
+        spellKey = null;
         continue;
       }
       if (!current) continue;
-      const bullet = /^-\s+\*\*([^:*]+):\*\*\s*(.+)$/.exec(line);
+      const bullet = /^-\s+\*\*([^:*]+):\*\*\s*(.*)$/.exec(line);
       if (bullet) {
-        const key = FIELD_MAP[bullet[1].trim().toLowerCase()];
-        if (key) current[key] = bullet[2].trim();
+        const label = bullet[1].trim().toLowerCase();
+        const text = bullet[2].trim();
+        const key = FIELD_MAP[label];
+        if (key && text) current[key] = text;
+        spellKey = SPELL_FIELD_MAP[label] || null;
+        if (spellKey) current.spell[spellKey] = { text, items: [] };
+        continue;
       }
+      const sub = /^\s{2,}-\s+(.+)$/.exec(line);
+      if (sub && spellKey) current.spell[spellKey].items.push(sub[1].trim());
+      else if (line.trim()) spellKey = null;
     }
     flush();
   }
@@ -792,6 +836,16 @@ export function formatVocabulary(result) {
       `Epistemic tier: ${m.epistemic_tier}`,
       `How to evaluate: ${m.how_to_evaluate}`
     );
+    // Spell sections are long: print them in full for the top match only, and point to the rest.
+    if (m === result.matches[0]) {
+      if (m.decisions?.length) lines.push("Decisions to make:", ...m.decisions.map((d) => `  - ${d}`));
+      if (m.settings) lines.push(`Settings to tune: ${m.settings}`);
+      if (m.versions?.length) lines.push("Versions to try:", ...m.versions.map((v) => `  - ${v}`));
+      if (m.mistakes) lines.push(`Common mistakes: ${m.mistakes}`);
+      if (m.seen_in) lines.push(`Seen in: ${m.seen_in}`);
+    } else if (m.decisions?.length || m.versions?.length) {
+      lines.push(`Spell sections (decisions, versions to try, seen in): ludic vocab --id ${m.id}`);
+    }
     if (m.context_warning) {
       lines.push(`Context caution: ${m.context_warning}`);
     }
@@ -1055,6 +1109,12 @@ export function composeVocabPrompt(
       sentences.push(
         `Inspect the existing code and engine facilities first, reusing what works and avoiding unrelated refactors. As leads to consider, look at ${leads}.`
       );
+      const questions = lookup.coverage === "strong" ? decisionQuestions(topHit) : [];
+      if (questions.length) {
+        sentences.push(
+          `Before building, settle these choices with me in plain words (from Ludic's ${topHit.id} ${cleanTermName(topHit.term)} entry, which also lists versions to try): ${questions.join(" ")}`
+        );
+      }
       sentences.push(
         "Build or propose the smallest testable version first (or demonstrate 2–3 controlled alternatives via a quick motion sketch or tunable variants) with key timing/feel values exposed as tunable hypotheses rather than hardcoded guesses, verify behavior and edge cases technically, and report what still needs hands-on human playtesting."
       );
