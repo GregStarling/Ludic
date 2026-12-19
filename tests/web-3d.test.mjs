@@ -27,7 +27,7 @@ const VENDORED = ["vendor/three/build/three.module.js", "vendor/three/build/thre
 test("web-3d copies three.js and Rapier, with their licences, into the project's own vendor folder", (t) => {
   assert.ok(SCAFFOLD_TEMPLATES.includes("web-3d"));
   const dir = tmpDir(t);
-  const res = scaffoldToy(dir, { template: "web-3d", name: 'Roll <"Night"> & Co' });
+  const res = scaffoldToy(dir, { template: "web-3d", name: 'Roll <"Night"> & Co $& $$' });
   for (const rel of VENDORED) {
     assert.ok(res.files.includes(rel), `${rel} is listed`);
     const from = path.join(VENDOR_DIR, rel.replace(/^vendor\//, ""));
@@ -59,10 +59,10 @@ test("web-3d copies three.js and Rapier, with their licences, into the project's
   assert.match(page, /aspect-ratio: 16 \/ 9/);
   assert.match(page, /html, body \{[^}]*overflow: hidden/);
   assert.match(page, /Starting the engine…/);
-  assert.match(page, /<title>Roll &lt;&quot;Night&quot;&gt; &amp; Co —/);
+  assert.ok(page.includes("<title>Roll &lt;&quot;Night&quot;&gt; &amp; Co $&amp; $$ —"));
 
   const game = fs.readFileSync(path.join(dir, "game.js"), "utf8");
-  assert.match(game, /const GAME_NAME = "Roll <\\"Night\\"> & Co";/);
+  assert.ok(game.includes('const GAME_NAME = "Roll <\\"Night\\"> & Co $& $$";'));
   assert.match(game, /from "three"/);
   assert.match(game, /ludic\.runGame\(/);
   const rules = fs.readFileSync(path.join(dir, "rules.mjs"), "utf8");
@@ -73,7 +73,7 @@ test("web-3d copies three.js and Rapier, with their licences, into the project's
 
   const { config } = loadTuningConfig(path.join(dir, "ludic", "ludic.tuning.json"));
   assert.equal(validateTuningConfig(config).valid, true);
-  assert.equal(config.game, 'Roll <"Night"> & Co');
+  assert.equal(config.game, 'Roll <"Night"> & Co $& $$');
   assert.deepEqual(Object.keys(config.variants), ["A", "B", "C"]);
   assert.equal(new Set(Object.values(config.variants).map((v) => JSON.stringify(v))).size, 3, "three distinct variants");
 
@@ -144,6 +144,12 @@ test("ludic new starts on web-3d when no template is named, and ludic check is c
   const check = run("check", "--dir", game);
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.equal(JSON.parse(check.stdout).clean, true);
+  // The vendored libraries arrive with asset records; only a person's approval is left for a release.
+  assert.deepEqual(out.scaffold.asset_records, ["vendor/three/", "vendor/rapier/"]);
+  const assets = run("assets-check", "--dir", game);
+  assert.equal(JSON.parse(assets.stdout).status, "passed", assets.stdout + assets.stderr);
+  const release = JSON.parse(run("assets-check", "--dir", game, "--release").stdout);
+  assert.deepEqual(release.problems.flatMap((p) => p.problems), ["nobody approved this version", "nobody approved this version"]);
   const scope = run("scope-check", "--dir", game);
   assert.deepEqual(JSON.parse(scope.stdout).warnings, [], "the starter itself raises no scope warnings");
   assert.equal(run("new", "--dir", path.join(root, "flat"), "--platform", "browser", "--taste-declined", "x", "--template", "web-canvas").status, 0, "the 2D starters still work");
@@ -196,6 +202,18 @@ test("web-3d plays in a real browser: it fits any window, pauses on P, and waits
   assert.equal(played.state.x, pausedAt, "nothing moves while paused");
   played = await host.play({ keys: ["Escape"], ms: 150 });
   assert.equal(played.state.paused, false, "Esc goes on too");
+
+  // Keys typed into a text field, such as Ludic's own panel, stay there and do not play.
+  await host.ask(() => {
+    const field = Object.assign(document.createElement("input"), { id: "typing" });
+    document.body.append(field);
+    field.focus();
+  });
+  const before = played.state.x;
+  played = await host.play({ keys: ["KeyW"], ms: 300 });
+  assert.equal(await host.ask(() => document.getElementById("typing").value), "w");
+  assert.equal(played.state.x, before, "typing W did not roll the ball");
+  await host.ask(() => document.getElementById("typing").remove());
 
   // Roll off the side, then wait: the game stays over until the player presses a key.
   await host.reset(3);

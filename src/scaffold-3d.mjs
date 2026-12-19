@@ -8,6 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { recordAsset } from "./assets.mjs";
+import { getStatePath } from "./state.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const VENDOR_DIR = path.join(REPO_ROOT, "starter", "vendor");
@@ -18,6 +20,12 @@ export const VENDORED_STARTERS = {
 };
 
 export const VENDORED_TEMPLATES = Object.keys(VENDORED_STARTERS);
+
+/** Where each vendored library came from, for the project's asset records (ludic/ASSETS.json). */
+export const VENDORED_LIBRARIES = {
+  three: { package: "three", version: "0.187.0", license: "MIT", author: "three.js authors", files: "build/three.module.js, build/three.core.js" },
+  rapier: { package: "@dimforge/rapier3d-deterministic-compat", version: "0.21.0", license: "Apache-2.0", author: "Dimforge (Sébastien Crozet)", files: "dist/rapier.mjs, as rapier.mjs" },
+};
 
 /** The name the starter files carry until a project gets its own. */
 const STARTER_NAME = "Ludic 3D Toy";
@@ -43,8 +51,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&am
 
 /** Puts the project's name where the starter has its own. */
 function named(rel, content, name) {
-  if (rel === "game.js") return content.replace(`const GAME_NAME = ${JSON.stringify(STARTER_NAME)};`, `const GAME_NAME = ${JSON.stringify(name)};`);
-  if (rel === "index.html") return content.replace(`<title>${STARTER_NAME}`, `<title>${escapeHtml(name)}`);
+  // Function replacers, so a "$" in the name stays a "$".
+  if (rel === "game.js") return content.replace(`const GAME_NAME = ${JSON.stringify(STARTER_NAME)};`, () => `const GAME_NAME = ${JSON.stringify(name)};`);
+  if (rel === "index.html") return content.replace(`<title>${STARTER_NAME}`, () => `<title>${escapeHtml(name)}`);
   if (path.basename(rel) === "ludic.tuning.json") return `${JSON.stringify({ ...JSON.parse(content), game: name }, null, 2)}\n`;
   return content;
 }
@@ -61,4 +70,31 @@ export function buildVendoredEntries(template, name, runtimeJs, sfxJs) {
     { rel: path.join("ludic", "ludic.build.json"), content: '{ "schema_version": "1.0.0", "commit": null }\n' },
     ...vendorEntries(starter.vendor),
   ];
+}
+
+/**
+ * Records the vendored libraries in the project's asset list, so the asset check knows where they came from and
+ * under which licence. A person still approves them before a release. Does nothing outside a Ludic project.
+ */
+export function recordVendoredAssets(projectDir, template) {
+  const starter = VENDORED_STARTERS[template];
+  if (!starter || !fs.existsSync(getStatePath(projectDir))) return [];
+  const recorded = [];
+  for (const name of starter.vendor) {
+    const lib = VENDORED_LIBRARIES[name];
+    try {
+      recordAsset(projectDir, [`vendor/${name}/`], {
+        source: "downloaded",
+        author: lib.author,
+        license: lib.license,
+        license_file: `vendor/${name}/LICENSE`,
+        proof: `https://www.npmjs.com/package/${lib.package}/v/${lib.version}`,
+        notes: `${lib.package} ${lib.version} (${lib.files}), copied by "ludic new" from Ludic's starter/vendor/${name}/.`,
+      });
+      recorded.push(`vendor/${name}/`);
+    } catch (err) {
+      if (!/Nothing was changed, because the records already say this/.test(err.message)) throw err;
+    }
+  }
+  return recorded;
 }

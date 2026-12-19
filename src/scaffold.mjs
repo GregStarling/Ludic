@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { TUNING_GENRE_PRESETS, loadTuningConfig } from "./tuning.mjs";
 import { EXTRA_WEB_TEMPLATES, buildExtraWebEntries } from "./scaffold-kits.mjs";
-import { VENDORED_TEMPLATES, buildVendoredEntries } from "./scaffold-3d.mjs";
+import { VENDORED_TEMPLATES, buildVendoredEntries, recordVendoredAssets } from "./scaffold-3d.mjs";
 import { findTuningFiles } from "./tuning-path.mjs";
 import { findUnreal } from "./unreal.mjs";
 import { createUnrealProject, freeProjectName, unrealProjectName } from "./unreal-project.mjs";
@@ -904,6 +904,7 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
   const hadIgnore = fs.existsSync(path.join(absDir, ".gitignore"));
   const ignored = writeIgnore(absDir, template);
   if (ignored.length) written.push(path.join(absDir, ".gitignore"));
+  const assetRecords = recordVendoredAssets(absDir, template);
 
   return {
     template,
@@ -912,5 +913,6 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
     files: written.map((w) => path.relative(absDir, w)),
     ...(hadIgnore && ignored.length ? { added_to_gitignore: ignored } : {}),
     ...(earlier ? { tuning_moved_from: path.relative(absDir, earlier.file) } : {}),
+    ...(assetRecords.length ? { asset_records: assetRecords } : {}),
   };
 }

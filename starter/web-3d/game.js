@@ -131,7 +131,8 @@ let againTapped = false;
 let pauseTapped = false;
 
 window.addEventListener("keydown", (e) => {
-  if (!ALL_KEYS.includes(e.code)) return;
+  // Typing in a text field, such as Ludic's panel or the tester's questions, is not playing.
+  if (!ALL_KEYS.includes(e.code) || e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
   e.preventDefault(); // arrows and Space must not scroll the page or Studio around it
   if (e.repeat) return;
   keys.add(e.code);
