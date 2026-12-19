@@ -190,6 +190,21 @@ export function createLudicRuntime(options = {}) {
   // Blind A/B state
   let blindState = null;
 
+  // Studio's blind tasting flight (LUDIC-M06). Studio names the slot, never the variant: in the address
+  // (?ludic_blind=2, also when the game is popped out) and in its messages. The game must then not show the variant.
+  let studioSlot = null;
+  const asSlot = (n) => (Number.isInteger(Number(n)) && Number(n) > 0 ? Number(n) : null);
+  if (hasPage && !isRelease) {
+    try {
+      studioSlot = asSlot(new URL(location.href).searchParams.get("ludic_blind"));
+    } catch {
+      // No address to read.
+    }
+  }
+  const inStudioFrame = hasPage && !isRelease && typeof window !== "undefined" && Boolean(window.parent) && window.parent !== window;
+  const restarters = new Set(); // what ludic.onRestart() registered
+  let isSwitching = false; // Studio switched the slot, and the game goes back to its start line
+
   function normalizeTuning(raw) {
     if (raw && raw.params && raw.variants) {
       return JSON.parse(JSON.stringify(raw));
@@ -408,7 +423,7 @@ export function createLudicRuntime(options = {}) {
 
   const describeNow = () => ({
     variant: getActiveVariant(),
-    values: blindState && !blindState.revealed ? null : { ...values },
+    values: hidesVariant() ? null : { ...values },
     paused: isPaused,
     can_drive: Boolean(hooks),
     frame,
@@ -488,8 +503,10 @@ export function createLudicRuntime(options = {}) {
       firstActionSent = false;
       hesitationLoggedForIdle = false;
       lastActionTime = now;
-      evt.reason ??= isStartedByProgram ? "program" : attemptCount === 1 ? "first" : "unknown";
+      evt.reason ??= isSwitching ? "switch" : isStartedByProgram ? "program" : attemptCount === 1 ? "first" : "unknown";
       evt.values = { ...values };
+      // Studio switched to another version: a new start, and no retry of the last one.
+      if (evt.reason === "switch") lastEndTime = null;
       if (lastEndTime !== null) {
         added.unshift({
           type: "retry_start",
@@ -916,6 +933,7 @@ export function createLudicRuntime(options = {}) {
     hooks.reset?.(seed);
     if (isCapture) startCapture();
     else if (!isTicking) requestTick();
+    tellStudio({ ludic: "ready", can_restart: canRestart() });
   }
 
   // --- How well the game runs ---
@@ -1229,7 +1247,8 @@ export function createLudicRuntime(options = {}) {
       return;
     }
     tuning = next;
-    if (isOtherVariant || isGone) {
+    // Studio's restart may have brought the new variant already.
+    if ((isOtherVariant && currentVariant !== (next.active_variant || "default")) || isGone) {
       applyVariant(next.active_variant || "default", "file");
       return;
     }
@@ -1245,9 +1264,12 @@ export function createLudicRuntime(options = {}) {
   // --- The blind test ---
 
   const isBlind = () => Boolean(blindState && !blindState.revealed);
-  /** During a blind test this only says which of the two is being played. */
+  /** Nothing on screen may name the variant: during the overlay's blind test, or in a blind flight of Studio. */
+  const hidesVariant = () => isBlind() || studioSlot !== null;
+  /** During a blind test, and in a blind flight of Studio, this only says which slot is being played, such as "#2". */
   function getActiveVariant() {
-    return isBlind() ? `#${blindState.activeSlot}` : currentVariant;
+    if (isBlind()) return `#${blindState.activeSlot}`;
+    return studioSlot !== null ? `#${studioSlot}` : currentVariant;
   }
 
   function startBlindAB(variantA = "A", variantB = "B") {
@@ -1297,6 +1319,78 @@ export function createLudicRuntime(options = {}) {
     for (const fn of watchers) fn();
     const { slot1, slot2, winner } = blindState;
     return { activeSlot: s, slot1, slot2, revealed: true, winner };
+  }
+
+  // --- In Studio's frame: a slot switch starts at the start line, and Studio learns whether the game hears the keys ---
+
+  /** Tells Studio around the game. Nothing secret goes out: no values, no variant. */
+  function tellStudio(message) {
+    if (!inStudioFrame) return;
+    try {
+      window.parent.postMessage(message, "*");
+    } catch {
+      // Studio is gone.
+    }
+  }
+
+  /** The game can go back to its start line without loading again: through runGame()'s reset, or ludic.onRestart(). */
+  function canRestart() {
+    return Boolean(hooks?.reset) || restarters.size > 0;
+  }
+
+  function setStudioSlot(slot) {
+    const next = asSlot(slot);
+    if (next === studioSlot) return;
+    studioSlot = next;
+    for (const fn of watchers) fn();
+  }
+
+  /**
+   * Studio switched the slot of its flight. The new variant starts at the start line, so the clock and the place of the last
+   * one never carry over. A person asked for it, so the session stays theirs. Without a way to restart, Studio loads the game again.
+   */
+  function restartForStudio({ variant, slot } = {}) {
+    if (isRelease) return { ok: false, reason: "A release build takes no orders." };
+    if (slot !== undefined) setStudioSlot(slot);
+    if (!canRestart()) return { ok: false, reason: "The game has no restart: it calls neither runGame() with reset nor ludic.onRestart()." };
+    if (isBlind()) return { ok: false, reason: "A blind test of the overlay is running." };
+    if (typeof variant === "string" && variant !== currentVariant && !applyVariant(variant, "studio")) return { ok: false, reason: `There is no variant ${variant}.` };
+    isSwitching = true;
+    try {
+      if (hooks?.reset) startLevel(seed, false);
+      for (const fn of restarters) fn({ variant: getActiveVariant() });
+    } catch (err) {
+      return { ok: false, reason: String(err?.message ?? err).slice(0, 300) };
+    } finally {
+      isSwitching = false;
+    }
+    for (const fn of watchers) fn();
+    return { ok: true, frame };
+  }
+
+  if (inStudioFrame) {
+    // Only the page around the game, from this computer or the game's own address, may restart it.
+    const isNear = (origin) => {
+      try {
+        const { hostname } = new URL(origin);
+        return hostname === location.hostname || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname);
+      } catch {
+        return false;
+      }
+    };
+    window.addEventListener("message", (e) => {
+      if (e.source !== window.parent || !isNear(e.origin) || !e.data || typeof e.data !== "object") return;
+      if (e.data.ludic === "restart") {
+        e.source.postMessage({ ludic: "restarted", id: e.data.id ?? null, ...restartForStudio(e.data) }, e.origin);
+      } else if (e.data.ludic === "blind") {
+        setStudioSlot(e.data.slot);
+      }
+    });
+    // Keys go where the focus is. Studio shows a cue while the game does not have it.
+    const sayFocus = () => tellStudio({ ludic: "focus", has: document.hasFocus() });
+    window.addEventListener("focus", sayFocus);
+    window.addEventListener("blur", sayFocus);
+    tellStudio({ ludic: "hello", has: document.hasFocus() });
   }
 
   // --- Pictures ---
@@ -1736,6 +1830,9 @@ export function createLudicRuntime(options = {}) {
 
     function blindTest() {
       const names = ["default", ...Object.keys(tuning.variants || {})];
+      if (!isBlind() && studioSlot !== null) {
+        return [make("p", { text: `Blind flight in Studio: you are playing #${studioSlot}. Which version it is stays hidden until you pick in Studio.`, style: "margin:0;" })];
+      }
       if (isBlind()) {
         const slot = blindState.activeSlot;
         const hasBoth = blindState.played.size === 2;
@@ -1805,7 +1902,7 @@ export function createLudicRuntime(options = {}) {
         : isRefused ? make("div", { text: "Your play is not recorded. To change this, load the page again." })
         : button("Who is playing?", act(async () => { await askTester(); }), "main");
       if (collapsed) return panel.replaceChildren(top, ...(isBot || confirmedAt || isRefused ? [] : [who]));
-      const blind = isBlind();
+      const blind = hidesVariant();
       panel.replaceChildren(...[
         top, statusLine, who,
         ...(blind ? [] : [variantButtons(), ...sliders()]),
@@ -1826,7 +1923,7 @@ export function createLudicRuntime(options = {}) {
         // or the game would play one variant while Studio shows another.
         if (typeof window !== "undefined" && window.parent && window.parent !== window) {
           window.parent.postMessage({ ludic: "slot-key", key: e.key }, "*");
-        } else if (!isBlind()) {
+        } else if (!hidesVariant()) {
           applyVariant("ABC"[e.key - 1], "overlay");
           render();
         }
@@ -1883,7 +1980,18 @@ export function createLudicRuntime(options = {}) {
     loadTuningFromUrl,
     getTuning: () => tuning,
     getActiveVariant,
-    isBlind,
+    /** True during the overlay's blind test and in a blind flight of Studio: then show no variant on screen. */
+    isBlind: hidesVariant,
+    /**
+     * For a game with its own loop: fn takes the game back to its start line, as when Studio switches the slot of a flight.
+     * A game started with runGame() needs none, because its reset does this.
+     */
+    onRestart(fn) {
+      restarters.add(fn);
+      tellStudio({ ludic: "ready", can_restart: true });
+      return () => restarters.delete(fn);
+    },
+    canRestart,
     getParam,
     setParam,
     getValues: () => ({ ...values }),

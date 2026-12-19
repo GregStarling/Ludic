@@ -189,6 +189,7 @@ async function openPlaytable(url) {
     sessionStorage: { getItem: () => null },
     setInterval() {},
     setTimeout,
+    clearTimeout,
     URL,
     Blob,
     console,

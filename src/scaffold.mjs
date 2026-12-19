@@ -365,7 +365,8 @@ function draw() {
   ctx.restore();
 
   const controls = hasWon ? "You made it! Press Space to play again" : "A/D or Arrows to Move | Space to Jump | R to Instant Retry";
-  statusEl.textContent = ludic.isRelease ? controls : \`Variant: \${ludic.getActiveVariant()} | \${controls} | 1/2/3 Variants | F9 HUD\`;
+  // Never the variant: it would unblind a tasting flight (LUDIC-M06).
+  statusEl.textContent = ludic.isRelease ? controls : \`\${controls} | 1/2/3 Variants | F9 HUD\`;
 }
 
 /** What matters to the outcome. Ludic adds the time. */

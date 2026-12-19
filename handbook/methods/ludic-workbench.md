@@ -101,6 +101,14 @@ The overlay shows whether the game is connected to Studio. Play data waits in th
 
 In the overlay, "Blind test" mixes two variants and calls them #1 and #2. Until the vote, the names, values, sliders, notes and variant keys are hidden, and the tester's screen names the variant only after the vote. The play data and the saved moments do name it, so do not show them to the tester. A change to the tuning file during the test reaches the game after the vote. The order comes from the browser's secure random source and not from the game's seed. Both must be played before a vote counts. One vote never names a winner: `ludic playtest-analyze` needs enough votes that chance is an unlikely explanation ([`LUDIC-M12`](play-data.md)).
 
+### Blind Tasting Flights in Studio
+
+Studio's Play room plays the variants as #1, #2 and #3 in an order that it keeps for the whole flight. Three rules keep the comparison fair:
+
+- **Every slot starts at the start line.** A switch to another slot puts the game back at the start of its level, so the clock and the position of one version never carry over into the next. A web game started with `runGame()` does this through its own `reset`. A game with its own loop registers `ludic.onRestart(() => …)` and goes back to its start screen there. A game with neither is loaded again. A restart that a switch causes is recorded with the reason `switch`, so it never counts as a player who chose to play again.
+- **The game must hear the keys.** After a click on a slot, Studio hands the keyboard to the game. Whenever the game does not have it, for example after a click elsewhere in Studio, the play area says "Click the game to give it your keys", and one click there gives them back. While the game loads, the play area says so, because keys pressed then are lost.
+- **Nothing names the variant until the pick.** In a flight, Studio tells the game that it is blind, also in a game opened with Pop out. `ludic.getActiveVariant()` then returns the slot, such as `#2`, the F9 overlay hides the variant buttons, the sliders and the recorder, and Studio's Reveal Labels button is the only way to see the letters. A game must never show the active variant on screen: show nothing, or the slot. The play data still names the variant.
+
 ### What a Game Can Do
 
 A game in Studio runs at an address of its own. It can send play data and pictures, which Studio saves in `ludic/moments/`, at most 300 of them. It can save numbers in the tuning file, for parameters that already exist, within their limits, in a variant that already exists. It cannot change anything else in the project, read what other games sent, or give orders to another game. Its own code can save tuning values without anybody pressing a button, so look at `git diff` after you ran a game that you do not trust.

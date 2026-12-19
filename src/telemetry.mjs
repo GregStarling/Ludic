@@ -77,8 +77,11 @@ export function validatePlaytestBundle(bundle) {
   return { valid: errors.length === 0, errors };
 }
 
-/** Why an attempt started. Older games did not say, and that is never read as the player's choice. */
-const REASONS = ["first", "player", "auto", "program"];
+/**
+ * Why an attempt started. Older games did not say, and that is never read as the player's choice.
+ * "switch" is a new version from the start line, after Studio switched the slot of a blind flight (LUDIC-M06).
+ */
+const REASONS = ["first", "player", "auto", "program", "switch"];
 const reasonOf = (evt) => (REASONS.includes(evt.reason) ? evt.reason : "unknown");
 
 /** The attempts of one session, in order. An attempt is played when the player acted in it at least once. */
@@ -112,7 +115,7 @@ function readAttempts(events) {
  * A restart that the game made itself is "no"; a restart without a reason is "unknown".
  */
 function replayAnswer(attempts) {
-  const again = attempts.slice(1).filter((a) => a.acted !== null);
+  const again = attempts.slice(1).filter((a) => a.acted !== null && a.reason !== "switch");
   if (again.some((a) => a.reason === "player")) return "yes";
   return again.some((a) => a.reason === "unknown") ? "unknown" : "no";
 }
@@ -309,7 +312,7 @@ export function analyzePlaytestBundle(bundle, { genre = "" } = {}) {
       firstActionDeltas.push(Math.max(0, attempt.acted - attempt.ready));
       // Only a failure leads to a retry. The player can act again at once when they restart, or when the game has restarted.
       const before = attempts[i - 1];
-      if (before?.outcome !== "fail") return;
+      if (before?.outcome !== "fail" || attempt.reason === "switch") return;
       if (attempt.reason === "player") playerRestartDeltas.push(Math.max(0, attempt.start - before.end));
       else autoRestartDeltas.push(Math.max(0, attempt.acted - attempt.ready));
     });
