@@ -17,6 +17,8 @@ const SLOT = new RegExp(`(["'\`])${EMPTY_SLOT}\\1`, "g");
 const CODE = /\.(m?js|cjs|html?)$/i;
 /** Files for making the game, which no player needs. */
 const NOT_FOR_PLAYERS = /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig[^/]*\.json|jsconfig\.json|[^/]+\.config\.(m?js|cjs|ts|json)|license[^/]*\.txt)$|\.(test|spec)\.\w+$|(^|\/)(tests?|__tests__)\/|\.md$/i;
+/** The licence of a library copied into vendor/ (LUDIC-M20). Its terms ask that it travel with every copy of the game. */
+const VENDOR_LICENCE = /^vendor\/(.+\/)?(licen[cs]e|copying|notice)(\.(txt|md))?$/i;
 
 function readPackage(root) {
   try {
@@ -50,7 +52,7 @@ export async function make({ root, out, release, from, serve, tools: { source },
   const isPart = (rel) => {
     const name = path.posix.basename(rel);
     if (name === STAMP_FILE || name === DRIVE_FILE || name === TUNING || rel.startsWith("ludic-builds/")) return false;
-    return from !== undefined || !(NOT_FOR_PLAYERS.test(rel) || INSTALLED_PATHS.some((p) => rel === p || rel.startsWith(`${p}/`)));
+    return from !== undefined || VENDOR_LICENCE.test(rel) || !(NOT_FOR_PLAYERS.test(rel) || INSTALLED_PATHS.some((p) => rel === p || rel.startsWith(`${p}/`)));
   };
   if (from !== undefined) {
     const newest = (dir, files) => Math.max(0, ...files.map((f) => fs.statSync(path.join(dir, f)).mtimeMs));
@@ -65,7 +67,7 @@ export async function make({ root, out, release, from, serve, tools: { source },
       refused.push(`${rel} (it is a link to a file outside the project)`);
       continue;
     }
-    const refusal = gameFileRefusal(rel, allowed);
+    const refusal = VENDOR_LICENCE.test(rel) ? null : gameFileRefusal(rel, allowed);
     if (refusal) {
       if (/does not know this type/.test(refusal)) unknown.add(path.extname(rel) || rel);
       else refused.push(rel);
