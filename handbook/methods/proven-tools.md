@@ -28,7 +28,7 @@ This page holds the rules and the defaults tables. The catalog entries live here
 
 A library decides how bodies touch. It does not decide how a hit should feel. That is the creator's taste (`LUDIC-M11`), and the two must be kept apart.
 
-Configure the library to follow the creator's rules, and turn their sentences into tests. In a street racer, one creator said a square hit should leave you at the speed of what you hit. With a physics library, that means making traffic bodies the player cannot push (kinematic) and giving the contact no bounce. A library left at its defaults does something else: two cars of equal mass, one at 120 and one at 80, both end near 100. Both are real choices. Build both and let the creator play them blind (`LUDIC-M06`).
+Configure the library to follow the creator's rules, and turn their sentences into tests (`LUDIC-M23`). In a street racer, one creator said a square hit should leave you at the speed of what you hit. With a physics library, that means making traffic bodies the player cannot push (kinematic) and giving the contact no bounce. A library left at its defaults does something else: two cars of equal mass, one at 120 and one at 80, both end near 100. Both are real choices. Build both and let the creator play them blind (`LUDIC-M06`).
 
 Rules that are not physics stay in game code. A rumble strip that slows you more the longer you stay on it is a rule, not a contact.
 

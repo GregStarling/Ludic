@@ -25,6 +25,7 @@ Test whether manipulating the core interaction feels satisfying before investing
 - [`LUDIC-P10`](../principles/P10-happy-accidents.md) — Preserve happy accidents
 - [`LUDIC-P13`](../principles/P13-separate-creation-from-play.md) — Separate creation from play
 - [`LUDIC-M01`](../methods/ludic-lab.md) — Side-by-side parameter variants
+- [`LUDIC-M23`](../methods/creator-rules.md) — Record each rule the creator states while playing, and turn it into a test
 
 ## 5. Responsibilities (Human vs. AI)
 - **Human:** Plays the toy hands-on, judges kinesthetic/sensory satisfaction, and classifies surprising behaviors.
