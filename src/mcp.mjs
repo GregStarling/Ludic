@@ -162,6 +162,13 @@ const PLAY_TOOLS = [
   },
 ];
 
+const SCENE_PROMPT_OPTIONS = {
+  platform: { type: "string", description: "Target platform, for example browser" },
+  scene: { type: "string", description: "For prompt composition, infer from the brief (auto), specify a recipe such as world, use list for available recipes and targets, or off for vocabulary only" },
+  target: { type: "string", description: "One or two visual target keys, for example harbor,street. Use none to omit atlas references." },
+  minutes: { type: "integer", minimum: 1, description: "Optional work budget in minutes, independent of shot duration" },
+};
+
 export const MCP_TOOLS = [
   {
     name: "ludic_status",
@@ -323,6 +330,7 @@ export const MCP_TOOLS = [
         explore: { type: "boolean", description: "Explore tailored possibilities and inapplicable guardrails for the given profile" },
         index: { type: "boolean", description: "Return a one-line-per-entry index of the whole vocabulary to choose from by meaning (best for feelings and complaints); then open picks by id" },
         as_prompt: { type: "boolean", description: "When true, compose a concise copy-ready AI prompt with matched terms as leads" },
+        ...SCENE_PROMPT_OPTIONS,
         mode: { type: "string", enum: ["auto", "build", "diagnose", "audit", "learn"], description: "Prompt framing mode when as_prompt is true (default auto)" },
         engine: { type: "string", description: "Optional engine name (auto-pulled from ludic/STATE.json when dir is provided)" },
         dir: { type: "string", description: "Optional project directory for read-only genre/engine/stage auto-pull when as_prompt is true" },
@@ -353,11 +361,12 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_prompt",
-    description: "Turn a creator's plain-English game idea or problem into a concise, copy-ready prompt with matched practitioner terms as leads and context guardrails (read-only; auto-pulls genre/engine/stage from ludic/STATE.json when present).",
+    description: "Draft a read-only game prompt from plain English and project context. World briefs include visual targets, an original playable route and checks. Use scene=list to browse the catalog.",
     inputSchema: {
       type: "object",
       properties: {
         query: { type: "string", description: "Plain-English description of what the creator wants or what feels wrong" },
+        ...SCENE_PROMPT_OPTIONS,
         dir: { type: "string", description: "Optional project directory for read-only genre/engine/stage auto-pull" },
         genre: { type: "string", description: "Optional genre override" },
         dimension: { type: "string", enum: ["2d", "3d"], description: "Optional 2D/3D context" },
@@ -367,7 +376,7 @@ export const MCP_TOOLS = [
         mode: { type: "string", enum: ["auto", "build", "diagnose", "audit", "learn"], description: "Prompt framing mode (default auto)" },
         limit: { type: "integer", description: "Maximum matched craft terms to include (default 3)" },
       },
-      required: ["query"],
+      anyOf: [{ required: ["query"] }, { properties: { scene: { const: "list" } }, required: ["scene"] }],
     },
   },
   {
@@ -841,9 +850,10 @@ async function executeTool(name, args = {}, context = {}) {
     }
     case "ludic_gaps":
       return { gaps: listGaps({ all: Boolean(args.all) }) };
+    case "ludic_prompt":
     case "ludic_vocab": {
-      if (args.index) return buildVocabularyIndex({ repoRoot });
-      if (args.as_prompt) {
+      if (name === "ludic_vocab" && args.index) return buildVocabularyIndex({ repoRoot });
+      if (name === "ludic_prompt" || args.as_prompt) {
         return composeVocabPrompt(args.query || "", {
           dir: args.dir || defaultDir,
           genre: args.genre,
@@ -851,6 +861,10 @@ async function executeTool(name, args = {}, context = {}) {
           feeling: args.feeling,
           stage: args.stage,
           engine: args.engine,
+          platform: args.platform,
+          scene: args.scene,
+          target: args.target,
+          minutes: args.minutes,
           mode: args.mode || "auto",
           limit: args.limit,
           repoRoot,
@@ -865,19 +879,6 @@ async function executeTool(name, args = {}, context = {}) {
         stage: args.stage,
         related: args.related,
         explore: Boolean(args.explore),
-        limit: args.limit,
-        repoRoot,
-      });
-    }
-    case "ludic_prompt": {
-      return composeVocabPrompt(args.query || "", {
-        dir: args.dir || defaultDir,
-        genre: args.genre,
-        dimension: args.dimension,
-        feeling: args.feeling,
-        stage: args.stage,
-        engine: args.engine,
-        mode: args.mode || "auto",
         limit: args.limit,
         repoRoot,
       });

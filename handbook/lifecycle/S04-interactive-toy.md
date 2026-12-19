@@ -42,6 +42,7 @@ Test whether manipulating the core interaction feels satisfying before investing
 
 ## 8. Recommended Experiments
 - Compare 2–3 control curves, input latencies, or interaction physics variants using `ludic experiment` before locking parameters.
+- For a world whose appeal depends on place, test a [short route in the actual game camera](../methods/scene-direction.md#make-one-short-route-worth-revisiting). Bring the important sightline, sound, light and surface up to the requested quality there. Keep collision and timing easy to change.
 
 ## 9. Allowed and Deferred Work
 - **Allowed:** Core input/response, camera prototype, essential sound/visual feedback, tuning UI/config.

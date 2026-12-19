@@ -15,6 +15,8 @@
 ## Procedures (Pick the One Matching the User's Need)
 
 ### 1. Plain English → Ready-to-Send Prompt (`/ludic prompt`)
+For a place, look or cinematic, use `ludic prompt "<brief>" --json` first. If `scene` is present, use its assignment in place of the vocabulary search in step 1. Check the match by meaning against `ludic prompt --scene list`. Use `--target none` for the creator's own images. Keep one specific visual property, an original action and the check that would reveal a miss. See scene direction (`handbook/methods/scene-direction.md`, `LUDIC-M21`) and visual targets (`handbook/methods/scene-targets.md`, `LUDIC-M22`). Continue with steps 2–5, preserving the creator's requested mode.
+
 1. Choose the entries from `ludic vocab --index` first, then run `ludic prompt "<user's plain-English description>"` (or MCP `ludic_prompt`, passing `--dimension`, `--mode`, or `--dir` when known). Keyword leads are confidently wrong for some feelings and complaints: if they differ from your index picks, open your picks with `--id` and use those, including their decisions, instead.
 2. If a single material design choice is genuinely ambiguous and changes the outcome, ask **one** short clarifying question and stop before drafting.
 3. Refine the composed prompt cleanly in the user's voice: preserve their outcome, keep the 1–3 strongest practitioner terms as leads, include only the essential context guardrail (especially any 2D/3D/stage misfit caution) and technical-vs.-human verification split, and keep it concise.

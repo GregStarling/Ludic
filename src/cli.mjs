@@ -88,6 +88,7 @@ import { checkFeel, playBotsInGame, replayInGame } from "./play-checks.mjs";
 import { startMcpStdioServer } from "./mcp.mjs";
 import { diagnoseSymptom, formatDiagnosis } from "./diagnose.mjs";
 import { lookupVocabulary, formatVocabulary, composeVocabPrompt, buildVocabularyIndex, formatVocabularyIndex } from "./vocab.mjs";
+import { formatSceneIndex } from "./scene-prompt.mjs";
 import { verifyPlayability } from "./playability.mjs";
 import { compareImagePairs, compareRuns, compareSequences } from "./compare.mjs";
 import { askAboutSpendCap, planGeneration, reserveGeneration, setSpendCap, settleGeneration, spendStatus } from "./spend.mjs";
@@ -329,10 +330,10 @@ Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts 
       Plays a recording again. With --variant it says when and how the run would differ.
   diagnose [<query>] [--discipline TEXT] [--id SYM-XX] [--limit N] [--json]
       Searches the Diagnostic Field Guide (LUDIC-M13) by plain-English symptom, craft discipline, or symptom ID.
-  vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--index] [--prompt] [--mode auto|build|diagnose|audit|learn] [--engine TEXT] [--dir .] [--limit N] [--json]
+  vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--index] [--prompt] [--mode auto|build|diagnose|audit|learn] [--engine TEXT] [--platform TEXT] [--scene KEY] [--target KEY[,KEY]] [--minutes N] [--dir .] [--limit N] [--json]
       Translates plain-English intent or craft terms into decision-oriented vocabulary (LUDIC-V00..V07), explores unknown possibilities, flags inapplicable techniques, prints a one-line-per-entry index for an agent to choose from by meaning (--index), or composes a copy-ready AI prompt (--prompt).
-  prompt <plain-English description> [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--engine TEXT] [--mode auto|build|diagnose|audit|learn] [--dir .] [--limit N] [--json]
-      Shorthand for "ludic vocab --prompt": turns plain-English intent into a concise, copy-ready prompt with practitioner terms as leads, auto-pulling genre/engine/stage from ludic/STATE.json when present.
+  prompt <plain-English description> [--genre TEXT] [--dimension 2d|3d] [--feeling TEXT] [--stage N] [--engine TEXT] [--platform TEXT] [--mode auto|build|diagnose|audit|learn] [--scene KEY] [--target KEY[,KEY]] [--minutes N] [--dir .] [--limit N] [--json]
+      Draft a prompt with project context. Describe a beautiful playable world or use --scene world. See --scene list for assignments and visual targets. Use --scene off to keep vocabulary only.
   verify-play [--spec FILE|JSON] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Verifies reproducible start, intended vs. alternative input divergence, and failure recovery (LUDIC-M09).
   compare [--steps FILE|JSON] [--seed N] [--takes FILE|JSON] [--variant-a NAME] [--variant-b NAME] [--set-a name=number,...] [--set-b name=number,...] [--label-a TEXT] [--label-b TEXT] [--before IMG --after IMG] [--fps N] [--title TEXT] [--evidence-kind KIND] [--establishes TEXT] [--does-not-establish TEXT] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
@@ -1340,15 +1341,19 @@ async function main() {
       else console.log(formatDiagnosis(res));
       break;
     }
+    case "prompt":
     case "vocab": {
       const query = positional.slice(1).join(" ");
+      if (cmd === "vocab" && !flags.prompt && (flags.scene || flags.target || flags.minutes)) {
+        throw new Error("Use ludic vocab --prompt or ludic prompt with scene options.");
+      }
       if (flags.index) {
         const res = buildVocabularyIndex();
         if (flags.json) console.log(JSON.stringify(res, null, 2));
         else console.log(formatVocabularyIndex(res));
         break;
       }
-      if (flags.prompt) {
+      if (cmd === "prompt" || flags.prompt) {
         const res = composeVocabPrompt(query, {
           dir,
           genre: flags.genre,
@@ -1357,11 +1362,14 @@ async function main() {
           stage: flags.stage === undefined ? undefined : Number(flags.stage),
           engine: flags.engine,
           platform: flags.platform,
+          scene: flags.scene,
+          target: flags.target,
+          minutes: flags.minutes,
           mode: flags.mode || "auto",
           limit: flags.limit === undefined ? undefined : Number(flags.limit),
         });
         if (flags.json) console.log(JSON.stringify(res, null, 2));
-        else console.log(res.prompt_text);
+        else console.log(flags.scene === "list" ? formatSceneIndex(res) : res.prompt_text);
         break;
       }
       const res = lookupVocabulary(query, {
@@ -1377,23 +1385,6 @@ async function main() {
       });
       if (flags.json) console.log(JSON.stringify(res, null, 2));
       else console.log(formatVocabulary(res));
-      break;
-    }
-    case "prompt": {
-      const query = positional.slice(1).join(" ");
-      const res = composeVocabPrompt(query, {
-        dir,
-        genre: flags.genre,
-        dimension: flags.dimension,
-        feeling: flags.feeling,
-        stage: flags.stage === undefined ? undefined : Number(flags.stage),
-        engine: flags.engine,
-        platform: flags.platform,
-        mode: flags.mode || "auto",
-        limit: flags.limit === undefined ? undefined : Number(flags.limit),
-      });
-      if (flags.json) console.log(JSON.stringify(res, null, 2));
-      else console.log(res.prompt_text);
       break;
     }
     case "verify-play": {

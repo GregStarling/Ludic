@@ -11,7 +11,7 @@
 | Command | Action & Specialist Reference |
 | :--- | :--- |
 | `/ludic` | Inspect `ludic/STATE.json` (or project files), check drift, recommend next action. |
-| `/ludic new` | Open `ludic-concept`: taste and platform questions first, then `ludic new --platform browser` (or `ludic init` for other platforms; never overwrites existing docs). |
+| `/ludic new` | Open `ludic-concept`. Settle taste and platform first. Use `ludic new --platform browser` for a matching 2D starter. Use `ludic init` for a custom 3D browser world or another platform. Preserve existing work. |
 | `/ludic adopt` | Assess demonstrated maturity (Stages 1–9), run `ludic adopt --stage N`, preserve all existing files. |
 | `/ludic status` | Run `ludic status` and report criteria, evidence gaps, risks, and deferred backlog. |
 | `/ludic next` | Identify highest-value next action within current stage scope and execute if authorized. |
@@ -37,6 +37,7 @@
 | `/ludic taste` | Read `LUDIC-M11`, run `ludic taste`, and note what the user likes, dislikes or overrules with `ludic taste-add`. They confirm it in their own terminal. |
 | `/ludic diagnose` | Read `ludic-diagnose` + `LUDIC-M13`, run `ludic diagnose "<symptom>"` to map complaints to causes and cheap `$0` experiments. |
 | `/ludic prompt` | Read `ludic-vocab` + `LUDIC-V00`, run `ludic prompt "<plain English>"` to compose a concise, practitioner-termed prompt ready to copy or execute on `yes`/`run`. |
+| `/ludic world` | Read `ludic-world`. Help the creator choose what the player will see and do. Use `ludic prompt "<brief>" --scene world --json` for a draft. Respect the requested scope of planning, review or building. |
 | `/ludic vocab` / `/ludic learn` | Read `ludic-vocab` + `LUDIC-V00`, run `ludic vocab` to translate plain English to craft terms, explore possibilities, teach concepts, or draft Mechanic Cards (read-only). |
 | `/ludic verify` | Read `ludic-play` + `LUDIC-M09`, run `ludic verify-play` to test reproducible start, input divergence, and failure recovery. |
 | `/ludic compare` | Read `LUDIC-M17` / `LUDIC-M19`, run `ludic compare` to generate matched 2..N before/after captures or frame-sequence motion sketches with `compare.html`. |
@@ -44,6 +45,9 @@
 | `/ludic spend` | Read `LUDIC-M18`, run `ludic spend` or `ludic spend-plan` (`$0` default cap; only a person raises it via `ludic spend-cap`). |
 
 ## Natural-Language Intent Mapping
+
+- *“I want a beautiful world in the browser”* or *“Help me get this look into my game”* → `/ludic world`. Start with what the player can discover on one real route. For a prompt alone keep it read-only.
+- *“My town looks like boxes”* or *“Why does my world feel empty?”* → `/ludic world` in diagnosis mode. Inspect the player's view and propose a matched experiment before any authorized changes.
 
 - *"Play this game and tell me why it isn't fun"* → `/ludic audit` (try launching & playing first; state clearly if direct play is unavailable).
 - *"What am I missing?"* / *"What would an experienced game designer change?"* → `/ludic audit` + `/ludic gaps`.

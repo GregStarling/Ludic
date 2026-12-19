@@ -75,7 +75,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
 | `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
 
-## Core Methods (`LUDIC-M01`–`LUDIC-M20`)
+## Core Methods (`LUDIC-M01`–`LUDIC-M22`)
 
 | ID | Method | Purpose |
 | :--- | :--- | :--- |
@@ -99,6 +99,8 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M18` | [AI Generation Cost Controls](methods/generation-cost-controls.md) | `$0` default caps, human terminal authorization, pre-flight estimates, caching, and fidelity staging |
 | `LUDIC-M19` | [Motion Sketching & Authored Cinematics](methods/motion-sketching.md) | Low-cost previsualization, seeing-vs.-playing evidence rules, tool selection, and optional authored-sequence workflows |
 | `LUDIC-M20` | [Proven Tools](methods/proven-tools.md) | Start from an open-source library, chosen by where people will play; never a license that stops the creator selling the game |
+| `LUDIC-M21` | [Directing a 3D scene](methods/scene-direction.md) | Help a creator choose the look, build one memorable playable route, compare views and revise within a budget |
+| `LUDIC-M22` | [Visual targets and scene prompt recipes](methods/scene-targets.md) | Choose a reference property, an original action and a test for a world, shot or asset |
 
 ## Proven Tools Catalog (`LUDIC-T01`–`LUDIC-T06`)
 

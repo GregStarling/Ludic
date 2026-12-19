@@ -8,6 +8,8 @@ With an AI coding agent:
 ```
 Your agent first asks one game you love and one you dislike, and why, and where people will play it. Those answers steer every idea it pitches.
 
+If the place itself is the attraction, try *“I want a beautiful harbor town to explore in a browser. Let me see the water for the first time as I round a corner.”* Ludic can help choose the first playable view and a way to test it. [See the world walkthrough](walkthroughs/04-playable-worlds.md).
+
 Or via CLI in any directory (safe & idempotent; never overwrites existing files):
 ```bash
 node /path/to/Ludic/bin/ludic.mjs init --dir /path/to/my-game --name "Ripple" --genre puzzle

@@ -13,6 +13,8 @@ Assets made one at a time, by different people, tools or AI models, drift apart.
 
 ## The Direction Files
 
+If the creator wants a world they can get lost in, start with [one playable route](scene-direction.md#make-one-short-route-worth-revisiting). Connect a [visual target](scene-targets.md) to an action and a view back. Keep the chosen property and the test in the vision until the direction files exist. A style check cannot judge a street's sense of place.
+
 | File | What it holds |
 | :--- | :--- |
 | `ludic/ART.md` | Why the game looks the way it does, and how to recognise an asset that belongs |

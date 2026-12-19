@@ -19,7 +19,7 @@ High-detail art takes time to produce and creates emotional sunk cost, making te
 Games with great feel and primitive visuals regularly out-play visually stunning games with sluggish controls.
 
 ## Practical Applications
-1. Keep Stage 4–5 prototypes in clean geometric silhouettes with high contrast.
+1. Keep Stage 4–5 prototypes in clean geometric silhouettes with high contrast. When the attraction is exploring a beautiful place, [test one memorable view in motion](../methods/scene-direction.md) early. Limit the area while preserving the intended quality of the experience.
 2. Expose acceleration, deceleration, input buffering, coyote time, hitstop, and camera damping in a live tuning config.
 3. Add cheap placeholder audio cues (sine blips, thuds, clicks) early—timing without sound often misleads feel judgments.
 

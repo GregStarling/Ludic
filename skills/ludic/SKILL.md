@@ -5,10 +5,10 @@ description: >-
   audits using the Ludic methodology ("Find the Fun"). Use when the user asks
   to design or evaluate a game, run "/ludic", "$ludic", "/ludic audit", "/ludic
   new", "/ludic adopt", "/ludic ship", "/ludic prompt", "/ludic vocab", "/ludic
-  sketch", or asks
+  sketch", "/ludic world", or asks
   "find the fun", "why isn't my game fun", "audit my game", "what is this
   mechanic called", "turn this into a game prompt", "show me what you mean",
-  "what should I remove from
+  "make a beautiful browser world", "my game world feels empty", "what should I remove from
   this game", "review this against the Ludic Handbook", "build my game", "is my
   game fast enough", "ship my game", or "get my game ready for Steam, itch.io,
   the App Store or Google Play". Do not use for non-game software, UI-only web
@@ -36,6 +36,7 @@ Orchestrates **Create** (9-stage game development), **Audit** (read-only existin
 12. **Reject your own weak work:** For anything judged by feel or look, make several different versions, look at or play each, and reject the weak ones with a reason (`ludic options-new`). In your answer, pass on what `ludic options-recommend` prints, as it is, or say that none is good enough (`LUDIC-M11`).
 13. **Spend $0 on external generation by default:** Never submit a paid external generation request without a human-approved cap (authorized in Ludic Studio's `Judge` room or `ludic spend-cap`). Estimate and check cache reuse first with `ludic spend-plan` and keep `ludic/spend/` private (`LUDIC-M18`).
 14. **Start from proven tools:** Before writing physics, collisions, vehicles or another solved system, use the default open-source library for the platform the creator will ship on, name it so they can opt out, and never choose one whose license stops them selling the game (`LUDIC-M20`). When the catalog has nothing for the need, research one under the same rules, then note it with `ludic gap-add` (a short generic need, never their words) and tell the creator they can share it with `ludic gap-send`, which asks them first.
+15. **When the place is the appeal, show it early.** For a world, exploration or ambitious visual brief, put one route through the intended game camera with the look the creator asked for. Test the reveal, the return and the weakest angle (`LUDIC-M21`). Keep the area small while you test it. Honor explicit 2D, stylized and low-fidelity choices.
 
 ## Orientation Flow (No Arguments: `/ludic`)
 
@@ -53,6 +54,7 @@ Read **only** the reference matching the active request or stage:
 
 - Command table, natural-language mapping, and non-slash fallbacks: [commands-and-routing.md](references/commands-and-routing.md)
 - Stage 1 Discovery, concept validation, vague or over-specified ideas: [ludic-concept.md](references/ludic-concept.md)
+- Creating a memorable game world, choosing a look from examples, or improving a bland browser environment (`/ludic world`) — [ludic-world.md](references/ludic-world.md)
 - Stage 2 Experience design, peak moment, emotional arc, pillars, non-goals: [ludic-experience.md](references/ludic-experience.md)
 - Stage 3 Mechanics design, next-ten-seconds, Three Cs, interaction matrix: [ludic-mechanics.md](references/ludic-mechanics.md)
 - Stage 4 Interactive toy prototyping, greyboxing, deferred production guardrails: [ludic-prototype.md](references/ludic-prototype.md)

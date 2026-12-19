@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "./handbook.mjs";
 import { diagnoseSymptom } from "./diagnose.mjs";
 import { checkIntentConflicts, getProjectIntent } from "./intent.mjs";
+import { resolveScene, sceneIndex, sceneMode, sceneParagraphs } from "./scene-prompt.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VOCAB_DIR_REL = path.join("handbook", "vocabulary");
@@ -1023,11 +1024,15 @@ export function composeVocabPrompt(
     engine,
     platform,
     mode = "auto",
+    scene,
+    target,
+    minutes,
     limit = 3,
     repoRoot = REPO_ROOT,
   } = {}
 ) {
   const trimmedQuery = String(query ?? "").trim();
+  if (scene === "list") return sceneIndex(repoRoot);
   if (!trimmedQuery) {
     throw new Error('Describe what you want or what feels wrong in plain English, e.g. ludic prompt "jumping near ledges feels unfair".');
   }
@@ -1043,8 +1048,10 @@ export function composeVocabPrompt(
     project_name: projectCtx?.name || "",
   };
 
+  // Visual briefs use the scene atlas. Loose vocabulary hits can misread a location as a symptom.
+  const plan = resolveScene(trimmedQuery, resolved, { scene, target, minutes, repoRoot });
   const cap = Math.max(1, Math.min(5, Number(limit) || 3));
-  const lookup = lookupVocabulary(trimmedQuery, {
+  const lookup = plan ? { matches: [] } : lookupVocabulary(trimmedQuery, {
     genre: resolved.genre || undefined,
     dimension: resolved.dimension || undefined,
     feeling: resolved.feeling || undefined,
@@ -1056,14 +1063,18 @@ export function composeVocabPrompt(
 
   // Check raw diagnostic hit score for smart mode inference
   let topSymptom = null;
-  try {
-    const diag = diagnoseSymptom(trimmedQuery, { limit: 1, repoRoot });
-    topSymptom = diag.matches[0] || null;
-  } catch {
-    topSymptom = null;
+  if (!plan) {
+    try {
+      const diag = diagnoseSymptom(trimmedQuery, { limit: 1, repoRoot });
+      topSymptom = diag.matches[0] || null;
+    } catch {
+      topSymptom = null;
+    }
   }
 
-  const effectiveMode = detectPromptMode(trimmedQuery, mode, topSymptom);
+  const effectiveMode = plan && String(mode || "auto").trim().toLowerCase() === "auto"
+    ? sceneMode(trimmedQuery, plan)
+    : detectPromptMode(trimmedQuery, mode, topSymptom);
 
   // Keep only strong leads (or direct curated companions of the #1 match) so short prompts stay tight
   const topHit = lookup.matches[0];
@@ -1106,7 +1117,14 @@ export function composeVocabPrompt(
   const goalSentence = /[.!?]$/.test(trimmedQuery) ? trimmedQuery : `${trimmedQuery}.`;
   sentences.push(contextLine ? `${goalSentence} ${contextLine}` : goalSentence);
 
-  if (!selected.length) {
+  if (plan) {
+    if (resolved.dimension === "2d") {
+      const caution = "Preserve the 2D format. Adapt depth, light and staging to the existing view without introducing a 3D renderer.";
+      guardrails.push(caution);
+      sentences.push(caution);
+    }
+    sentences.push(...sceneParagraphs(trimmedQuery, plan, effectiveMode, resolved));
+  } else if (!selected.length) {
     sentences.push(
       "Inspect the current project and engine facilities first without editing files yet. Unpack what the player should do, see, and decide in the next ten seconds, suggest 2–3 relevant game design terms or approaches with tradeoffs, and ask only the key clarifying question(s) needed before building the smallest testable version."
     );
@@ -1208,7 +1226,10 @@ export function composeVocabPrompt(
     sentences.push(`Guide work against living exemplar "${ex.name}" (${exParts.join("; ")}), and validate the new output individually.`);
   }
 
-  const promptText = sentences.join(" ");
+  if (plan?.work_minutes) {
+    sentences.push(`Work within ${plan.work_minutes} ${plan.work_minutes === 1 ? "minute" : "minutes"}, including review. Report any unfinished work.`);
+  }
+  const promptText = sentences.join(plan ? "\n\n" : " ");
 
   return {
     schema_version: "1.0.0",
@@ -1225,6 +1246,7 @@ export function composeVocabPrompt(
       pulled_from_state: Boolean(projectCtx),
     },
     prompt_text: promptText,
+    ...(plan ? { scene: plan } : {}),
     matched_terms: selected.map((m) => ({
       id: m.id,
       term: m.term,

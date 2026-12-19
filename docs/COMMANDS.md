@@ -40,6 +40,7 @@
 | `/ludic taste` | Show what you like and dislike in games, and record more of it in your own words |
 | `/ludic diagnose` | Map a plain-English complaint to craft vocabulary, root causes, and cheap `$0` experiments (`LUDIC-M13`) |
 | `/ludic prompt` | Turn plain-English intent into a concise, practitioner-termed AI prompt ready to copy or execute on `yes`/`run` (`LUDIC-V00`) |
+| `/ludic world` | Describe a place or show a reference. Get help choosing one playable route, improving its appearance or diagnosing a weak view. [Walkthrough](walkthroughs/04-playable-worlds.md) |
 | `/ludic vocab` / `/ludic learn` | Translate plain-English intent into craft vocabulary, discover tailored possibilities, learn tradeoffs, or draft a Mechanic Card (`LUDIC-V00`) |
 | `/ludic verify` | Prove reproducible starts, divergent input outcomes, and recovery on the real game (`LUDIC-M09`) |
 | `/ludic compare` | Capture matched 2..N takes or motion-sketch sequences and state deltas into a synchronized HTML viewer (`LUDIC-M17`, `LUDIC-M19`) |
@@ -60,6 +61,7 @@
 - *"Get my game ready for Steam"* / *"Ship this game"* → `/ludic ship`
 - *"My jump feels floaty"* / *"Something looks wrong"* → `/ludic diagnose`
 - *"Turn this into a prompt to build"* / *"Describe this in game-dev terms for the AI"* → `/ludic prompt`
+- *“Give my browser world a sense of place”* or *“My harbor looks like boxes”* → `/ludic world`
 - *"What is this mechanic called?"* / *"What possibilities am I not thinking of?"* / *"Teach me game design terms"* → `/ludic vocab`
 - *"Prove this is genuinely playable, not faked"* → `/ludic verify`
 - *"Show before and after side by side"* → `/ludic compare`
@@ -123,7 +125,8 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 | `ludic feel [--save]` | Measure how the real web game answers to inputs, and fail when that changed since the last `--save` |
 | `ludic replay <recording.json> [--variant B]` | Repeat a recorded run, or see what another variant changes in it |
 | `ludic diagnose [<query>] [--discipline TEXT] [--id SYM-XX]` | Search the Diagnostic Field Guide (`LUDIC-M13`) by symptom, discipline, or ID |
-| `ludic prompt "<plain English>" [--genre TEXT] [--dimension 2d\|3d] [--stage N] [--engine TEXT] [--mode auto\|build\|diagnose\|audit\|learn] [--dir .] [--json]` | Turn plain-English intent into a concise copy-ready prompt with matched craft terms as leads, auto-pulling genre/engine/stage from `ludic/STATE.json` read-only |
+| `ludic prompt "<plain English>" [--genre TEXT] [--dimension 2d\|3d] [--stage N] [--engine TEXT] [--platform TEXT] [--mode auto\|build\|diagnose\|audit\|learn] [--dir .] [--json]` | Draft a read-only prompt using project context. Clear world briefs include art direction and a test in the game camera. Other requests use craft vocabulary. |
+| `ludic prompt --scene list` / `ludic prompt "<brief>" --scene KEY [--target KEY[,KEY]] [--minutes N]` | Browse [visual targets and recipes](../handbook/methods/scene-targets.md), specify an assignment such as `world`, or use `off` for vocabulary only. Set `--target none` for your own reference. Minutes limit work time. The same options work with `ludic vocab --prompt`. |
 | `ludic vocab [<query>] [--id VOC-XXX] [--domain TEXT] [--genre TEXT] [--dimension 2d\|3d] [--feeling TEXT] [--stage N] [--related VOC-XXX] [--explore] [--index] [--prompt]` | Search or explore the Game Design & Craft Vocabulary (`LUDIC-V00`–`V07`), surface tradeoffs, flag inapplicable techniques, print a one-line-per-entry index for an agent to choose from (`--index`), or compose a prompt (`--prompt`) |
 | `ludic gap-add --need TEXT [--platform browser\|phone\|computer\|console\|vr\|any] [--kind tool\|spell] [--found NAME --found-url URL --found-license TEXT]` | Note something the proven-tools catalog (`LUDIC-M20`) or the spellbook could not answer, as a short generic need. Kept on this computer (`~/.ludic/gaps.json`) |
 | `ludic gaps [--all]` / `ludic gap-drop <GAP-ID>` | List or drop noted gaps |
