@@ -1,0 +1,209 @@
+// Lesson from the Neon Mile trial: browser games should start on proven tools (three.js and Rapier, LUDIC-M20),
+// with rules that run the same in Node and the browser, and a page that fits Studio's frame from the start.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { openPlay } from "../src/play-host.mjs";
+import { runProjectSimulation } from "../src/project-sim.mjs";
+import { SCAFFOLD_TEMPLATES, scaffoldToy } from "../src/scaffold.mjs";
+import { VENDOR_DIR } from "../src/scaffold-3d.mjs";
+import { gameFileRefusal } from "../src/studio-guard.mjs";
+import { loadTuningConfig, resolveVariantValues, validateTuningConfig } from "../src/tuning.mjs";
+
+const CLI = path.resolve("bin", "ludic.mjs");
+
+function tmpDir(t, prefix = "ludic-web3d-") {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const VENDORED = ["vendor/three/build/three.module.js", "vendor/three/build/three.core.js", "vendor/three/LICENSE", "vendor/rapier/rapier.mjs", "vendor/rapier/LICENSE"];
+
+test("web-3d copies three.js and Rapier, with their licences, into the project's own vendor folder", (t) => {
+  assert.ok(SCAFFOLD_TEMPLATES.includes("web-3d"));
+  const dir = tmpDir(t);
+  const res = scaffoldToy(dir, { template: "web-3d", name: 'Roll <"Night"> & Co' });
+  for (const rel of VENDORED) {
+    assert.ok(res.files.includes(rel), `${rel} is listed`);
+    const from = path.join(VENDOR_DIR, rel.replace(/^vendor\//, ""));
+    assert.ok(fs.readFileSync(path.join(dir, rel)).equals(fs.readFileSync(from)), `${rel} is copied byte for byte`);
+  }
+  assert.match(fs.readFileSync(path.join(dir, "vendor/three/LICENSE"), "utf8"), /The MIT License/);
+  assert.match(fs.readFileSync(path.join(dir, "vendor/rapier/LICENSE"), "utf8"), /Apache License\s+Version 2\.0/);
+  assert.match(fs.readFileSync(path.join(dir, "vendor/three/build/three.core.js"), "utf8"), /const REVISION = '187'/);
+  assert.equal(res.files.filter((f) => f.startsWith("vendor/")).length, VENDORED.length, "only the libraries the template needs");
+
+  // three.js lives in vendor/three/build/, so the project's ignore rules must not hide it from Git.
+  const ignored = fs.readFileSync(path.join(dir, ".gitignore"), "utf8").split("\n");
+  assert.ok(ignored.includes("/build/") && !ignored.includes("build/") && !ignored.includes("dist/"));
+  const hasGit = !spawnSync("git", ["init", "-q"], { cwd: dir }).error;
+  if (hasGit) {
+    const git = spawnSync("git", ["check-ignore", "--no-index", "-q", "vendor/three/build/three.module.js"], { cwd: dir });
+    assert.equal(git.status, 1, "Git does not ignore vendored three.js");
+    fs.rmSync(path.join(dir, ".git"), { recursive: true, force: true });
+  }
+
+  const page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+  const importMap = JSON.parse(page.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(importMap.imports, {
+    three: "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/addons/",
+    rapier: "./vendor/rapier/rapier.mjs",
+  });
+  assert.match(page, /width: min\(960px, 100vw, calc\(\(100vh - 30px\) \* 16 \/ 9\)\)/);
+  assert.match(page, /aspect-ratio: 16 \/ 9/);
+  assert.match(page, /html, body \{[^}]*overflow: hidden/);
+  assert.match(page, /Starting the engine…/);
+  assert.match(page, /<title>Roll &lt;&quot;Night&quot;&gt; &amp; Co —/);
+
+  const game = fs.readFileSync(path.join(dir, "game.js"), "utf8");
+  assert.match(game, /const GAME_NAME = "Roll <\\"Night\\"> & Co";/);
+  assert.match(game, /from "three"/);
+  assert.match(game, /ludic\.runGame\(/);
+  const rules = fs.readFileSync(path.join(dir, "rules.mjs"), "utf8");
+  assert.match(rules, /from "\.\/vendor\/rapier\/rapier\.mjs"/, "rules import Rapier by path, so Node runs them too");
+  assert.deepEqual([...rules.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]), ["./vendor/rapier/rapier.mjs"], "rules need nothing but Rapier");
+  const code = rules.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /three|document|window|Math\.(random|sin|cos|hypot)|Date\.now|performance\.now/, "no browser, clock or chance in the rules");
+
+  const { config } = loadTuningConfig(path.join(dir, "ludic", "ludic.tuning.json"));
+  assert.equal(validateTuningConfig(config).valid, true);
+  assert.equal(config.game, 'Roll <"Night"> & Co');
+  assert.deepEqual(Object.keys(config.variants), ["A", "B", "C"]);
+  assert.equal(new Set(Object.values(config.variants).map((v) => JSON.stringify(v))).size, 3, "three distinct variants");
+
+  assert.throws(() => scaffoldToy(dir, { template: "web-3d" }), /Refusing to overwrite/);
+});
+
+test("the web-3d rules run headless in Node: the same seed and inputs give the same result, also after a reset", async (t) => {
+  const dir = tmpDir(t);
+  scaffoldToy(dir, { template: "web-3d", name: "Same Every Time" });
+  const { config } = loadTuningConfig(path.join(dir, "ludic", "ludic.tuning.json"));
+  const { createWorld, FIXED_DT } = await import(pathToFileURL(path.join(dir, "rules.mjs")).href);
+  const { createGame } = await import(pathToFileURL(path.join(dir, "sim.mjs")).href);
+  assert.equal(FIXED_DT, 1 / 60);
+
+  const trace = (world) => {
+    const out = [];
+    for (let i = 0; i < 420; i += 1) {
+      const events = world.step({ dx: 1, dy: i % 90 < 20 ? 1 : 0, jump: i % 70 === 0 });
+      out.push([world.player.px, world.player.py, world.player.pz, ...events]);
+      if (world.isOver()) break;
+    }
+    return out;
+  };
+  const values = resolveVariantValues(config, "A");
+  const world = createWorld((k, f) => values[k] ?? f);
+  const first = trace(world);
+  world.reset();
+  assert.deepEqual(trace(world), first, "a reset world plays exactly like a new one");
+  assert.deepEqual(trace(createWorld((k, f) => values[k] ?? f)), first);
+  world.dispose();
+
+  // A bot that holds forward and jumps at each edge wins every variant.
+  for (const variant of ["A", "B", "C"]) {
+    const play = (seed) => {
+      const game = createGame(seed, resolveVariantValues(config, variant));
+      const states = [];
+      for (let n = 0; n < 400 && !game.isDone(); n += 1) {
+        const best = game.getLegalActions().reduce((a, b) => (b.scoreHint > a.scoreHint ? b : a));
+        game.step(best);
+        states.push(game.getState());
+      }
+      return { states, result: game.getResult() };
+    };
+    const once = play(11);
+    assert.deepEqual(play(11), once, `variant ${variant}: same seed, same game`);
+    assert.equal(once.result.won, true, `variant ${variant}: a careful bot wins`);
+  }
+
+  // Ludic's own simulator, in its own process, agrees with itself.
+  const runSim = () => runProjectSimulation(path.join(dir, "sim.mjs"), { projectDir: dir, runsPerPersona: 3, maxSteps: 200, seed: 7 });
+  const a = await runSim();
+  const b = await runSim();
+  assert.deepEqual(a.personas, b.personas);
+  assert.equal(a.personas.greedy.wins, 3);
+  assert.equal(a.personas.random.crashes + a.personas.greedy.crashes, 0);
+});
+
+test("ludic new starts on web-3d when no template is named, and ludic check is clean", (t) => {
+  const root = tmpDir(t, "ludic-web3d-new-");
+  const env = { ...process.env, HOME: path.join(root, "home"), LUDIC_TASTE: path.join(root, "taste.json"), LUDIC_GAPS: path.join(root, "gaps.json") };
+  const game = path.join(root, "game");
+  const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env, input: "" });
+  const made = run("new", "--dir", game, "--platform", "browser", "--taste-declined", "testing the starter");
+  assert.equal(made.status, 0, made.stderr);
+  const out = JSON.parse(made.stdout);
+  assert.equal(out.scaffold.template, "web-3d");
+  for (const rel of VENDORED) assert.ok(fs.existsSync(path.join(game, rel)), rel);
+  const check = run("check", "--dir", game);
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.equal(JSON.parse(check.stdout).clean, true);
+  const scope = run("scope-check", "--dir", game);
+  assert.deepEqual(JSON.parse(scope.stdout).warnings, [], "the starter itself raises no scope warnings");
+  assert.equal(run("new", "--dir", path.join(root, "flat"), "--platform", "browser", "--taste-declined", "x", "--template", "web-canvas").status, 0, "the 2D starters still work");
+});
+
+test("Studio and builds serve the licences of vendored libraries", () => {
+  const allowed = { given: [], exts: [], paths: [] };
+  for (const rel of ["vendor/three/LICENSE", "vendor/rapier/LICENSE", "vendor/lib/NOTICE", "vendor/lib/COPYING", "vendor/three/build/three.module.js"]) {
+    assert.equal(gameFileRefusal(rel, allowed), null, rel);
+  }
+  assert.match(gameFileRefusal("vendor/lib/LICENSE.key", allowed), /does not know/);
+  assert.match(gameFileRefusal(".secret/LICENSE", allowed), /hidden/);
+});
+
+test("web-3d plays in a real browser: it fits any window, pauses on P, and waits for the player after a fall", async (t) => {
+  const dir = tmpDir(t);
+  scaffoldToy(dir, { template: "web-3d", name: "Browser Roll" });
+  const host = await openPlay(dir, { seed: 3 });
+  t.after(() => host.close());
+  assert.equal(host.canDrive, true, "the game started and Ludic can drive it");
+  assert.deepEqual(host.errors(), []);
+
+  for (const [width, height] of [[1280, 720], [800, 450], [640, 600], [1600, 500]]) {
+    await host.tell("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    const fit = await host.ask(() => {
+      const stage = document.getElementById("stage").getBoundingClientRect();
+      const page = document.scrollingElement;
+      return {
+        stage: { w: stage.width, h: stage.height, top: stage.top, bottom: stage.bottom, left: stage.left, right: stage.right },
+        scrolls: page.scrollHeight > innerHeight || page.scrollWidth > innerWidth,
+        message: document.getElementById("message").textContent,
+        canvas: Boolean(document.querySelector("#stage canvas")),
+      };
+    });
+    const { stage } = fit;
+    assert.equal(fit.scrolls, false, `${width}×${height}: no page scroll`);
+    assert.ok(stage.left >= 0 && stage.right <= width && stage.top >= 0 && stage.bottom <= height - 29, `${width}×${height}: stage fits with room for the line below (${JSON.stringify(stage)})`);
+    assert.ok(Math.abs(stage.w / stage.h - 16 / 9) < 0.02, `${width}×${height}: 16:9`);
+    assert.ok(stage.w <= 960.5, `${width}×${height}: at most 960 wide`);
+    assert.equal(fit.message, "", "the engine has started");
+    assert.equal(fit.canvas, true);
+  }
+  await host.tell("Emulation.clearDeviceMetricsOverride");
+
+  // P pauses inside the game, with real keys; P again goes on.
+  let played = await host.play({ keys: ["KeyP"], ms: 150 });
+  assert.equal(played.state.paused, true);
+  const pausedAt = played.state.x;
+  played = await host.play({ keys: ["KeyW"], ms: 300 });
+  assert.equal(played.state.x, pausedAt, "nothing moves while paused");
+  played = await host.play({ keys: ["Escape"], ms: 150 });
+  assert.equal(played.state.paused, false, "Esc goes on too");
+
+  // Roll off the side, then wait: the game stays over until the player presses a key.
+  await host.reset(3);
+  played = await host.play({ until: { state: "failed", equals: true }, max_frames: 600, inputs: { move_y: 1 } });
+  assert.equal(played.state.failed, true);
+  played = await host.play({ frames: 240, inputs: {} });
+  assert.equal(played.state.failed, true, "no restart by itself");
+  played = await host.play({ frames: 2, inputs: { jump: 1 } });
+  assert.equal(played.state.failed, false, "Space starts again");
+  assert.deepEqual(host.errors(), []);
+});

@@ -498,12 +498,13 @@
       // Door A: Empty folder Spark picker
       if (xray.mode === "empty_spark") {
         const kits = [
+          { id: "web-3d", name: "3D Roll & Jump (three.js + Rapier)", feel: "Roll push · jump arc · bounce · chase camera", desc: "A real physics world from the first minute: roll, jump the gaps, knock crates aside. The default for new browser games." },
           { id: "web-canvas", name: "Platformer Jump Toy", feel: "Coyote time · jump buffer · gravity arc", desc: "Test responsive jumping, ledge forgiveness, and landing heft across 3 blind feels." },
           { id: "web-top-down", name: "Top-Down Dash Arena", feel: "8-way accel · dash i-frames · hitstop", desc: "Test snappy movement, directional dashing through hazards, and impact pause." },
           { id: "web-physics-toy", name: "Physics Ripple Sandbox", feel: "Wave impulse · water drag · rebound", desc: "Click/tap pond ripples that steer an orb around barriers — calm tactile discovery." },
           { id: "web-tactical-grid", name: "Tactical Grid & Telegraph", feel: "Step tempo · enemy telegraph · knockback", desc: "Turn-based 6×5 tactical board testing readable threats and crisp turn rhythm." },
         ];
-        let pickedKit = "web-canvas";
+        let pickedKit = "web-3d";
         el.innerHTML = `
           <div class="panel">
             <span class="badge accent">Door A · Toy-First Spark</span>
