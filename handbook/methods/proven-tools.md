@@ -53,7 +53,7 @@ Ask this in plain words before choosing any engine or library: on a phone, in a 
 
 | People will play it… | Default route | Why |
 | :--- | :--- | :--- |
-| In a web browser, on any device | Plain JavaScript with Ludic's web starters; three.js for 3D | Nothing to install; phones play it too; fastest to test |
+| In a web browser, on any device | Plain JavaScript with Ludic's web starters; three.js and Rapier for 3D, ready in the [genre starters](#browser-genre-starters) | Nothing to install; phones play it too; fastest to test |
 | As a phone app | Godot | Free, MIT, exports to iOS and Android, no fees |
 | On a computer | Godot; Unreal for high-end 3D | Godot is free; Unreal's rendering suits "killer graphics" |
 | On a console | Unity or Unreal | Console makers supply their kits to these directly; Godot reaches consoles through third-party porting services |
@@ -92,6 +92,20 @@ Art, sound and fonts follow the same rule (`LUDIC-M07`). Never use a "free downl
 3. **Platforms.** Where it runs, and how it gets there (native code, WebAssembly, an engine plugin).
 4. **Alive.** Recent releases and an active issue tracker.
 5. **Documented.** An agent can learn it from its documentation and examples.
+
+## Browser Genre Starters
+
+Three starters begin on the browser defaults instead of hand-written physics: `ludic new --platform browser --template web-racing`, `web-platformer` or `web-top-down-3d`. Each copies three.js (`TOOL-047`, MIT) and Rapier's deterministic 3D build (`TOOL-001`, Apache-2.0), with their licences, into the game's `vendor/` folder. The page loads them through an import map. Nothing comes from npm and there is no build step.
+
+| Starter | What it is | What its three versions ask |
+| :--- | :--- | :--- |
+| `web-racing` | Behind the car on a curving three-lane night road: traffic, roadside poles, rumble strips, checkpoints and a clock. The chase camera never rolls. Traffic is kinematic and contacts have no bounce and no friction, so a square hit leaves you at the other car's speed and a square pole hit stops you. The car's corners are cut back, so a clip glances off. | How the car takes a corner: grips, slides wide, or heavy and fastest flat out. Each version has its own starting clock, so all three are equally fair. |
+| `web-platformer` | Run and jump to a flag, drawn in 3D from the side, on Rapier's character controller. Coyote time, jump buffering and a short hop when the key is let go are rules in `rules.mjs`. | How a jump feels: snappy, floaty, or heavy. |
+| `web-top-down-3d` | Cross an arena past patrolling guards and dash through a laser fence. You slide along walls, and Rapier's sensors report what touches you. The older `web-top-down` keeps its hand-written movement. | How moving and dashing feel: tight, weighty, or slippery. |
+
+**Why the platformer is 3D from the side.** All three starters share one pair of libraries, both proven in a real game. Rapier's 3D character controller handles the platformer's collisions, and a side camera gives the 2D view. Rapier 2D would mean a second physics build that no Ludic game has used yet. A flat 2D platformer with hand-written rules is still `web-canvas`.
+
+**Built for Ludic's checks.** Each starter's `rules.mjs` imports only Rapier, by a relative path, because Node has no import map. Bots, tests and the drive file therefore play exactly the rules the page plays. `sim.mjs` holds a driver that knows the level (`driverChoice`), and Ludic's greedy bot follows it. `ludic sim` wins with it on all three versions, and `ludic/drive.json` wins the first version in the browser. After changing the level, change the driver to suit it, then record a new drive with `node sim.mjs drive > ludic/drive.json`. The page scales to fit Studio at 16:9, says "Starting the engine…" while it loads, pauses on P or Esc, waits for Enter after a win or a loss, and never shows which version is playing, so blind rounds stay blind.
 
 Each entry records the date it was checked. Recheck any entry more than a year old before relying on it.
 

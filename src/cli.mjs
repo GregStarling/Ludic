@@ -212,7 +212,7 @@ const HELP = `Ludic v${getLudicVersion()} (https://ludic.design)
 Usage: ludic <command> [options]
 
 Playtable Quick Start (Porcelain):
-  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
+  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|web-racing|web-platformer|web-top-down-3d] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
       Toy-first setup: progressive init + curated 3-variant starter kit ready for a Blind Tasting Flight.
   xray [--dir .] [--live] [--studio] [--port 4173] [--json]
       Strictly read-only X-Ray of any existing game folder (writes zero files to the game).
@@ -292,7 +292,7 @@ Evaluation & Audits:
   scope-check [--dir .] [--json]
 
 Workbench (Runtime, Lab, Sim, Telemetry & Studio):
-  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
+  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|web-racing|web-platformer|web-top-down-3d|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
   build-stamp [--dir .]
       Only for builds that "ludic build" cannot make. Run it right before, so their play data names the game version.
   checkpoint --label TEXT [--dir .]
@@ -555,7 +555,7 @@ async function main() {
       }
       const template = flags.template || "web-canvas";
       const name = flags.name || path.basename(path.resolve(dir)) || "Ludic Toy";
-      const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+      const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy", "web-racing": "racing", "web-platformer": "platformer", "web-top-down-3d": "action" };
       const { report } = initProject(dir, {
         name,
         genre: flags.genre || genreMap[template] || "unspecified",

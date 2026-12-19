@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "seed": 7,
+  "steps": [
+    {"frames":102,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":54,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":36,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":48,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":48,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":96,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":30,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"frames":36,"inputs":{"move":1}},
+    {"frames":24,"inputs":{"move":1,"jump":1}},
+    {"until":"win","max_frames":216,"inputs":{"move":1}}
+  ]
+}
