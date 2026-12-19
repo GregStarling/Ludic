@@ -267,7 +267,7 @@ The Creator's Rules (their sentences about how this game must behave, each check
       Ties a rule to a node test in the game. The earlier check stays in the history.
   rules [--all] [--json] [--dir .]
   rules-check [<RULE-ID>...] [--timeout SECONDS] [--json] [--dir .]
-      Runs each linked check with node --test. Fails when a confirmed rule's test fails, is skipped or no longer exists.
+      Runs each linked check with Node's test runner. Fails when a confirmed rule's test fails, is skipped or no longer exists.
 
 Bar for Great (what players must do for this game to count as great):
   bar [--json] [--dir .]

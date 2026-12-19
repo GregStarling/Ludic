@@ -12,14 +12,16 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { GROUP_OPTIONS, watchGroup } from "./child-group.mjs";
 import { requirePerson } from "./person.mjs";
-import { withProjectLock, writeJsonAtomic } from "./store.mjs";
+import { withProjectLock, writeFileAtomic, writeJsonAtomic } from "./store.mjs";
 
 export const RULES_FILE = path.join("ludic", "RULES.json");
-const RESULTS_FILE = path.join("ludic", ".rules-check.json");
-const REPORTER = fileURLToPath(new URL("./rules-reporter.mjs", import.meta.url));
+/** The last results on this computer. Git leaves the folder out, so a check run never changes the project. */
+const RESULTS_DIR = path.join("ludic", "rules-check");
+const RESULTS_FILE = path.join(RESULTS_DIR, "last.json");
+const RESULTS_IGNORE = "# The last \"ludic rules-check\" results on this computer. Rerun it instead of sharing them (LUDIC-M23).\n*\n";
+const REPORTER = new URL("./rules-reporter.mjs", import.meta.url).href;
 const WORDS_MAX = 1000;
 const DEFAULT_TIMEOUT_MS = 120_000;
 /** Results that mean the game does not keep a rule, or that Ludic could not show it does. */
@@ -255,10 +257,11 @@ export function judgeRun(check, { out, err = "", timedOut = false }) {
   const ran = tests.filter((e) => !e.skip && !e.todo);
   const failed = ran.filter((e) => !e.passed);
   if (failed.length) return { status: "failed", message: failed.map((e) => `${e.name}: ${e.message || "failed"}`).join("; ") };
+  const skippedHere = tests.filter((e) => (e.skip || e.todo) && (!check.test || e.name === check.test));
+  if (!check.test && skippedHere.length) return { status: "skipped", message: `${skippedHere.map((e) => e.name).join("; ")} ${skippedHere.length === 1 ? "is" : "are"} marked skip or todo, so the file does not check the whole rule.` };
   if (broken && !ran.length) return { status: "failed", message: `The test file did not run: ${broken.message || err.trim().split("\n").at(-1) || "it failed to load"}` };
   if (!ran.length) {
-    const skipped = tests.some((e) => (e.skip || e.todo) && (!check.test || e.name === check.test));
-    if (skipped) return { status: "skipped", message: "The test is marked skip or todo, so it does not check the rule." };
+    if (skippedHere.length) return { status: "skipped", message: "The test is marked skip or todo, so it does not check the rule." };
     return { status: "missing", message: check.test ? `No test named "${check.test}" ran in ${check.file}.` : `No test ran in ${check.file}.` };
   }
   return { status: "passed", message: `${ran.length} test${ran.length === 1 ? "" : "s"} passed.` };
@@ -298,6 +301,9 @@ export async function checkRules(dir, { ids = [], timeoutMs = DEFAULT_TIMEOUT_MS
 function saveResults(dir, results) {
   if (!fs.existsSync(path.join(path.resolve(dir), "ludic"))) return;
   withProjectLock(dir, () => {
+    const folder = path.join(path.resolve(dir), RESULTS_DIR);
+    fs.mkdirSync(folder, { recursive: true });
+    if (!fs.existsSync(path.join(folder, ".gitignore"))) writeFileAtomic(path.join(folder, ".gitignore"), RESULTS_IGNORE);
     const saved = loadResults(dir);
     for (const r of results) saved[r.id] = { status: r.status, message: r.message, check: r.check, at: r.at };
     writeJsonAtomic(resultsPath(dir), { results: saved });
@@ -309,7 +315,8 @@ export function listRules(dir, { all = false } = {}) {
   const last = loadResults(dir);
   return loadRules(dir).rules
     .filter((r) => all || r.status !== "retired")
-    .map((r) => ({ ...r, standing: ruleStanding(r), last_check: r.check ? last[r.id] ?? null : null }));
+    // A result counts only for the check that produced it: after a relink, the new check has not run yet.
+    .map((r) => ({ ...r, standing: ruleStanding(r), last_check: r.check && last[r.id]?.check === describeCheck(r.check) ? last[r.id] : null }));
 }
 
 const STANDING_NOTE = {
@@ -321,11 +328,11 @@ const STANDING_NOTE = {
 export function describeRule(rule, result = rule.last_check) {
   const outcome = !rule.check ? "unchecked" : result ? `${result.status}${result.at ? ` (${result.at.slice(0, 10)})` : ""}` : "not run yet";
   const head = `${rule.id} · ${STANDING_NOTE[rule.standing] ?? `confirmed by ${rule.confirmed?.name ?? "the creator"}`} · ${outcome}`;
-  const checkChanges = (rule.history ?? []).filter((h) => h.change === "check").length;
+  const relinks = (rule.history ?? []).filter((h) => h.change === "check" && h.from !== "none yet").length;
   return [
     head,
     `  "${rule.words}"`,
-    `  check: ${describeCheck(rule.check)}${checkChanges > 1 ? ` (relinked ${checkChanges - 1} time${checkChanges === 2 ? "" : "s"}; see the history)` : ""}`,
+    `  check: ${describeCheck(rule.check)}${relinks ? ` (relinked ${relinks} time${relinks === 1 ? "" : "s"}; see the history)` : ""}`,
     ...(result && FAILING.has(result.status) ? [`  ${result.message}`] : []),
   ].join("\n");
 }

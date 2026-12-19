@@ -135,12 +135,12 @@ test("a test file that does not load, a deleted file and a slow check all fail",
   const game = makeGame();
   try {
     fs.writeFileSync(path.join(game.dir, "tests", "broken.test.mjs"), 'import "./nothing-here.mjs";\n');
-    fs.writeFileSync(path.join(game.dir, "tests", "slow.test.mjs"), 'import test from "node:test";\ntest("slow", () => new Promise((r) => setTimeout(r, 20000)));\n');
+    fs.writeFileSync(path.join(game.dir, "tests", "slow.test.mjs"), 'import test from "node:test";\ntest("slow", () => new Promise((r) => setTimeout(r, 60000)));\n');
     const broken = addRule(game.dir, { words: "broken file", check: "tests/broken.test.mjs" }, person).id;
     const slow = addRule(game.dir, { words: "slow", check: "tests/slow.test.mjs#slow" }, person).id;
     const gone = addRule(game.dir, { words: "gone", check: FILE }, person).id;
     fs.rmSync(path.join(game.dir, FILE));
-    const run = await checkRules(game.dir, { timeoutMs: 3000 });
+    const run = await checkRules(game.dir, { timeoutMs: 10000 });
     const by = Object.fromEntries(run.results.map((r) => [r.id, r]));
     assert.equal(by[broken].status, "failed");
     assert.match(by[broken].message, /did not run/);
@@ -350,6 +350,31 @@ test("MCP: agents list rules, record the creator's words as waiting, link checks
     const status = await call("ludic_status", {});
     assert.equal(status.creator_rules.rules, 1);
     assert.deepEqual(status.creator_rules.failing_at_last_check, []);
+  } finally {
+    game.cleanup();
+  }
+});
+
+test("a result belongs to the check that produced it, and a skip in a whole-file check is no pass", async () => {
+  const game = makeGame();
+  try {
+    fs.writeFileSync(path.join(game.dir, "tests", "edge.test.mjs"), 'import test from "node:test";\ntest("drag grows", () => {});\ntest.skip("drag at 2 s", () => {});\n');
+    const id = addRule(game.dir, { words: "120 into 80 ends at 80", check: `${FILE}#120 into 80 ends at 80` }, person).id;
+    await checkRules(game.dir);
+    assert.equal(listRules(game.dir)[0].last_check.status, "passed");
+    linkCheck(game.dir, id, `${FILE}#a glance keeps most of your speed`);
+    assert.equal(listRules(game.dir)[0].last_check, null, "the new check has not run, so the old pass is not shown");
+    assert.match(rulesStatusLine(game.dir), /1 not checked yet/);
+
+    linkCheck(game.dir, id, "tests/edge.test.mjs");
+    const run = await checkRules(game.dir);
+    assert.equal(run.results[0].status, "skipped");
+    assert.match(run.results[0].message, /drag at 2 s/);
+    assert.equal(run.ok, false);
+
+    const folder = path.join(game.dir, "ludic", "rules-check");
+    assert.ok(fs.existsSync(path.join(folder, "last.json")));
+    assert.match(fs.readFileSync(path.join(folder, ".gitignore"), "utf8"), /^\*$/m, "Git leaves the last results out");
   } finally {
     game.cleanup();
   }
