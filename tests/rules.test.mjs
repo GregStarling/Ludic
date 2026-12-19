@@ -9,6 +9,11 @@ import { runRulesCommand } from "../src/rules-cli.mjs";
 import { handleMcpRequest } from "../src/mcp.mjs";
 import { initProject } from "../src/state.mjs";
 
+// The MCP tools run in this process, so it gets a temp home too: no test reads or writes the real ~/.ludic.
+const FILE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "ludic-rules-home-"));
+Object.assign(process.env, { HOME: FILE_HOME, USERPROFILE: FILE_HOME, LUDIC_TASTE: path.join(FILE_HOME, "taste.json"), LUDIC_GAPS: path.join(FILE_HOME, "gaps.json") });
+test.after(() => fs.rmSync(FILE_HOME, { recursive: true, force: true }));
+
 const CLI = path.resolve("bin/ludic.mjs");
 const person = { name: "Creator", at: new Date().toISOString(), via: "terminal" };
 
@@ -161,6 +166,29 @@ test("judging a run needs a matching test, not just a clean exit", () => {
   assert.equal(judgeRun(check, { out: [line({ passed: true, name: "x", nesting: 1 }), line({ passed: true, name: "group", suite: true })].join("\n") }).status, "passed", "a nested test matched by its full name");
   assert.equal(judgeRun(check, { out: line({ passed: true, name: check.test, todo: true }) }).status, "skipped");
   assert.equal(judgeRun(check, { out: "", timedOut: true }).status, "timed out");
+  assert.equal(judgeRun(check, { out: line({ passed: true, name: check.test }), code: 1 }).status, "failed", "an error exit is never a pass");
+  assert.equal(judgeRun(check, { out: [line({ started: true, name: check.test }), line({ passed: true, name: check.test })].join("\n"), code: 0 }).status, "passed");
+});
+
+test("a file that breaks or stops after a passing test does not pass", async () => {
+  const game = makeGame();
+  try {
+    const write = (name, body) => fs.writeFileSync(path.join(game.dir, "tests", name), `import test from "node:test";\nimport assert from "node:assert/strict";\n${body}`);
+    write("throws.test.mjs", 'test("kept", () => {});\nawait new Promise((r) => setTimeout(r, 20));\nthrow new Error("broke after the test");\n');
+    write("exit-code.test.mjs", 'test("kept", () => {});\nprocess.exitCode = 1;\n');
+    write("exits.test.mjs", 'test("kept", () => {});\nsetTimeout(() => process.exit(0), 0);\ntest("the real rule", async () => { await new Promise((r) => setTimeout(r, 200)); assert.fail("never kept"); });\n');
+    const ids = Object.fromEntries(["throws", "exit-code", "exits"].map((name) => [name, addRule(game.dir, { words: `rule in ${name}`, check: `tests/${name}.test.mjs` }, person).id]));
+    const run = await checkRules(game.dir, { timeoutMs: 30000 });
+    const by = Object.fromEntries(run.results.map((r) => [r.id, r]));
+    assert.equal(by[ids.throws].status, "failed", by[ids.throws].message);
+    assert.match(by[ids.throws].message, /failed after its tests/);
+    assert.equal(by[ids["exit-code"]].status, "failed", by[ids["exit-code"]].message);
+    assert.equal(by[ids.exits].status, "failed", by[ids.exits].message);
+    assert.match(by[ids.exits].message, /the real rule started but never finished/);
+    assert.equal(run.ok, false);
+  } finally {
+    game.cleanup();
+  }
 });
 
 test("words change only by the creator, and nothing leaves the history", () => {
