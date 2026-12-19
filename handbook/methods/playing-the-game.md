@@ -73,12 +73,26 @@ A recording is also a drive file. Copy a good one to `ludic/drive.json` and ever
 | `random` | Presses things without a plan | How often luck wins, and which inputs cause an error |
 | `search` | Goes back to the places it has seen least and tries something new from there | Whether the level can be won at all, with the inputs that win it |
 | `script` | Plays `ludic/drive.json`, if there is one | Whether the known good run still works |
+| The game's own | Plays by rules the game gives it, such as "change lanes away from the next car" | Whether a player who knows the game can finish a long level, with the inputs that win it |
 
-The command fails when the game reports an error, and then gives the inputs that lead to it. It also fails when no bot wins. That means that either the level is impossible or the search was too short, so try `--seconds 120` before you change the level. One try ends after 60 seconds of play in the game. For a longer level, set `--run-seconds`.
+The command fails when the game reports an error, and then gives the inputs that lead to it. It also fails when no bot wins. That means that either the level is impossible or the search was too short, so try `--seconds 120`, or give the game a bot of its own (below), before you change the level. One try ends after 60 seconds of play in the game. For a longer level, set `--run-seconds`.
 
 Bots know the actions from `runGame({ actions: { move: [-1, 0, 1], jump: [0, 1] } })`. They tell places apart by what `state()` returns, so a state without the player's position leaves them blind. A quick win by `search` does not mean that a level is easy. It tries thousands of inputs that no person would.
 
 `ludic sim` is different: it runs a model of the rules. Use it for balance over many rounds, and `play-bots` for the game itself.
+
+### The game's own bots
+
+`search` knows nothing about the game, and every try starts again at the beginning of the level. On a long level, such as a 50-second race, it can search for minutes without reaching the end. A short rule written by someone who knows the game finishes it at once. Write that rule beside the game's rules, in the same file that runs in Node and in the browser, and give it to `runGame()` under a name:
+
+```js
+import { pickLane } from "./sim.mjs";
+ludic.runGame({ step, reset, state, draw, readInputs, actions, bots: { lanes: (state, rng) => ({ steer: pickLane(state) }) } });
+```
+
+A bot gets the state of every step, and a random number source of its own, and returns the inputs for that step as numbers or true/false. `ludic play-bots` lets each such bot play up to `--runs` times, all of them together for at most `--seconds` after each has played once, and counts the wins. Its first win is `way_to_win`, a drive file that plays the same way again. When the game's bot has won, the search is left out unless `--policies` names it. `--policies lanes` plays only that bot. A game that gives bots but no `actions` is played by its bots alone, because `random` and `search` need the actions. An error inside the bot is reported as the bot's, not the game's.
+
+A bot that wins proves that the level can be finished by someone who plays well. It does not show how hard the level is for a person, and a bot that plays perfectly can hide a level that is too easy. Use its win rate on each variant as a first comparison, and let people decide.
 
 ## How the Game Feels, in Numbers
 

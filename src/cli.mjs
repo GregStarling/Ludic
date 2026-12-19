@@ -118,6 +118,7 @@ import { addGap, listGaps, describeGap, askAboutSending, sendGap, dropGap, gapsF
 import { STORES, prepareStore } from "./stores.mjs";
 import { runLiveXray, runXray } from "./xray.mjs";
 import { runPlayableCritic } from "./playable-critic.mjs";
+import { checkpointReadyNote, makeCheckpointReady } from "./new-project-git.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -325,7 +326,7 @@ Workbench (Runtime, Lab, Sim, Telemetry & Studio):
   playtest-ingest <bundle.json> [--observer NAME] [--hypothesis TEXT] [--contradicts-ai] [--dir .]
   playtest-task [<PT-ID>] [--findings TEXT] [--observation TEXT]... [--diagnosis TEXT]... [--preference TEXT]... [--proposed-change TEXT]... [--scene TEXT] [--state TEXT] [--inputs TEXT] [--moment FILE] [--expected TEXT] [--max-attempts N] [--variable TEXT] [--context TEXT] [--dir .] [--json]
   intent [--dir .] [--json]
-  intent-set [--experience TEXT] [--arc TEXT] [--anti-feeling TEXT]... [--not-this-game TEXT]... [--append] [--dir .]
+  intent-set [--hook TEXT] [--riskiest TEXT] [--experience TEXT] [--arc TEXT] [--anti-feeling TEXT]... [--not-this-game TEXT]... [--append] [--dir .]
   intent-add --title TEXT --statement TEXT [--kind pillar|intentional_departure|non_goal|open_exploration] [--status protected|negotiable|unresolved] [--rationale TEXT] [--not-a-bug TEXT] [--dir .]
   intent-update <INT-ID> [--status protected|negotiable|unresolved|revised] [--kind KIND] [--title TEXT] [--statement TEXT] [--rationale TEXT] [--not-a-bug TEXT] [--reason TEXT] [--dir .]
   intent-check [<proposed change text>] [--proposal TEXT] [--dir .] [--json]
@@ -337,7 +338,7 @@ Workbench (Runtime, Lab, Sim, Telemetry & Studio):
 Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts as play by a bot):
   play [--steps FILE|'[...]'] [--look each|last|none] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Plays steps like those in ludic/drive.json and saves a picture and the state after each. Without steps it only looks.
-  play-bots [--policies random,search] [--runs 30] [--seconds 20] [--run-seconds 60] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+  play-bots [--policies random,search,<game's own bots>] [--runs 30] [--seconds 20] [--run-seconds 60] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Bots play the game itself. Fails when none can win or the game reports an error.
   feel [--save] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Measures how the game answers to inputs. Fails when that changed since the last --save.
@@ -596,6 +597,7 @@ async function main() {
         saveState(dir, state);
       }
       console.log(JSON.stringify({ mode: "toy_first", init: report, scaffold, next: `Run "ludic open --dir ${path.resolve(dir)}" to open the Blind Tasting Flight in Playtable Studio.` }, null, 2));
+      console.error(checkpointReadyNote(makeCheckpointReady(dir)));
       if (flags.studio) await launchStudio(dir);
       break;
     }
@@ -710,6 +712,8 @@ async function main() {
     }
     case "intent-set": {
       const { intent } = setProjectIntent(dir, {
+        hook: flags.hook,
+        riskiest_assumption: flags.riskiest,
         player_experience: flags.experience,
         emotional_arc: flags.arc,
         anti_feelings: flags["anti-feeling"],

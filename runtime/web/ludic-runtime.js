@@ -734,6 +734,8 @@ export function createLudicRuntime(options = {}) {
    * Lets a program try things out without touching the session: nothing that happens is recorded as play.
    * work gets run(plan, { values, trace }), which plays from the start of the level and says what happened.
    * plan.draw_every draws every so many steps and at the end, so errors in the drawing are found too.
+   * Instead of steps, plan.decide(state) may choose the inputs of each step, for up to plan.max_frames steps.
+   * The result then holds the steps it chose, which play the same way again.
    * Afterwards the level starts again with the values from before.
    */
   function rehearse(work) {
@@ -749,10 +751,21 @@ export function createLudicRuntime(options = {}) {
       startLevel(plan.seed ?? before.seed);
       const atStart = rehearsal.length;
       const states = trace ? [state()] : null;
+      const decide = typeof plan.decide === "function" ? plan.decide : null;
+      const chosen = decide ? [] : null;
+      let isDeciding = false;
+      const choose = () => {
+        isDeciding = true;
+        const inputs = { ...(decide(state()) ?? {}) };
+        isDeciding = false;
+        addInputs(chosen, inputs);
+        return inputs;
+      };
       let error = null;
       try {
-        play: for (const { frames, inputs = {} } of plan.steps) {
+        play: for (const { frames, inputs: given = {} } of decide ? [{ frames: plan.max_frames ?? 0 }] : plan.steps) {
           for (let i = 0; i < frames; i += 1) {
+            const inputs = decide ? choose() : given;
             playStep(inputs);
             states?.push(state());
             if (plan.draw_every && frame % plan.draw_every === 0) hooks.draw?.();
@@ -761,12 +774,12 @@ export function createLudicRuntime(options = {}) {
         }
         if (plan.draw_every) hooks.draw?.();
       } catch (err) {
-        error = { message: String(err?.message ?? err).slice(0, 300), where: placeOf(err?.stack), frame };
+        error = { message: String(err?.message ?? err).slice(0, 300), where: placeOf(err?.stack), frame, ...(isDeciding ? { in_bot: true } : {}) };
       }
       return describe();
 
       function describe() {
-        return { state: state(), frames: frame, events: rehearsal, error, ...(trace ? { states } : {}) };
+        return { state: state(), frames: frame, events: rehearsal, error, ...(trace ? { states } : {}), ...(chosen ? { steps: chosen } : {}) };
       }
     };
     try {
@@ -906,10 +919,13 @@ export function createLudicRuntime(options = {}) {
   /**
    * Runs the game: step(inputs) moves it on by 1/60 s, reset(seed) starts the level, draw() shows it,
    * readInputs() turns keys into actions, state() returns what matters to the outcome, and actions lists the values
-   * that each action can have, for programs that play.
+   * that each action can have, for programs that play. bots names the game's own players, such as
+   * { lanes: (state, rng) => inputs }, which "ludic play-bots" lets play besides its own (LUDIC-M09).
    */
   function runGame(game) {
     if (typeof game?.step !== "function") throw new Error("runGame needs a function named step.");
+    const notBots = Object.entries(game.bots ?? {}).filter(([name, bot]) => typeof bot !== "function" || !/^[A-Za-z][\w-]*$/.test(name) || ["random", "search", "script"].includes(name));
+    if (notBots.length) throw new Error(`runGame's bots must be functions (state, rng) => inputs, each under a name of its own other than random, search or script: ${notBots.map(([name]) => name).join(", ")}.`);
     hooks = game;
     isLoaded = true;
     lastTick = performance.now();
@@ -1868,6 +1884,8 @@ export function createLudicRuntime(options = {}) {
     getActions: () => ({ ...(hooks?.actions ?? Object.fromEntries(Object.keys(hooks?.readInputs?.() ?? {}).map((k) => [k, [-1, 0, 1]]))) }),
     /** The names of the inputs that step() gets, from the list of actions and from the game's own keys. */
     getInputNames: () => [...new Set([...Object.keys(hooks?.actions ?? {}), ...Object.keys(hooks?.readInputs?.() ?? {})])],
+    /** The game's own bots, by name: functions (state, rng) => inputs that runGame() was given. */
+    getBots: () => ({ ...(hooks?.bots ?? {}) }),
     getEvents: (from = 0) => events.slice(from).map((e) => ({ ...e })),
     getErrors: () => errorList.map((e) => ({ ...e })),
     runGame,

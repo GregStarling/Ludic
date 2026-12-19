@@ -190,6 +190,7 @@
       "type": ["object", "null"],
       "description": "Optional structured creative intent: player experience, non-goals, protected commitments, intentional departures, and negotiable/unresolved areas.",
       "properties": {
+        "hook": { "type": "string" },
         "player_experience": { "type": "string" },
         "emotional_arc": { "type": "string" },
         "anti_feelings": { "type": "array", "items": { "type": "string" } },

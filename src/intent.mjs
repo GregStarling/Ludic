@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getLudicDir, loadState, updateState } from "./state.mjs";
+import { writeFileAtomic } from "./store.mjs";
 
 export const INTENT_KINDS = ["pillar", "intentional_departure", "non_goal", "open_exploration"];
 export const INTENT_STATUSES = ["protected", "negotiable", "unresolved", "revised"];
@@ -98,6 +99,7 @@ function cleanList(value) {
 
 export function emptyIntent() {
   return {
+    hook: "",
     player_experience: "",
     emotional_arc: "",
     anti_feelings: [],
@@ -137,13 +139,15 @@ export function parseVisionFallback(projectDir) {
         .map((l) => l.replace(/^\s*(?:[-*]|\d+\.)\s*/, "").trim())
         .filter((l) => l && !isPlaceholder(l) && !/^\*\*[^*]+:\*\*\s*$/.test(l));
     };
+    const hook = field("One-line hook");
     const primaryFeelings = field("Primary feelings");
     const anti = field("Anti-feelings");
     const nonGoals = sectionItems("Explicit Non-Goals");
     const pillars = sectionItems("Design Pillars");
-    if (!primaryFeelings && !anti && !nonGoals.length && !pillars.length) return null;
+    if (!hook && !primaryFeelings && !anti && !nonGoals.length && !pillars.length) return null;
     return {
       source: "VISION.md",
+      hook,
       player_experience: primaryFeelings,
       anti_feelings: anti ? cleanList(anti.split(",")) : [],
       not_this_game: nonGoals,
@@ -164,6 +168,7 @@ export function getProjectIntent(projectDir, state = null) {
   const vision = projectDir ? parseVisionFallback(projectDir) : null;
 
   const base = emptyIntent();
+  const hook = String(stored?.hook ?? "").trim() || vision?.hook || "";
   const player_experience = String(stored?.player_experience ?? "").trim() || vision?.player_experience || "";
   const emotional_arc = String(stored?.emotional_arc ?? "").trim();
   const anti_feelings = stored?.anti_feelings?.length ? [...stored.anti_feelings] : (vision?.anti_feelings || []);
@@ -178,14 +183,16 @@ export function getProjectIntent(projectDir, state = null) {
 
   const hasStructured = Boolean(
     stored &&
-      (stored.player_experience ||
+      (stored.hook ||
+        stored.player_experience ||
         stored.emotional_arc ||
         stored.anti_feelings?.length ||
         stored.not_this_game?.length ||
         commitments.length)
   );
   const hasAny = Boolean(
-    player_experience ||
+    hook ||
+      player_experience ||
       emotional_arc ||
       anti_feelings.length ||
       not_this_game.length ||
@@ -196,6 +203,8 @@ export function getProjectIntent(projectDir, state = null) {
 
   return {
     ...base,
+    hook,
+    riskiest_assumption: knownRisk(st?.handoff?.riskiest_assumption),
     player_experience,
     emotional_arc,
     anti_feelings,
@@ -214,15 +223,41 @@ export function getProjectIntent(projectDir, state = null) {
   };
 }
 
-/** Updates top-level creative intent framing in STATE.json. */
+/** The placeholder that a new project starts with is not an assumption anyone named. */
+const knownRisk = (text) => {
+  const risk = String(text ?? "").trim();
+  return /^Unidentified\b/.test(risk) ? "" : risk;
+};
+
+const HOOK_LINE = /^(\s*[-*]\s*\*\*One-line hook:\*\*)[^\n]*$/im;
+
+/** Writes the hook into VISION.md too, where people read it, when the file has its line. */
+function writeVisionHook(projectDir, hook) {
+  const file = path.join(getLudicDir(projectDir), "VISION.md");
+  if (!hook || !fs.existsSync(file)) return false;
+  const text = fs.readFileSync(file, "utf8");
+  if (!HOOK_LINE.test(text)) return false;
+  const next = text.replace(HOOK_LINE, (_, label) => `${label} ${hook.replace(/\s+/g, " ")}`);
+  if (next !== text) writeFileAtomic(file, next);
+  return true;
+}
+
+/**
+ * Updates top-level creative intent framing in STATE.json. The riskiest assumption is kept where the handoff
+ * reads it (handoff.riskiest_assumption), so there is only one copy.
+ */
 export function setProjectIntent(
   projectDir,
-  { player_experience, emotional_arc, anti_feelings, not_this_game, append = false } = {}
+  { hook, riskiest_assumption, player_experience, emotional_arc, anti_feelings, not_this_game, append = false } = {}
 ) {
-  return updateState(projectDir, (state) => {
+  const risk = riskiest_assumption === undefined ? undefined : String(riskiest_assumption ?? "").trim();
+  if (risk === "") throw new Error('Name the riskiest assumption in a sentence, for example --riskiest "players will race a clock without a rival".');
+  const result = updateState(projectDir, (state) => {
     const cur = state.intent && typeof state.intent === "object"
       ? { ...emptyIntent(), ...state.intent }
       : emptyIntent();
+    if (hook !== undefined) cur.hook = String(hook ?? "").trim();
+    if (risk !== undefined) state.handoff = { ...state.handoff, riskiest_assumption: risk, updated_at: new Date().toISOString() };
     if (player_experience !== undefined) cur.player_experience = String(player_experience ?? "").trim();
     if (emotional_arc !== undefined) cur.emotional_arc = String(emotional_arc ?? "").trim();
     if (anti_feelings !== undefined) {
@@ -237,6 +272,8 @@ export function setProjectIntent(
     state.intent = cur;
     return { state, intent: getProjectIntent(projectDir, state) };
   });
+  if (hook && writeVisionHook(projectDir, String(hook).trim())) result.vision_updated = true;
+  return result;
 }
 
 /** Adds a structured creative commitment, intentional departure, non-goal, or open exploration item. */
@@ -513,6 +550,7 @@ export function intentHandoffLines(projectDir, state) {
   const intent = getProjectIntent(projectDir, state);
   if (!intent.has_intent) return [];
   const lines = ["## Creative Intent & Protected Commitments", ""];
+  if (intent.hook) lines.push(`- **Hook:** ${intent.hook}`);
   if (intent.player_experience) lines.push(`- **Target Player Experience:** ${intent.player_experience}`);
   if (intent.emotional_arc) lines.push(`- **Emotional Arc:** ${intent.emotional_arc}`);
   if (intent.anti_feelings.length) lines.push(`- **Anti-Feelings (Avoid):** ${intent.anti_feelings.join("; ")}`);
