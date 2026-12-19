@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recordAsset } from "./assets.mjs";
 import { getStatePath } from "./state.mjs";
+import { GENRE_STARTERS } from "./scaffold-genres.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const VENDOR_DIR = path.join(REPO_ROOT, "starter", "vendor");
@@ -77,7 +78,8 @@ export function buildVendoredEntries(template, name, runtimeJs, sfxJs) {
  * under which licence. A person still approves them before a release. Does nothing outside a Ludic project.
  */
 export function recordVendoredAssets(projectDir, template) {
-  const starter = VENDORED_STARTERS[template];
+  // The genre starters (scaffold-genres.mjs) copy the same libraries, so they get the same records.
+  const starter = VENDORED_STARTERS[template] ?? GENRE_STARTERS[template];
   if (!starter || !fs.existsSync(getStatePath(projectDir))) return [];
   const recorded = [];
   for (const name of starter.vendor) {

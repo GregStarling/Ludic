@@ -269,7 +269,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_scaffold_toy",
-    description: "Create a Stage 4 greybox interactive toy starter. The Unreal ones are 3D and need Unreal Engine 5 on this computer.",
+    description: "Create a Stage 4 greybox interactive toy starter. web-racing, web-platformer and web-top-down-3d are 3D browser starters on three.js and Rapier (LUDIC-M20). The Unreal ones are 3D and need Unreal Engine 5 on this computer.",
     inputSchema: {
       type: "object",
       properties: {

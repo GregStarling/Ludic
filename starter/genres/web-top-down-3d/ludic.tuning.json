@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "game": "__GAME_NAME__",
+  "active_variant": "A",
+  "params": {
+    "moveSpeed": { "label": "Move Speed", "group": "Movement", "min": 2, "max": 15, "step": 0.25, "default": 7, "unit": "m/s" },
+    "acceleration": { "label": "Acceleration", "group": "Movement", "min": 5, "max": 200, "step": 1, "default": 50, "unit": "m/s^2" },
+    "deceleration": { "label": "Deceleration (low slides)", "group": "Movement", "min": 2, "max": 200, "step": 1, "default": 50, "unit": "m/s^2" },
+    "dashSpeed": { "label": "Dash Speed", "group": "Dash", "min": 8, "max": 40, "step": 0.5, "default": 20, "unit": "m/s" },
+    "dashFrames": { "label": "Dash Length", "group": "Dash", "min": 3, "max": 30, "step": 1, "default": 10, "unit": "frames" },
+    "dashCooldownFrames": { "label": "Dash Cooldown", "group": "Dash", "min": 0, "max": 120, "step": 1, "default": 30, "unit": "frames" },
+    "guardSpeed": { "label": "Guard Speed", "group": "Guards", "min": 1, "max": 12, "step": 0.25, "default": 5, "unit": "m/s" }
+  },
+  "variants": {
+    "A": { "moveSpeed": 7.5, "acceleration": 120, "deceleration": 120, "dashSpeed": 22, "dashFrames": 10, "dashCooldownFrames": 24 },
+    "B": { "moveSpeed": 6, "acceleration": 22, "deceleration": 26, "dashSpeed": 16, "dashFrames": 15, "dashCooldownFrames": 60 },
+    "C": { "moveSpeed": 9, "acceleration": 40, "deceleration": 7, "dashSpeed": 26, "dashFrames": 9, "dashCooldownFrames": 30 }
+  }
+}

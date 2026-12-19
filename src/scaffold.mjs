@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from "node:util";
 import { TUNING_GENRE_PRESETS, loadTuningConfig } from "./tuning.mjs";
 import { EXTRA_WEB_TEMPLATES, buildExtraWebEntries } from "./scaffold-kits.mjs";
 import { VENDORED_TEMPLATES, buildVendoredEntries, recordVendoredAssets } from "./scaffold-3d.mjs";
+import { GENRE_TEMPLATES, buildGenreEntries } from "./scaffold-genres.mjs";
 import { findTuningFiles } from "./tuning-path.mjs";
 import { findUnreal } from "./unreal.mjs";
 import { createUnrealProject, freeProjectName, unrealProjectName } from "./unreal-project.mjs";
@@ -24,7 +25,7 @@ const UNREAL_STARTERS = {
   "unreal-first-person": { preset: "first-person", epic: "TP_FirstPerson" },
 };
 
-export const SCAFFOLD_TEMPLATES = ["web-canvas", ...EXTRA_WEB_TEMPLATES, ...VENDORED_TEMPLATES, "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
+export const SCAFFOLD_TEMPLATES = ["web-canvas", ...EXTRA_WEB_TEMPLATES, ...VENDORED_TEMPLATES, ...GENRE_TEMPLATES, "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
 
 /** Files each engine makes again by itself, which do not belong in version control. */
 const GITIGNORES = {
@@ -33,7 +34,7 @@ const GITIGNORES = {
   "web-physics-toy": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
   "web-tactical-grid": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
   // Anchored, because vendor/three/build/ holds three.js itself.
-  "web-3d": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  ...Object.fromEntries(["web-3d", ...GENRE_TEMPLATES].map((t) => [t, ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"]])),
   godot: ["ludic.build.json", ".godot/", ".import/", "export/", "build/", "*.translation", ".DS_Store"],
   unity: [
     "ludic.build.json", "ludic.build.json.meta", "/[Ll]ibrary/", "/[Tt]emp/", "/[Oo]bj/", "/[Bb]uild/", "/[Bb]uilds/", "/[Ll]ogs/", "/[Uu]ser[Ss]ettings/",
@@ -867,6 +868,10 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
     const runtimeJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-runtime.js"), "utf8");
     const sfxJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-sfx.js"), "utf8");
     entries = buildVendoredEntries(template, name, runtimeJs, sfxJs);
+  } else if (GENRE_TEMPLATES.includes(template)) {
+    const runtimeJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-runtime.js"), "utf8");
+    const sfxJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-sfx.js"), "utf8");
+    entries = buildGenreEntries(template, name, runtimeJs, sfxJs);
   } else if (template === "godot") {
     entries = buildGodotFiles(name);
   } else if (template === "unity") {
