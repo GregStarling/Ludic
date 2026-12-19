@@ -27,15 +27,18 @@ const UNREAL_STARTERS = {
 
 export const SCAFFOLD_TEMPLATES = ["web-canvas", ...EXTRA_WEB_TEMPLATES, ...VENDORED_TEMPLATES, ...GENRE_TEMPLATES, "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
 
-/** Files each engine makes again by itself, which do not belong in version control. */
+/**
+ * Files each engine makes again by itself, which do not belong in version control.
+ * /build/ is anchored, because vendor/three/build/ holds three.js, in the game and in Ludic's own copy in .ludic/.
+ */
 const GITIGNORES = {
-  "web-canvas": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  "web-top-down": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  "web-physics-toy": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  "web-tactical-grid": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  // Anchored, because vendor/three/build/ holds three.js itself.
-  ...Object.fromEntries(["web-3d", ...GENRE_TEMPLATES].map((t) => [t, ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"]])),
-  godot: ["ludic.build.json", ".godot/", ".import/", "export/", "build/", "*.translation", ".DS_Store"],
+  "web-canvas": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  "web-top-down": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  "web-physics-toy": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  "web-tactical-grid": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  // The last rule keeps three.js even when the folder's own .gitignore already leaves out every build/ folder.
+  ...Object.fromEntries(["web-3d", ...GENRE_TEMPLATES].map((t) => [t, ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store", "!/vendor/three/build/"]])),
+  godot: ["ludic.build.json", ".godot/", ".import/", "export/", "/build/", "*.translation", ".DS_Store"],
   unity: [
     "ludic.build.json", "ludic.build.json.meta", "/[Ll]ibrary/", "/[Tt]emp/", "/[Oo]bj/", "/[Bb]uild/", "/[Bb]uilds/", "/[Ll]ogs/", "/[Uu]ser[Ss]ettings/",
     "/[Mm]emoryCaptures/", "*.csproj", "*.sln", "*.slnx", ".vs/", ".idea/", ".DS_Store",
