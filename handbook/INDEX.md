@@ -75,7 +75,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
 | `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
 
-## Core Methods (`LUDIC-M01`–`LUDIC-M20`)
+## Core Methods (`LUDIC-M01`–`LUDIC-M23`)
 
 | ID | Method | Purpose |
 | :--- | :--- | :--- |

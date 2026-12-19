@@ -238,10 +238,13 @@ function runOne(dir, check, timeoutMs) {
   });
 }
 
-/** What one run says about one rule: passed, failed, missing, skipped or timed out. */
-export function judgeRun(check, { out, err = "", timedOut = false }) {
+/**
+ * What one run says about one rule: passed, failed, missing, skipped or timed out. `code` is node --test's exit
+ * code when known; a run that exits with an error never passes.
+ */
+export function judgeRun(check, { out, err = "", timedOut = false, code = null }) {
   if (timedOut) return { status: "timed out", message: "The check did not finish in time." };
-  const events = out.split("\n").flatMap((line) => {
+  const lines = out.split("\n").flatMap((line) => {
     try {
       const event = JSON.parse(line);
       return event?.ludic_rule_event ? [event] : [];
@@ -249,6 +252,7 @@ export function judgeRun(check, { out, err = "", timedOut = false }) {
       return [];
     }
   });
+  const events = lines.filter((e) => !e.started);
   // node --test reports the file itself as a test, named as it was given, which passes when nothing in it matched.
   const named = new Set([check.file, check.file.split("/").join(path.sep), path.basename(check.file)]);
   const isFile = (e) => e.nesting === 0 && named.has(e.name) && path.basename(e.file ?? "") === path.basename(check.file);
@@ -257,13 +261,25 @@ export function judgeRun(check, { out, err = "", timedOut = false }) {
   const ran = tests.filter((e) => !e.skip && !e.todo);
   const failed = ran.filter((e) => !e.passed);
   if (failed.length) return { status: "failed", message: failed.map((e) => `${e.name}: ${e.message || "failed"}`).join("; ") };
+  // The file itself failed: it threw or set an error exit after its tests, so it does not show the rule holds.
+  if (broken) return { status: "failed", message: `The test file ${ran.length ? "failed after its tests" : "did not run"}: ${broken.message || err.trim().split("\n").at(-1) || "it failed to load"}` };
+  // A test that began but never reported was cut short, for example by the file exiting early.
+  const finished = new Map();
+  const key = (e) => `${e.file}\u0000${e.nesting}\u0000${e.name}`;
+  for (const e of events) finished.set(key(e), (finished.get(key(e)) ?? 0) + 1);
+  const cut = lines.filter((e) => e.started && !isFile(e)).filter((e) => {
+    const left = finished.get(key(e)) ?? 0;
+    if (left > 0) finished.set(key(e), left - 1);
+    return left === 0;
+  });
+  if (cut.length) return { status: "failed", message: `${cut.map((e) => e.name).join("; ")} started but never finished: the test file stopped early.` };
   const skippedHere = tests.filter((e) => (e.skip || e.todo) && (!check.test || e.name === check.test));
   if (!check.test && skippedHere.length) return { status: "skipped", message: `${skippedHere.map((e) => e.name).join("; ")} ${skippedHere.length === 1 ? "is" : "are"} marked skip or todo, so the file does not check the whole rule.` };
-  if (broken && !ran.length) return { status: "failed", message: `The test file did not run: ${broken.message || err.trim().split("\n").at(-1) || "it failed to load"}` };
   if (!ran.length) {
     if (skippedHere.length) return { status: "skipped", message: "The test is marked skip or todo, so it does not check the rule." };
     return { status: "missing", message: check.test ? `No test named "${check.test}" ran in ${check.file}.` : `No test ran in ${check.file}.` };
   }
+  if (typeof code === "number" && code !== 0) return { status: "failed", message: `The test run ended with exit code ${code}: ${err.trim().split("\n").at(-1) || "see node --test for why"}.` };
   return { status: "passed", message: `${ran.length} test${ran.length === 1 ? "" : "s"} passed.` };
 }
 
