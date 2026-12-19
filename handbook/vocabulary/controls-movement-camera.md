@@ -204,7 +204,7 @@ How player intent turns into responsive motion, spatial perception, and physical
 - **Fits best:** Action, platformers (usually kinematic hero + selective physics props), physics puzzles, vehicles, and interactive toys.
 - **Avoid / counterproductive when:** Using full rigid-body physics for a snappy platformer character (often causes awkward bounces and edge snags) or running expensive CCD/mesh colliders on every static prop.
 - **Tradeoffs & risks:** Visual shapes often need simpler, slightly forgiving colliders; separate collision layers prevent pickups or particles from blocking movement; test physics at fixed timesteps (`VOC-059`).
-- **Related & alternatives:** `VOC-009` (Corner Correction), `VOC-059` (Fixed Timestep), `SYM-06`, `SYM-08`.
+- **Related & alternatives:** `VOC-009` (Corner Correction), `VOC-059` (Fixed Timestep), `SYM-06`, `SYM-08`. Proven libraries by platform: `LUDIC-M20`.
 - **Applies to:** `dimension: 2d, 3d` | `genres: platformer, action, puzzle, simulation, racing, sandbox` | `feelings: precise, powerful, delighted` | `stages: 4, 5, 8`
 - **Epistemic tier:** Established craft (e.g., Godot *Physics introduction*, Unity/Unreal character controller docs).
 - **How to evaluate:** Technical: visualize collider wireframes, test high-speed impacts and layer filtering at 30 and 60 fps (`ludic verify-play`). Human: verify physical contacts match visual expectations.
@@ -218,7 +218,7 @@ How player intent turns into responsive motion, spatial perception, and physical
 - **Fits best:** Racing, kart/arcade driving, vehicle traversal, and stunt/delivery games.
 - **Avoid / counterproductive when:** Adding a 120 Hz tire-and-suspension simulation when a 4-parameter arcade curve delivers the intended toy feel faster and more predictably (treat high-rate spring sims as specialized vehicle-sim examples, not defaults).
 - **Tradeoffs & risks:** Realistic tire physics can punish keyboard/gamepad players without steering assists; arcade drift needs clear entry, counter-steer, and recovery cues so players never spin out mysteriously.
-- **Related & alternatives:** `VOC-004` (Momentum & Friction), `VOC-011` (Camera Look-Ahead), `VOC-033` (Risk/Reward).
+- **Related & alternatives:** `VOC-004` (Momentum & Friction), `VOC-011` (Camera Look-Ahead), `VOC-033` (Risk/Reward). Proven vehicle libraries by platform: `LUDIC-M20`.
 - **Applies to:** `dimension: 2d, 3d` | `genres: racing, action, simulation, sandbox` | `feelings: powerful, precise, tense, delighted` | `stages: 3, 4, 5`
 - **Epistemic tier:** Practitioner heuristic (separate tire/suspension spring frequency examples are project-specific anecdotes, not universal requirements).
 - **How to evaluate:** Technical: test broad corner, tight corner, recovery, and keyboard vs. gamepad curves on the same test track (`ludic compare`). Human: ask players which handling profile feels controllable and joyful, not which looks most realistic.

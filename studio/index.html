@@ -549,17 +549,38 @@
 
       // Setup Blind Tasting Flight slots from A/B/C variants
       const variantKeys = hasTuning ? Object.keys(cfg.variants || {}) : [];
+      // The blind order lasts for the whole flight: a reload must not reshuffle it, or "#1" would mean
+      // a different variant before and after. Changed variants start a new flight with a new order.
+      const flightKey = hasTuning ? `ludic-blind:${cfg.game || ""}:${JSON.stringify(cfg.variants || {})}` : null;
+      const saveFlight = () => {
+        try { if (flightKey) localStorage.setItem(flightKey, JSON.stringify({ order: blindOrder, played: [...playedSlots], flight_id: activeFlightId })); } catch {}
+      };
       if (hasTuning && blindOrder.length !== variantKeys.length) {
-        blindOrder = [...variantKeys];
-        // Fisher-Yates shuffle for genuine blind order
-        for (let i = blindOrder.length - 1; i > 0; i -= 1) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [blindOrder[i], blindOrder[j]] = [blindOrder[j], blindOrder[i]];
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(flightKey) || "null"); } catch {}
+        if (saved && Array.isArray(saved.order) && saved.order.length === variantKeys.length && variantKeys.every((k) => saved.order.includes(k))) {
+          blindOrder = saved.order;
+          playedSlots = new Set(Array.isArray(saved.played) ? saved.played : []);
+          activeFlightId = saved.flight_id || null;
+        } else {
+          blindOrder = [...variantKeys];
+          // Fisher-Yates shuffle for genuine blind order
+          for (let i = blindOrder.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [blindOrder[i], blindOrder[j]] = [blindOrder[j], blindOrder[i]];
+          }
+          playedSlots = new Set();
+          activeFlightId = null;
+          // A new flight: forget this game's earlier flights.
+          try {
+            const prefix = `ludic-blind:${cfg.game || ""}:`;
+            for (const k of Object.keys(localStorage)) if (k.startsWith(prefix) && k !== flightKey) localStorage.removeItem(k);
+          } catch {}
         }
         const curIdx = blindOrder.indexOf(cfg.active_variant);
         activeSlotIdx = curIdx >= 0 ? curIdx : 0;
-        playedSlots = new Set([activeSlotIdx]);
-        activeFlightId = null;
+        playedSlots.add(activeSlotIdx);
+        saveFlight();
       }
 
       const tierBanner = xray.mode === "existing_audit"
@@ -621,7 +642,7 @@
                   ` : ""}
                 </div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                  ${gameUrl ? `<a class="btn ghost" href="${gameUrl}" target="_blank" rel="noopener">Pop out ↗</a>` : ""}
+                  ${gameUrl ? `<a class="btn ghost" href="${gameUrl}?studio=${encodeURIComponent(location.origin)}" target="_blank" rel="noopener">Pop out ↗</a>` : ""}
                   <span id="live-game-actions"></span>
                 </div>
               </div>
@@ -656,7 +677,11 @@
           await api("/api/tuning", nextCfg);
           const frame = document.getElementById("play-iframe");
           const games = await api("/api/games").catch(() => []);
-          if (frame && !games.some((g) => g.follows_file)) frame.src = gameUrl;
+          if (frame && !games.some((g) => g.follows_file)) {
+            // A reloaded frame loses focus; give it back once, only when it really reloads.
+            frame.addEventListener("load", () => frame.focus(), { once: true });
+            frame.src = gameUrl;
+          }
         });
         return saving;
       };
@@ -665,6 +690,7 @@
         if (!hasTuning || idx < 0 || idx >= blindOrder.length) return;
         activeSlotIdx = idx;
         playedSlots.add(idx);
+        saveFlight();
         cfg.active_variant = blindOrder[idx];
         try {
           await saveTuning(cfg);
@@ -678,6 +704,8 @@
           const pickBtn = document.getElementById("pick-winner-btn");
           if (pickBtn) pickBtn.textContent = `Pick ${blindMode ? `#${activeSlotIdx + 1}` : `Variant ${blindOrder[activeSlotIdx]}`} as Winner`;
           renderSlidersPanel();
+          // Hand the keyboard back to the game: after a click on a slot button, keys would go to Studio, not the game.
+          document.getElementById("play-iframe")?.focus();
         } catch (err) { showNotice(err.message); }
       }
 
@@ -695,7 +723,7 @@
         const guess = blindOrder.includes(cfg.active_variant) ? cfg.active_variant : blindOrder[0];
         flightCommitPending = true;
         api("/api/calibration/commit", { about: "feel", variants: blindOrder, predicted_variant: guess })
-          .then((c) => { activeFlightId = c.flight_id; })
+          .then((c) => { activeFlightId = c.flight_id; saveFlight(); })
           .catch(() => {})
           .finally(() => { flightCommitPending = false; });
       }
@@ -806,6 +834,7 @@
             const res = await api("/api/tasting/pick", { variant: chosenVariant, reason, about: "feel", flight_id: activeFlightId, confirm_name: confirm.confirm_name }, { humanEvent: confirm.event });
             blindMode = false;
             activeFlightId = null;
+            try { localStorage.removeItem(flightKey); } catch {}
             const calMsg = res.calibration ? ` · AI prediction: ${res.calibration.hit ? "HIT" : `missed (guessed ${res.calibration.predicted_variant})`}` : "";
             showNotice(`Promoted Variant ${chosenVariant} to defaults${res.checkpoint ? ` (checkpoint ${res.checkpoint.id} saved)` : ""}${res.taste ? " + saved to Taste" : ""}${calMsg}${res.taste_conflict ? ` — Taste conflict: ${res.taste_conflict}` : ""}.`, "ok");
             await boot();
@@ -824,6 +853,16 @@
         }
       };
       window.addEventListener("keydown", window._playtableKeyHandler);
+      // The game in the frame passes 1/2/3 up, so they switch slots the same way as here.
+      window._playtableSlotMessage && window.removeEventListener("message", window._playtableSlotMessage);
+      window._playtableSlotMessage = (e) => {
+        const frame = document.getElementById("play-iframe");
+        if (!frame || e.source !== frame.contentWindow || e.data?.ludic !== "slot-key") return;
+        if (activeRoom !== "play" || !hasTuning) return;
+        const idx = Number(e.data.key) - 1;
+        if (idx >= 0 && idx < blindOrder.length) selectSlot(idx);
+      };
+      window.addEventListener("message", window._playtableSlotMessage);
 
       // Right Rail: Sliders (Tier 1) or X-Ray Findings Summary (Tier 0)
       function renderSlidersPanel() {

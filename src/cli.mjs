@@ -3,6 +3,7 @@
  * Usage: ludic <command> [options]
  */
 
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +94,7 @@ import { setVerticalSlice, verticalSliceLine, verticalSliceSummary } from "./ver
 import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProjectIntent, updateIntentCommitment } from "./intent.mjs";
 import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
+import { addGap, listGaps, describeGap, askAboutSending, sendGap, dropGap, gapsFile } from "./gaps.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
 import { runLiveXray, runXray } from "./xray.mjs";
 import { runPlayableCritic } from "./playable-critic.mjs";
@@ -100,7 +102,7 @@ import { runPlayableCritic } from "./playable-critic.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const SWITCHES = new Set(["all", "all-files", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "index", "json", "live", "mcp", "no-save", "override", "progressive", "prompt", "reject", "release", "save", "shared-state", "studio", "version", "window"]);
+const SWITCHES = new Set(["all", "all-files", "allow-remote", "append", "capture", "compare", "contradicts-ai", "explore", "force", "give-up", "help", "index", "json", "live", "mcp", "no-open", "no-save", "override", "progressive", "prompt", "reject", "release", "save", "shared-state", "studio", "version", "window"]);
 const REPEATABLE = new Set(["anti-feeling", "diagnosis", "experiential", "game-origin", "input", "keep-consistent", "not-this-game", "observation", "path", "preference", "proposed-change", "regression-check", "rejected", "serve", "technical", "vary"]);
 
 /** One line per MCP config on stderr, so the JSON on stdout stays the same for scripts. */
@@ -355,6 +357,13 @@ Taste & Options (your taste file is ~/.ludic/taste.json, or the file that LUDIC_
       Prints the short answer for the person: pass it on as it is.
   options-choose <OPT-ID> <VERSION> [--words TEXT --more Q|--less Q|--like Q|--dislike Q] [--strength S] [--when TEXT] [--holds new|each|both|both,new|both,each] [--old-when TEXT] [--against ID,...] [--dir .]
       Only the person. Another choice than the recommended one also goes into their taste file.
+  gap-add --need TEXT [--platform browser|phone|computer|console|vr|any] [--kind tool|spell] [--found NAME] [--found-url URL] [--found-license TEXT]
+      Notes something the catalog (LUDIC-M20) or the spellbook could not answer, as a short generic need, never the creator's words. Kept on this computer.
+  gaps [--all] [--json]
+      Lists the open gaps (--all includes sent ones).
+  gap-send <GAP-ID> [--no-open]
+      Shows exactly what would be sent and asks the person in their own terminal, every time. On a yes, opens a pre-filled request on Ludic's GitHub that they submit themselves.
+  gap-drop <GAP-ID>
 
 Builds, Speed & Release:
   build [--release] [--capture] [--number N] [--from FOLDER] [--device NAME] [--window] [--serve .ext] [--unreal ENGINE_FOLDER] [--dir .]
@@ -423,6 +432,36 @@ function readJsonFile(filePath) {
   return JSON.parse(fs.readFileSync(abs, "utf8"));
 }
 
+/** The gap commands (see src/gaps.mjs). Sending always asks the person in their own terminal. */
+async function runGapCommand(cmd, { positional, flags }) {
+  const id = positional[1];
+  if (cmd === "gap-add") {
+    const { gap, repeated } = addGap({
+      need: flags.need, platform: flags.platform || "any", kind: flags.kind || "tool",
+      found: flags.found ? { name: flags.found, url: flags["found-url"], license: flags["found-license"] } : null,
+    });
+    if (flags.json) return JSON.stringify({ gap, repeated }, null, 2);
+    return [
+      `${repeated ? "Counted again" : "Noted"}: ${describeGap(gap)}`,
+      `It stays on this computer (${gapsFile()}). To share it with Ludic so it gets added for everyone, the person runs, in their own terminal:`,
+      `  ludic gap-send ${gap.id}`,
+    ].join("\n");
+  }
+  if (cmd === "gaps") {
+    const gaps = listGaps({ all: Boolean(flags.all) });
+    if (flags.json) return JSON.stringify({ file: gapsFile(), gaps }, null, 2);
+    return gaps.length ? gaps.map((g) => `- ${describeGap(g)}`).join("\n") : "No gaps noted.";
+  }
+  if (cmd === "gap-drop") return `${dropGap(id).id} was dropped. Nothing was sent.`;
+  if (!id) throw new Error('Say which gap to send: "ludic gap-send GAP-ID". See "ludic gaps".');
+  const { gap, url } = sendGap(id, await askPerson(askAboutSending(id)));
+  if (!flags["no-open"]) {
+    const opener = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+    try { spawn(opener[0], opener[1], { detached: true, stdio: "ignore" }).unref(); } catch {}
+  }
+  return [`${gap.id} is ready to send. Your browser should open the request; submit it there. If it didn't open, use this address:`, url].join("\n");
+}
+
 /** Asks the person at the terminal, when there is something that only a person may decide. */
 const confirm = async (question) => (question ? askPerson(question) : undefined);
 
@@ -447,6 +486,11 @@ async function main() {
 
   refuseUnknownOptions(cmd === "validate" ? "check" : cmd, flags);
   const dir = flags.dir || process.cwd();
+
+  if (["gap-add", "gaps", "gap-send", "gap-drop"].includes(cmd)) {
+    console.log(await runGapCommand(cmd, { positional, flags }));
+    return;
+  }
 
   if (TASTE_COMMANDS.includes(cmd)) {
     console.log(await runTasteCommand(cmd, { positional, flags, dir, ask: askPerson, hasTerminal: Boolean(process.stdin.isTTY && process.stderr.isTTY) }));

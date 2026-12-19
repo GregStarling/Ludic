@@ -75,7 +75,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-S08` | [Stage 8: Production](lifecycle/S08-production.md) | Can we deliver the complete intended experience? |
 | `LUDIC-S09` | [Stage 9: Refinement and release](lifecycle/S09-refinement-and-release.md) | Is the experience ready to ship? |
 
-## Core Methods (`LUDIC-M01`–`LUDIC-M19`)
+## Core Methods (`LUDIC-M01`–`LUDIC-M20`)
 
 | ID | Method | Purpose |
 | :--- | :--- | :--- |
@@ -98,6 +98,20 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M17` | [Evidence-Based Visual Comparison](methods/visual-comparison.md) | Matched before/after captures, five-view checks, frame-by-frame analysis, and independent evaluation axes |
 | `LUDIC-M18` | [AI Generation Cost Controls](methods/generation-cost-controls.md) | `$0` default caps, human terminal authorization, pre-flight estimates, caching, and fidelity staging |
 | `LUDIC-M19` | [Motion Sketching & Authored Cinematics](methods/motion-sketching.md) | Low-cost previsualization, seeing-vs.-playing evidence rules, tool selection, and optional authored-sequence workflows |
+| `LUDIC-M20` | [Proven Tools](methods/proven-tools.md) | Start from an open-source library, chosen by where people will play; never a license that stops the creator selling the game |
+
+## Proven Tools Catalog (`LUDIC-T01`–`LUDIC-T06`)
+
+Catalog pages for `LUDIC-M20`. The rules and the defaults tables stay in the hub; these pages hold the checked entries (`TOOL-009` onward).
+
+| ID | Page | Covers |
+| :--- | :--- | :--- |
+| `LUDIC-T01` | [Movement, Combat and Enemy AI](tools/movement-combat-ai.md) | Character controllers, platformer feel, melee, guns and projectiles, pathfinding, behaviour trees |
+| `LUDIC-T02` | [Animation, Cameras, Input and Audio](tools/animation-camera-input-audio.md) | Skeletal animation, IK, tweening, cameras, keyboard, gamepad and touch, sound and music |
+| `LUDIC-T03` | [Rendering, Effects and 2D Art](tools/rendering-effects.md) | 2D and 3D in the browser, native frameworks, particles, pixel-art tools |
+| `LUDIC-T04` | [Tilemaps, Level Editing and Procedural Generation](tools/levels-procgen.md) | Level editors, seeded random numbers, noise, dungeons |
+| `LUDIC-T05` | [Dialogue, Inventory, Saving and UI](tools/story-data-ui.md) | Dialogue and story, inventories, save and load, menus, debug panels, ECS |
+| `LUDIC-T06` | [Multiplayer, Steam and Shipping](tools/multiplayer-shipping.md) | Online play, rollback, Steam features, desktop wrappers for web games |
 
 ## Game Design & Craft Vocabulary (`LUDIC-V00`–`LUDIC-V07`)
 

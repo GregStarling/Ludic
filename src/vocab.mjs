@@ -813,7 +813,7 @@ export function lookupVocabulary(
     matches: ranked,
     coverage,
     ...(coverage === "weak"
-      ? { coverage_note: "Loose match: none of these entries uses enough of your words, so the spellbook may not cover this yet. Treat them as leads, not answers; an agent can read the whole index (ludic vocab --index) and choose by meaning." }
+      ? { coverage_note: "Loose match: none of these entries uses enough of your words, so the spellbook may not cover this yet. Treat them as leads, not answers; an agent can read the whole index (ludic vocab --index) and choose by meaning. If nothing fits, note it with ludic gap-add --kind spell so it can be added." }
       : {}),
     ...(adjacent.length ? { explore_next: adjacent } : {}),
     ...(relatedSymptoms.length ? { related_symptoms: relatedSymptoms } : {}),
@@ -1164,7 +1164,7 @@ export function composeVocabPrompt(
 
     if (lookup.coverage === "weak") {
       sentences.push(
-        "Those leads are loose matches from Ludic's vocabulary, which may not cover this yet: read the whole index (`ludic vocab --index`) and choose by meaning; if no entry fits, name the technique you would use instead and say plainly that it is not in Ludic's vocabulary."
+        "Those leads are loose matches from Ludic's vocabulary, which may not cover this yet: read the whole index (`ludic vocab --index`) and choose by meaning; if no entry fits, name the technique you would use instead, say plainly that it is not in Ludic's vocabulary, and note it with `ludic gap-add --kind spell --need \"<the technique, in general terms>\"`."
       );
     }
   }

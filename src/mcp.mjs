@@ -40,6 +40,7 @@ import { lookupVocabulary, composeVocabPrompt, buildVocabularyIndex } from "./vo
 import { planGeneration, spendStatus } from "./spend.mjs";
 import { setVerticalSlice, verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
+import { addGap, listGaps } from "./gaps.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -328,6 +329,27 @@ export const MCP_TOOLS = [
         limit: { type: "integer", description: "Maximum results (default 5 for search, 6 for explore, 3 for prompt)" },
       },
     },
+  },
+  {
+    name: "ludic_gap_add",
+    description: "Note something the creator asked for that Ludic's proven-tools catalog (LUDIC-M20) or its spellbook could not answer. Write a short generic need such as 'jetpack flight physics', never the creator's words or details of their game. It stays on the creator's computer; only the person can send it to Ludic, with 'ludic gap-send' in their own terminal, so tell them that command.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        need: { type: "string", description: "What is missing, in general terms, under 100 characters" },
+        platform: { type: "string", enum: ["browser", "phone", "computer", "console", "vr", "any"], description: "Where people will play the game" },
+        kind: { type: "string", enum: ["tool", "spell"], description: "tool: no proven library in the catalog; spell: no spellbook entry" },
+        found_name: { type: "string", description: "A candidate tool found while helping, if any" },
+        found_url: { type: "string", description: "Its address" },
+        found_license: { type: "string", description: "Its license, as read from its LICENSE file" },
+      },
+      required: ["need"],
+    },
+  },
+  {
+    name: "ludic_gaps",
+    description: "List the gaps noted on this computer (things the catalog or spellbook could not answer), read-only.",
+    inputSchema: { type: "object", properties: { all: { type: "boolean", description: "Include gaps already sent" } } },
   },
   {
     name: "ludic_prompt",
@@ -810,6 +832,15 @@ async function executeTool(name, args = {}, context = {}) {
         repoRoot,
       });
     }
+    case "ludic_gap_add": {
+      const { gap, repeated } = addGap({
+        need: args.need, platform: args.platform || "any", kind: args.kind || "tool",
+        found: args.found_name ? { name: args.found_name, url: args.found_url, license: args.found_license } : null,
+      });
+      return { gap, repeated, next: `Only the person can share this with Ludic. Tell them they can run "ludic gap-send ${gap.id}" in their own terminal; it shows exactly what would be sent and asks first.` };
+    }
+    case "ludic_gaps":
+      return { gaps: listGaps({ all: Boolean(args.all) }) };
     case "ludic_vocab": {
       if (args.index) return buildVocabularyIndex({ repoRoot });
       if (args.as_prompt) {

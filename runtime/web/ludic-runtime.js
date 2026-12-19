@@ -1632,6 +1632,17 @@ export function createLudicRuntime(options = {}) {
 
   function mountOverlay(container = null) {
     if (isRelease || typeof document === "undefined") return null;
+    // Studio's Pop out adds ?studio=<its address>. Only a local address is followed, so a link can't send the player elsewhere.
+    const studioReturn = (() => {
+      try {
+        const from = new URL(location.href).searchParams.get("studio");
+        if (!from) return null;
+        const url = new URL(from);
+        return /^https?:$/.test(url.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ? url.origin : null;
+      } catch {
+        return null;
+      }
+    })();
     const panel = make("aside", {
       id: "ludic-tuning-overlay",
       style: "position:fixed;top:12px;right:12px;width:290px;max-height:88vh;overflow:auto;background:rgba(15,18,26,0.92);color:#eef2ff;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px 12px;border:1px solid #334155;border-radius:10px;z-index:99999;box-shadow:0 12px 30px rgba(0,0,0,0.45);",
@@ -1782,7 +1793,11 @@ export function createLudicRuntime(options = {}) {
       isOld = false;
       showStatus();
       const top = make("div", { style: `display:flex;justify-content:space-between;align-items:center;gap:8px;${collapsed ? "" : "margin-bottom:8px;"}` },
-        make("span", {}, make("strong", { text: "Ludic Lab" }), " F9", ...(collapsed ? [shortStatus] : [])), button(collapsed ? "Open" : "Hide", () => { collapsed = !collapsed; render(); }));
+        make("span", {}, make("strong", { text: "Ludic Lab" }), " F9", ...(collapsed ? [shortStatus] : [])),
+        make("span", { style: "display:flex;gap:6px;" },
+          // Opened with Studio's Pop out: a way back that does not need the browser's own controls.
+          studioReturn ? button("← Studio", () => { if (window.opener) window.close(); location.href = `${studioReturn}/`; }) : null,
+          button(collapsed ? "Open" : "Hide", () => { collapsed = !collapsed; render(); })));
       // Whoever sits at the game can have the play deleted, also after a program played it.
       const who = isBot && isRefused ? make("div", { text: "Played by a program (bot). Nothing is recorded." })
         : isBot ? row(make("div", { text: "Played by a program (bot)" }), button("Do not record my play", act(async () => { refusePlayData(); }), "link"))
@@ -1806,9 +1821,15 @@ export function createLudicRuntime(options = {}) {
       if (e.key === "F9") {
         collapsed = !collapsed;
         render();
-      } else if (["1", "2", "3"].includes(e.key) && !asking && !isBlind() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) {
-        applyVariant("ABC"[e.key - 1], "overlay");
-        render();
+      } else if (["1", "2", "3"].includes(e.key) && !asking && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) {
+        // Inside Studio's frame, Studio owns the blind order: pass the key up instead of switching here,
+        // or the game would play one variant while Studio shows another.
+        if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+          window.parent.postMessage({ ludic: "slot-key", key: e.key }, "*");
+        } else if (!isBlind()) {
+          applyVariant("ABC"[e.key - 1], "overlay");
+          render();
+        }
       }
     });
     // New buttons under a pressed mouse would swallow the click, so the panel is drawn again after it.
