@@ -321,7 +321,7 @@ function draw() {
   ctx.fillStyle = world.hasFailed() ? "#ef4444" : world.player.dashing ? "#f59e0b" : "#f6f3ec";
   ctx.beginPath(); ctx.arc(world.player.x, world.player.y, world.player.r, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  statusEl.textContent = hasWon ? "Beacon reached! Space/R to play again." : \`Variant: \${ludic.getActiveVariant()} · WASD/Arrows Move · Space Dash through hazards · R Reset\`;
+  statusEl.textContent = hasWon ? "Beacon reached! Space/R to play again." : "WASD/Arrows Move · Space Dash through hazards · R Reset";
 }
 
 const state = () => ({ x: Math.round(world.player.x), y: Math.round(world.player.y), dashing: world.player.dashing, failed: world.hasFailed(), won: hasWon });
@@ -539,7 +539,7 @@ function draw() {
   ctx.fillStyle = "#8a7254"; ctx.fillRect(LEVEL.barrier.x, LEVEL.barrier.y, LEVEL.barrier.w, LEVEL.barrier.h);
   ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(LEVEL.goal.x, LEVEL.goal.y, LEVEL.goal.r, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = "#f29e6d"; ctx.beginPath(); ctx.arc(world.orb.x, world.orb.y, world.orb.r, 0, Math.PI * 2); ctx.fill();
-  statusEl.textContent = hasWon ? "Orb reached the ring! Click or press R to reset." : \`Variant: \${ludic.getActiveVariant()} · Click/tap pond to send ripples (or WASD) · R Reset\`;
+  statusEl.textContent = hasWon ? "Orb reached the ring! Click or press R to reset." : "Click/tap pond to send ripples (or WASD) · R Reset";
 }
 
 const state = () => ({ x: Math.round(world.orb.x), y: Math.round(world.orb.y), won: hasWon });
@@ -712,7 +712,7 @@ function draw() {
       if (c === world.player.x && r === world.player.y) { ctx.fillStyle = world.hasFailed() ? "#ef4444" : "#f6f3ec"; ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, 18, 0, Math.PI * 2); ctx.fill(); }
     }
   }
-  statusEl.textContent = hasWon ? "Reached goal! Press any direction or R to replay." : \`Variant: \${ludic.getActiveVariant()} · Arrow/WASD step · Watch red telegraph tile · R Reset\`;
+  statusEl.textContent = hasWon ? "Reached goal! Press any direction or R to replay." : "Arrow/WASD step · Watch red telegraph tile · R Reset";
 }
 
 const state = () => ({ x: world.player.x, y: world.player.y, turns: world.getTurns(), failed: world.hasFailed(), won: hasWon });
