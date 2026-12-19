@@ -158,6 +158,47 @@ test("runGame refuses bots that are not functions or that take a bot's name", ()
   assert.throws(() => ludic.runGame({ ...game, bots: { search: lanes } }), /other than random, search or script: search\./);
 });
 
+test("a game with bots but no list of actions is played by its bots, and an input left undefined is not pressed", () => {
+  const race = createRace();
+  const ludic = createLudicRuntime({ game: "No Actions" });
+  ludic.runGame({
+    reset: (seed) => race.reset(seed),
+    step(inputs) {
+      const outcome = race.step(inputs) ?? (ludic.state().frame >= CLOCK ? "fail" : null);
+      if (outcome) ludic.track(outcome === "win" ? "attempt_win" : "attempt_fail");
+    },
+    state: race.state,
+    bots: { lanes: (state) => ({ ...lanes(state), boost: undefined }) },
+  });
+  assert.deepEqual(ludic.getActions(), {});
+  const report = playBots(ludic, { runs: 2, seconds: 1 });
+  assert.equal(report.error, null);
+  assert.deepEqual(Object.keys(report.policies), ["lanes"]);
+  assert.equal(report.policies.lanes.wins, 2);
+  assert.ok(report.way_to_win.steps.every((s) => !("boost" in s.inputs)));
+  assert.throws(() => playBots(ludic, { policies: ["search"] }), /does not know what a player can do/);
+});
+
+test("when the search is asked for too, way_to_win stays with the bot that won first", () => {
+  // A short race that the search wins at once.
+  const ludic = createLudicRuntime({ game: "Short" });
+  let distance = 0;
+  ludic.runGame({
+    actions: { go: [0, 1] },
+    reset: () => (distance = 0),
+    step({ go = 0 }) {
+      distance += go;
+      if (distance === 10) ludic.track("attempt_win");
+    },
+    state: () => ({ distance }),
+    bots: { floor_it: () => ({ go: 1 }) },
+  });
+  const report = playBots(ludic, { runs: 1, seconds: 1, policies: ["floor_it", "search"] });
+  assert.equal(report.policies.floor_it.wins, 1);
+  assert.equal(report.policies.search.won, true);
+  assert.equal(report.way_to_win.policy, "floor_it");
+});
+
 test("a game on an older runtime, without bots of its own, plays as before", () => {
   const ludic = startRace();
   const old = { ...ludic, getBots: undefined };

@@ -90,7 +90,7 @@ import { pickLane } from "./sim.mjs";
 ludic.runGame({ step, reset, state, draw, readInputs, actions, bots: { lanes: (state, rng) => ({ steer: pickLane(state) }) } });
 ```
 
-A bot gets the state of every step, and a random number source of its own, and returns the inputs for that step as numbers or true/false. `ludic play-bots` lets each such bot play up to `--runs` times, all of them together for at most `--seconds` after each has played once, and counts the wins. Its first win is `way_to_win`, a drive file that plays the same way again. When the game's bot has won, the search is left out unless `--policies` names it. `--policies lanes` plays only that bot. An error inside the bot is reported as the bot's, not the game's.
+A bot gets the state of every step, and a random number source of its own, and returns the inputs for that step as numbers or true/false. `ludic play-bots` lets each such bot play up to `--runs` times, all of them together for at most `--seconds` after each has played once, and counts the wins. Its first win is `way_to_win`, a drive file that plays the same way again. When the game's bot has won, the search is left out unless `--policies` names it. `--policies lanes` plays only that bot. A game that gives bots but no `actions` is played by its bots alone, because `random` and `search` need the actions. An error inside the bot is reported as the bot's, not the game's.
 
 A bot that wins proves that the level can be finished by someone who plays well. It does not show how hard the level is for a person, and a bot that plays perfectly can hide a level that is too easy. Use its win rate on each variant as a first comparison, and let people decide.
 

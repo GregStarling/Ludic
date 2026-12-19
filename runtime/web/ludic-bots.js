@@ -121,6 +121,8 @@ function cut(steps, frames) {
 function asNumbers(name, inputs) {
   const out = {};
   for (const [key, value] of Object.entries(inputs ?? {})) {
+    // An input left undefined is one the bot does not press, the same as leaving it out.
+    if (value === undefined) continue;
     const number = typeof value === "boolean" ? Number(value) : value;
     if (!Number.isFinite(number)) throw new Error(`The bot "${name}" gave ${key} = ${JSON.stringify(value)}. Inputs must be numbers or true/false.`);
     out[key] = number;
@@ -157,8 +159,9 @@ export function playBots(ludic, { seed = 42, runs = 30, seconds = 20, maxFrames 
   const known = ["random", "search", ...Object.keys(own)];
   const unknown = (policies ?? []).find((p) => !known.includes(p));
   if (unknown !== undefined) throw new Error(`There is no bot "${unknown}". There are: ${known.join(", ")}.`);
-  const chosen = policies ?? known;
   const actions = ludic.getActions();
+  // A game that names no actions but gives bots of its own is played by those bots alone.
+  const chosen = policies ?? (Object.keys(actions).length || !Object.keys(own).length ? known : Object.keys(own));
   if (!Object.keys(actions).length && (chosen.includes("random") || chosen.includes("search"))) {
     throw new Error('Ludic does not know what a player can do in this game. Give runGame() a list of actions, for example actions: { move: [-1, 0, 1], jump: [0, 1] }.');
   }
@@ -169,7 +172,7 @@ export function playBots(ludic, { seed = 42, runs = 30, seconds = 20, maxFrames 
   ludic.rehearse((run) => {
     if (Object.keys(ownChosen).length) playOwnBots(run, ownChosen, report, { seed, runs, until: Date.now() + seconds * 1000, maxFrames });
     // The search is slow on long levels. Once a bot of the game's own has won, it runs only when asked for by name.
-    const searchSkipped = !policies && Boolean(report.way_to_win);
+    const searchSkipped = !policies && chosen.includes("search") && Boolean(report.way_to_win);
     if (searchSkipped) report.policies.search = { skipped: `the game's own bot "${report.way_to_win.policy}" already found a way to win` };
     if (chosen.includes("random")) {
       const counts = { runs: 0, wins: 0, fails: 0, unfinished: 0 };
@@ -188,7 +191,8 @@ export function playBots(ludic, { seed = 42, runs = 30, seconds = 20, maxFrames 
       const { steps, error, ...found } = search(run, { moves, rng, seed, until: started + seconds * 1000, maxFrames });
       report.policies.search = { ...found, seconds: Math.round((Date.now() - started) / 100) / 10 };
       if (error) report.error = { ...error, policy: "search", replay: { schema_version: "1.0.0", seed, steps } };
-      else if (found.won) report.way_to_win = { schema_version: "1.0.0", seed, steps };
+      // The first bot that won keeps its way to win, so way_to_win.policy names the bot whose steps these are.
+      else if (found.won && !report.way_to_win) report.way_to_win = { schema_version: "1.0.0", seed, steps };
     }
   });
   return report;
