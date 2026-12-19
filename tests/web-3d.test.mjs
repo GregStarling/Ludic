@@ -80,6 +80,26 @@ test("web-3d copies three.js and Rapier, with their licences, into the project's
   assert.throws(() => scaffoldToy(dir, { template: "web-3d" }), /Refusing to overwrite/);
 });
 
+test("Git keeps three.js: in a web-3d game whose folder already ignored build/, and in Ludic's own copy beside any starter", (t) => {
+  if (spawnSync("git", ["--version"]).error) return t.skip("Git is not installed");
+  const ignoredBy = (dir, rel) => spawnSync("git", ["check-ignore", "--no-index", "-q", rel], { cwd: dir }).status === 0;
+
+  const game = tmpDir(t);
+  fs.writeFileSync(path.join(game, ".gitignore"), "build/\ndist/\n");
+  spawnSync("git", ["init", "-q"], { cwd: game });
+  scaffoldToy(game, { template: "web-3d", name: "Old Folder" });
+  assert.equal(ignoredBy(game, "vendor/three/build/three.module.js"), false, "the game's three.js is kept");
+  assert.equal(ignoredBy(game, "build/game.zip"), true, "the folder's own build/ rule still works");
+
+  // A project-scope install puts Ludic, with starter/vendor/three/build/, in .ludic/. A clone missing it cannot run Ludic.
+  for (const template of SCAFFOLD_TEMPLATES.filter((name) => name.startsWith("web-") || name === "godot" || name === "unity")) {
+    const dir = tmpDir(t);
+    spawnSync("git", ["init", "-q"], { cwd: dir });
+    scaffoldToy(dir, { template, name: template });
+    assert.equal(ignoredBy(dir, ".ludic/starter/vendor/three/build/three.module.js"), false, `${template}: Ludic's own three.js is kept`);
+  }
+});
+
 test("the web-3d rules run headless in Node: the same seed and inputs give the same result, also after a reset", async (t) => {
   const dir = tmpDir(t);
   scaffoldToy(dir, { template: "web-3d", name: "Same Every Time" });
@@ -170,10 +190,17 @@ test("Studio and builds serve the licences of vendored libraries", () => {
 test("web-3d plays in a real browser: it fits any window, pauses on P, and waits for the player after a fall", async (t) => {
   const dir = tmpDir(t);
   scaffoldToy(dir, { template: "web-3d", name: "Browser Roll" });
-  const host = await openPlay(dir, { seed: 3 });
+  const host = await openPlay(dir, { seed: 3, variant: "B" });
   t.after(() => host.close());
   assert.equal(host.canDrive, true, "the game started and Ludic can drive it");
   assert.deepEqual(host.errors(), []);
+  // The page never shows which version is playing: that would unblind Studio's tasting flight.
+  const showsNoVersion = async (when) => {
+    const shown = await host.ask(() => document.body.innerText);
+    assert.doesNotMatch(shown, /variant/i, `${when}: ${shown}`);
+    assert.doesNotMatch(shown, /\b[ABC]\b/, `${when}: ${shown}`);
+  };
+  await showsNoVersion("at the start");
 
   for (const [width, height] of [[1280, 720], [800, 450], [640, 600], [1600, 500]]) {
     await host.tell("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
@@ -200,6 +227,7 @@ test("web-3d plays in a real browser: it fits any window, pauses on P, and waits
   // P pauses inside the game, with real keys; P again goes on.
   let played = await host.play({ keys: ["KeyP"], ms: 150 });
   assert.equal(played.state.paused, true);
+  await showsNoVersion("paused");
   const pausedAt = played.state.x;
   played = await host.play({ keys: ["KeyW"], ms: 300 });
   assert.equal(played.state.x, pausedAt, "nothing moves while paused");
@@ -218,12 +246,34 @@ test("web-3d plays in a real browser: it fits any window, pauses on P, and waits
   assert.equal(played.state.x, before, "typing W did not roll the ball");
   await host.ask(() => document.getElementById("typing").remove());
 
+  // Chrome and Node play the same world: the same inputs end in the same place, to the centimetre.
+  const { createWorld } = await import(pathToFileURL(path.join(dir, "rules.mjs")).href);
+  const { config } = loadTuningConfig(path.join(dir, "ludic", "ludic.tuning.json"));
+  const values = resolveVariantValues(config, "B");
+  const node = createWorld((k, f) => values[k] ?? f);
+  await host.reset(3);
+  for (const { frames, inputs } of [
+    { frames: 25, inputs: { move_x: 1, move_y: 1 } },
+    { frames: 30, inputs: { move_x: 1, jump: 1 } },
+    { frames: 50, inputs: { move_x: 1, move_y: -1 } },
+    { frames: 40, inputs: { move_x: -1 } },
+  ]) {
+    played = await host.play({ frames, inputs });
+    for (let i = 0; i < frames; i += 1) node.step({ dx: inputs.move_x, dy: inputs.move_y ?? 0, jump: Boolean(inputs.jump) && i === 0 });
+    const { px, pz, py } = node.player;
+    assert.deepEqual([played.state.x, played.state.z, played.state.height], [px, pz, py].map((n) => Math.round(n * 100) / 100), JSON.stringify(inputs));
+  }
+  assert.equal(node.isOver(), null, "both are still playing, so the comparison means something");
+  assert.ok(node.player.pz < 0 && node.player.px > 3, `the ball went somewhere (${node.player.px}, ${node.player.pz})`);
+  node.dispose();
+
   // Roll off the side, then wait: the game stays over until the player presses a key.
   await host.reset(3);
   played = await host.play({ until: { state: "failed", equals: true }, max_frames: 600, inputs: { move_y: 1 } });
   assert.equal(played.state.failed, true);
   played = await host.play({ frames: 240, inputs: {} });
   assert.equal(played.state.failed, true, "no restart by itself");
+  await showsNoVersion("after a fall");
   played = await host.play({ frames: 2, inputs: { jump: 1 } });
   assert.equal(played.state.failed, false, "Space starts again");
   assert.deepEqual(host.errors(), []);
