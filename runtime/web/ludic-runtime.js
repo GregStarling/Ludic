@@ -196,7 +196,9 @@ export function createLudicRuntime(options = {}) {
   const asSlot = (n) => (Number.isInteger(Number(n)) && Number(n) > 0 ? Number(n) : null);
   if (hasPage && !isRelease) {
     try {
-      studioSlot = asSlot(new URL(location.href).searchParams.get("ludic_blind"));
+      const said = new URL(location.href).searchParams.get("ludic_blind");
+      // "?" is a page that Studio switched while it was popped out: it is blind, and cannot know its slot.
+      if (said !== null) studioSlot = asSlot(said) ?? "?";
     } catch {
       // No address to read.
     }
@@ -1249,6 +1251,7 @@ export function createLudicRuntime(options = {}) {
     tuning = next;
     // Studio's restart may have brought the new variant already.
     if ((isOtherVariant && currentVariant !== (next.active_variant || "default")) || isGone) {
+      if (studioSlot !== null && !inStudioFrame) return switchOutsideStudio(next.active_variant || "default");
       applyVariant(next.active_variant || "default", "file");
       return;
     }
@@ -1353,7 +1356,8 @@ export function createLudicRuntime(options = {}) {
     if (isRelease) return { ok: false, reason: "A release build takes no orders." };
     if (slot !== undefined) setStudioSlot(slot);
     if (!canRestart()) return { ok: false, reason: "The game has no restart: it calls neither runGame() with reset nor ludic.onRestart()." };
-    if (isBlind()) return { ok: false, reason: "A blind test of the overlay is running." };
+    // Changes wait for the vote of that test, so Studio must not load the game again either.
+    if (isBlind()) return { ok: false, keep: true, reason: "A blind test of the overlay is running." };
     if (typeof variant === "string" && variant !== currentVariant && !applyVariant(variant, "studio")) return { ok: false, reason: `There is no variant ${variant}.` };
     isSwitching = true;
     try {
@@ -1366,6 +1370,22 @@ export function createLudicRuntime(options = {}) {
     }
     for (const fn of watchers) fn();
     return { ok: true, frame };
+  }
+
+  /**
+   * A game popped out of Studio during a blind flight hears of a slot switch only through the tuning file. The new variant
+   * starts at the start line there too. Which slot it is cannot be known, so the page says "#?".
+   */
+  function switchOutsideStudio(variant) {
+    studioSlot = "?";
+    if (canRestart() && restartForStudio({ variant }).ok) return;
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("ludic_blind", "?");
+      location.replace(url.href);
+    } catch {
+      applyVariant(variant, "file");
+    }
   }
 
   if (inStudioFrame) {
@@ -1831,7 +1851,7 @@ export function createLudicRuntime(options = {}) {
     function blindTest() {
       const names = ["default", ...Object.keys(tuning.variants || {})];
       if (!isBlind() && studioSlot !== null) {
-        return [make("p", { text: `Blind flight in Studio: you are playing #${studioSlot}. Which version it is stays hidden until you pick in Studio.`, style: "margin:0;" })];
+        return [make("p", { text: `Blind flight in Studio: you are playing ${studioSlot === "?" ? "the slot chosen in Studio" : `#${studioSlot}`}. Which version it is stays hidden until you pick in Studio.`, style: "margin:0;" })];
       }
       if (isBlind()) {
         const slot = blindState.activeSlot;

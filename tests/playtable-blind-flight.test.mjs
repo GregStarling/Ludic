@@ -32,6 +32,8 @@ const tempDir = (t, prefix) => {
 
 /** Ludic's own libraries, which the starters copy. The runtime's overlay is checked in a real browser below. */
 const isLibrary = (rel) => /(^|\/)(ludic-(runtime|sfx|feel|bots)\.js|LudicBridge[^/]*|vendor\/.*)$/.test(rel) || rel.split("/").includes("addons");
+/** Rules, simulations and tests run in Node for bots and checks, where reading the variant shows nobody anything. */
+const isNodeSide = (rel) => /(^|\/)(rules|sim)\.mjs$|\.test\.mjs$|(^|\/)tests?\//.test(rel);
 const READS_VARIANT = /getActiveVariant|active_?[vV]ariant|currentVariant|ActiveVariant/;
 const SHOWS_VARIANT = /["'`]Variant:? *\$?\{|["'`]Variant: /;
 
@@ -40,7 +42,7 @@ function codeFiles(dir, base = dir) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === "node_modules" || entry.name.startsWith(".") ? [] : codeFiles(full, base);
     const rel = path.relative(base, full).split(path.sep).join("/");
-    return /\.(m?js|html|gd|cs)$/.test(entry.name) && !isLibrary(rel) ? [rel] : [];
+    return /\.(m?js|html|gd|cs)$/.test(entry.name) && !isLibrary(rel) && !isNodeSide(rel) ? [rel] : [];
   });
 }
 
@@ -73,8 +75,9 @@ test("every web starter can go back to its start line without loading again", (t
   for (const template of SCAFFOLD_TEMPLATES.filter((name) => name.startsWith("web-"))) {
     const dir = tempDir(t, `ludic-restart-${template}-`);
     scaffoldToy(dir, { template, name: "Restart" });
-    const game = fs.readFileSync(path.join(dir, "game.js"), "utf8");
-    assert.match(game, /runGame\(\{[^}]*\breset\b|\.onRestart\(/, `${template} gives runGame() a reset, or registers ludic.onRestart()`);
+    // Whatever scripts the page loads: the restart can live in any of them.
+    const code = codeFiles(dir).filter((rel) => /\.m?js$/.test(rel)).map((rel) => fs.readFileSync(path.join(dir, rel), "utf8")).join("\n");
+    assert.match(code, /runGame\(\s*\{[^)]*\breset\b|\.onRestart\(/, `${template} gives runGame() a reset, or registers ludic.onRestart()`);
   }
 });
 
@@ -295,4 +298,29 @@ test("Studio loads a game again in the new slot when the game cannot restart by 
   assert.equal((await host.ask(() => fromGame.find((m) => m.ludic === "restarted"))).ok, false);
   await until(async () => (await cue()).keys === "yes", 10_000, "the keys after the reload");
   assert.match(await inGame(() => location.search), new RegExp(`ludic_blind=${next + 1}`));
+});
+
+test("a game popped out of a blind flight restarts on a slot switch too, and no longer claims a slot", { skip }, async (t) => {
+  const { dir, activeVariant } = blindGame(t);
+  const host = await openPlay(dir, {});
+  t.after(() => host.close());
+  const studio = createStudioServer({ projectDir: dir, port: 0, keepLive: false });
+  const { url, gameUrl } = await studio.start();
+  t.after(() => studio.stop());
+  await host.tell("Page.navigate", { url: `${gameUrl}index.html?studio=${encodeURIComponent(url)}&ludic_blind=2` });
+  await until(() => host.ask(() => window.ludic?.canDrive() && ludic.getConnection().state === "connected"), 20_000, "the popped-out game");
+  assert.equal(await host.ask(() => ludic.getActiveVariant()), "#2");
+  const before = await host.ask(() => ludic.getEvents().length);
+  // Studio switches the slot: it writes the tuning file, which the game follows.
+  const file = resolveTuningPath(dir);
+  const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+  const other = Object.keys(cfg.variants).find((v) => v !== activeVariant());
+  fs.writeFileSync(file, `${JSON.stringify({ ...cfg, active_variant: other }, null, 2)}\n`);
+  const events = await until(() => host.ask((n) => {
+    const now = ludic.getEvents(n);
+    return now.some((e) => e.type === "attempt_start" && e.reason === "switch") ? now : null;
+  }, [before]), 15_000, "the restart after the switch");
+  assert.equal(events.find((e) => e.reason === "switch").variant, other);
+  assert.equal(await host.ask(() => ludic.getActiveVariant()), "#?");
+  assert.doesNotMatch(await host.ask(() => document.body.innerText), SECRET);
 });

@@ -747,7 +747,8 @@
        */
       const restartFrame = async (frame, variant) => {
         const answer = playFrame.talks && frame.contentWindow ? await askFrame(frame, { ludic: "restart", variant, slot: blindSlot() }) : null;
-        if (!answer?.ok) reloadFrame(frame);
+        // keep: the game's own blind test runs, and its changes wait for its vote.
+        if (!answer?.ok && !answer?.keep) reloadFrame(frame);
       };
       const saveTuning = async (nextCfg, { restart = false } = {}) => {
         saving = saving.catch(() => {}).then(async () => {
