@@ -1049,7 +1049,7 @@ export function createStudioServer({
         const body = await readBody(req, 64 * 1024);
         const template = String(body.template || "web-canvas");
         const name = String(body.name || path.basename(absProjectDir) || "Ludic Toy").trim().slice(0, 120);
-        const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+        const genreMap = { "web-3d": "platformer", "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
         const initRes = initProject(absProjectDir, {
           name,
           genre: body.genre || genreMap[template] || "unspecified",

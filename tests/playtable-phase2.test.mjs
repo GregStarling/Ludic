@@ -36,7 +36,7 @@ function snapshotTree(dir) {
 }
 
 test("Phase 2: Time-Travel Ghost Replay simulates A/B/C counterfactual trajectories across all 4 starter kits", async (t) => {
-  for (const template of ["web-canvas", "web-top-down", "web-physics-toy", "web-tactical-grid"]) {
+  for (const template of ["web-canvas", "web-top-down", "web-physics-toy", "web-tactical-grid", "web-3d"]) {
     const dir = tmpDir(t, `ludic-ghost-${template}-`);
     scaffoldToy(dir, { template, name: template });
     const res = await computeGhostReplay(dir);

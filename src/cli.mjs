@@ -212,7 +212,7 @@ const HELP = `Ludic v${getLudicVersion()} (https://ludic.design)
 Usage: ludic <command> [options]
 
 Playtable Quick Start (Porcelain):
-  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
+  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-3d|web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
       Toy-first setup: progressive init + curated 3-variant starter kit ready for a Blind Tasting Flight.
   xray [--dir .] [--live] [--studio] [--port 4173] [--json]
       Strictly read-only X-Ray of any existing game folder (writes zero files to the game).
@@ -292,7 +292,7 @@ Evaluation & Audits:
   scope-check [--dir .] [--json]
 
 Workbench (Runtime, Lab, Sim, Telemetry & Studio):
-  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
+  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|web-3d|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
   build-stamp [--dir .]
       Only for builds that "ludic build" cannot make. Run it right before, so their play data names the game version.
   checkpoint --label TEXT [--dir .]
@@ -553,9 +553,10 @@ async function main() {
           'If they would rather not answer, run "ludic new" again with --taste-declined "their reason". It is saved as their decision.',
         ].join("\n"));
       }
-      const template = flags.template || "web-canvas";
+      // Browser games start on three.js and Rapier (LUDIC-M20). The canvas starters stay for flat 2D toys.
+      const template = flags.template || "web-3d";
       const name = flags.name || path.basename(path.resolve(dir)) || "Ludic Toy";
-      const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+      const genreMap = { "web-3d": "platformer", "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
       const { report } = initProject(dir, {
         name,
         genre: flags.genre || genreMap[template] || "unspecified",

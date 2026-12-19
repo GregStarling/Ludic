@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "seed": 7,
+  "steps": [
+    { "until": { "state": "x", "at_least": 16.6 }, "max_frames": 400, "inputs": { "move_x": 1 } },
+    { "frames": 10, "inputs": { "move_x": 1, "jump": 1 } },
+    { "until": { "state": "x", "at_least": 29.1 }, "max_frames": 400, "inputs": { "move_x": 1 } },
+    { "frames": 10, "inputs": { "move_x": 1, "jump": 1 } },
+    { "until": { "state": "x", "at_least": 43.6 }, "max_frames": 400, "inputs": { "move_x": 1 } },
+    { "frames": 10, "inputs": { "move_x": 1, "jump": 1 } },
+    { "until": "win", "max_frames": 900, "inputs": { "move_x": 1 } }
+  ]
+}

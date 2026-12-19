@@ -53,12 +53,21 @@ Ask this in plain words before choosing any engine or library: on a phone, in a 
 
 | People will play it… | Default route | Why |
 | :--- | :--- | :--- |
-| In a web browser, on any device | Plain JavaScript with Ludic's web starters; three.js for 3D | Nothing to install; phones play it too; fastest to test |
+| In a web browser, on any device | three.js and Rapier, which `ludic new` starts on (see The Browser Starter below); Ludic's canvas starters for flat 2D toys | Nothing to install; phones play it too; fastest to test |
 | As a phone app | Godot | Free, MIT, exports to iOS and Android, no fees |
 | On a computer | Godot; Unreal for high-end 3D | Godot is free; Unreal's rendering suits "killer graphics" |
 | On a console | Unity or Unreal | Console makers supply their kits to these directly; Godot reaches consoles through third-party porting services |
 
 A game can start in the browser to find its feel and move to an engine later. Say so when you suggest it: the feel carries over, and the code mostly does not.
+
+## The Browser Starter
+
+`ludic new --platform browser` starts on the browser defaults: the `web-3d` starter draws with three.js (`TOOL-047`) and leaves every contact to Rapier (`TOOL-001`). Choose a canvas starter with `--template` only for a flat 2D toy.
+
+- **Libraries are files, not packages.** The starter copies three.js 0.187.0 and `@dimforge/rapier3d-deterministic-compat` 0.21.0 into the game's own `vendor/` folder, each with its `LICENSE`, and the page loads them through an import map. There is nothing to install and no build step, and the licences go with every build. Both are recorded in the game's asset list (`ludic assets-check`); a person approves them before a release.
+- **The rules run in Node too.** `rules.mjs` imports only Rapier, by its path, and steps the world at a fixed 1/60 s with no clock and no chance. Bots, tests, replays and the page play the same world. A reset builds the world again, so a run after a reset matches a fresh one. three.js and the page stay in `game.js`.
+- **It fits Studio from the first day.** The stage keeps 16:9 and scales to the window or Studio's frame without scrolling. The page says "Starting the engine…" while Rapier loads, pauses on P or Esc, and after a loss waits for the player to press a key.
+- **Adding a three.js addon:** copy its file from the same three.js version into `vendor/three/addons/`, with any file it imports, and import it as `three/addons/...`.
 
 ## The Profit Rule
 
@@ -212,6 +221,7 @@ Say so plainly when a creator asks for one of these, and offer the honest route.
 - **Determinism:** the standard builds are deterministic on the same machine. The `-deterministic` packages are deterministic across platforms, and slower.
 - **Vehicles:** includes a ray-cast vehicle controller (`DynamicRayCastVehicleController`, ported from Bullet's). It is barely documented, so start from a working example.
 - **Watch out:** some bundlers struggle with the `.wasm` file; the `-compat` packages avoid that. `Math.sin` and `Math.cos` in your own code can differ between platforms and break cross-platform determinism.
+- **In Ludic:** the `web-3d` starter ships `@dimforge/rapier3d-deterministic-compat` 0.21.0 in `vendor/rapier/`; the same world steps identically in Node and Chrome.
 - **Checked:** 2026-12-18, [rapier.rs determinism](https://rapier.rs/docs/user_guides/javascript/determinism), [vehicle controller](https://rapier.rs/javascript3d/classes/DynamicRayCastVehicleController.html).
 
 ### TOOL-002: Box2D v3

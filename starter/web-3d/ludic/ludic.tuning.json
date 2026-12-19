@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "game": "Ludic 3D Toy",
+  "active_variant": "A",
+  "params": {
+    "rollAccel": { "label": "Roll Push", "group": "Movement", "min": 6, "max": 40, "step": 1, "default": 18, "unit": "m/s^2" },
+    "maxSpeed": { "label": "Top Speed", "group": "Movement", "min": 4, "max": 16, "step": 0.5, "default": 9, "unit": "m/s" },
+    "rollDrag": { "label": "Roll Drag", "group": "Movement", "min": 0, "max": 3, "step": 0.05, "default": 0.4, "unit": "1/s" },
+    "grip": { "label": "Grip", "group": "Movement", "min": 0.1, "max": 2, "step": 0.05, "default": 0.9, "unit": "x" },
+    "jumpSpeed": { "label": "Jump Speed", "group": "Jump", "min": 3, "max": 12, "step": 0.25, "default": 7, "unit": "m/s" },
+    "gravity": { "label": "Gravity", "group": "Jump", "min": 8, "max": 40, "step": 1, "default": 20, "unit": "m/s^2" },
+    "airControl": { "label": "Air Control", "group": "Jump", "min": 0, "max": 1, "step": 0.05, "default": 0.35, "unit": "x" },
+    "coyoteTimeMs": { "label": "Coyote Time", "group": "Jump", "min": 0, "max": 250, "step": 10, "default": 100, "unit": "ms" },
+    "jumpBufferMs": { "label": "Jump Buffer", "group": "Jump", "min": 0, "max": 250, "step": 10, "default": 100, "unit": "ms" },
+    "bounce": { "label": "Bounce", "group": "Impact", "min": 0, "max": 0.9, "step": 0.05, "default": 0.1, "unit": "x" },
+    "screenShakeScale": { "label": "Screen Shake", "group": "Impact", "min": 0, "max": 2, "step": 0.1, "default": 0.5, "unit": "x" },
+    "cameraDistance": { "label": "Camera Distance", "group": "Camera", "min": 4, "max": 14, "step": 0.5, "default": 7, "unit": "m" },
+    "cameraHeight": { "label": "Camera Height", "group": "Camera", "min": 1.5, "max": 8, "step": 0.25, "default": 3.25, "unit": "m" }
+  },
+  "variants": {
+    "A": { "rollAccel": 24, "maxSpeed": 10, "rollDrag": 0.6, "grip": 1, "jumpSpeed": 7.5, "gravity": 22, "airControl": 0.45, "bounce": 0.05, "cameraDistance": 6.5, "cameraHeight": 3 },
+    "B": { "rollAccel": 12, "maxSpeed": 8, "rollDrag": 0.2, "grip": 1.4, "jumpSpeed": 9, "gravity": 32, "airControl": 0.15, "bounce": 0, "screenShakeScale": 1, "cameraDistance": 8, "cameraHeight": 4 },
+    "C": { "rollAccel": 16, "maxSpeed": 11, "rollDrag": 0.15, "grip": 0.5, "jumpSpeed": 6, "gravity": 12, "airControl": 0.6, "bounce": 0.6, "cameraDistance": 9, "cameraHeight": 3.5 }
+  }
+}

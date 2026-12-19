@@ -162,6 +162,8 @@ export function gameFileRefusal(relPath, allowed = { given: [], exts: [], paths:
     return `The name ${relPath} suggests passwords or keys. If it is safe and part of your game, ${serveAdvice(allowed, relPath)}`;
   }
   if (ext in MIME_TYPES || OTHER_GAME_EXTS.has(ext) || DEFOLD_FILE.test(name) || allowed.exts.includes(ext)) return null;
+  // The licence of a library the game includes, such as vendor/three/LICENSE. It must go wherever the game goes.
+  if (/^(licen[cs]e|notice|copying)$/.test(name)) return null;
   return `Studio does not know this type of file. If your game needs it, ${serveAdvice(allowed, ext || relPath)}`;
 }
 

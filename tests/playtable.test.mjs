@@ -43,8 +43,8 @@ function snapshotTree(dir) {
   return out;
 }
 
-test("all 4 curated web starter kits scaffold cleanly with 3 distinct A/B/C variants and pass headless bot sim", async (t) => {
-  for (const template of ["web-canvas", "web-top-down", "web-physics-toy", "web-tactical-grid"]) {
+test("all 5 curated web starter kits scaffold cleanly with 3 distinct A/B/C variants and pass headless bot sim", async (t) => {
+  for (const template of ["web-canvas", "web-top-down", "web-physics-toy", "web-tactical-grid", "web-3d"]) {
     const dir = tmpDir(t, `ludic-kit-${template}-`);
     const res = scaffoldToy(dir, { template, name: `Test ${template}` });
     assert.equal(res.template, template);
@@ -296,11 +296,12 @@ test("Studio-native human confirmation enforces same-origin, RAM proof, non-head
   assert.equal(advanceStage(dir, { override: true, rationale: "jam" }).lifecycle.current_stage, 5);
 });
 
-test("all 3 new web starter kits boot and run steps cleanly in a real browser with zero errors", async (t) => {
+test("all 4 new web starter kits boot and run steps cleanly in a real browser with zero errors", async (t) => {
   const cases = [
     { template: "web-top-down", steps: [{ frames: 20, inputs: { move_x: 1 } }, { frames: 10, inputs: { move_x: 1, dash: 1 } }] },
     { template: "web-physics-toy", steps: [{ frames: 20, inputs: { nudge_x: 1, nudge_y: -1 } }] },
     { template: "web-tactical-grid", steps: [{ frames: 15, inputs: { dx: 1 } }] },
+    { template: "web-3d", steps: [{ frames: 30, inputs: { move_x: 1 } }, { frames: 10, inputs: { move_x: 1, jump: 1 } }] },
   ];
   for (const c of cases) {
     const dir = tmpDir(t, `ludic-livekit-${c.template}-`);
