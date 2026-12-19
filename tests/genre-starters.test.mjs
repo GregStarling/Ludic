@@ -235,4 +235,8 @@ test("ludic new --template web-racing records the racing genre and copies the li
   execFileSync(process.execPath, [path.join(ROOT, "bin", "ludic.mjs"), "new", "--platform", "browser", "--taste-declined", "a test", "--template", "web-racing", "--dir", dir, "--name", "Night Run"], { env, encoding: "utf8" });
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "ludic", "STATE.json"), "utf8")).project.genre, "racing");
   assert.ok(fs.existsSync(path.join(dir, "vendor", "rapier", "rapier.mjs")));
+  // Like web-3d, the copied libraries are recorded with their licences, and Git keeps three.js.
+  const assets = fs.readFileSync(path.join(dir, "ludic", "ASSETS.json"), "utf8");
+  for (const lib of ["vendor/three/", "vendor/rapier/"]) assert.ok(assets.includes(lib), `${lib} has an asset record`);
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^!\/vendor\/three\/build\/$/m);
 });
