@@ -105,14 +105,6 @@ function resetRun(reason) {
   ludic.track("attempt_start", reason ? { reason } : {});
 }
 
-// Studio can swap in another version while the page runs: go back to the start, so no clock carries over.
-let playedVersion = ludic.getActiveVariant();
-ludic.onTuningChange(({ variant }) => {
-  if (variant === playedVersion) return;
-  playedVersion = variant;
-  resetRun();
-});
-
 /** Moves the game on by one step of 1/60 s. Ludic's bots call this too, with the same inputs that readInputs gives. */
 function step({ move = 0, jump = 0, restart = 0 }) {
   if (restart) return resetRun("player");
