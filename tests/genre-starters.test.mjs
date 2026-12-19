@@ -54,6 +54,11 @@ for (const template of GENRE_STARTERS) {
     const rules = fs.readFileSync(path.join(dir, "rules.mjs"), "utf8");
     assert.match(rules, /from "\.\/vendor\/rapier\/rapier\.mjs"/);
     assert.doesNotMatch(rules, /from "three"|document\.|window\./, "rules must run in Node");
+    for (const file of ["rules.mjs", "sim.mjs"]) {
+      const code = fs.readFileSync(path.join(dir, file), "utf8");
+      const imports = [...code.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
+      assert.deepEqual(imports.filter((from) => !from.startsWith("./")), [], `${file} must load in the browser as well as in Node`);
+    }
   });
 
   test(`${template}: three distinct versions, and rules defaults that match the tuning file`, async (t) => {

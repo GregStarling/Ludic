@@ -3,8 +3,6 @@
  * config holds the values from ludic.tuning.json. To change the game, edit rules.mjs, not this file.
  */
 
-import fs from "node:fs";
-import { pathToFileURL } from "node:url";
 import { LEVEL, createWorld } from "./rules.mjs";
 
 export const MOVES = {
@@ -92,7 +90,13 @@ export function recordDrive(values, { decideEvery = 6, maxFrames = 3600 } = {}) 
 }
 
 // After changing the level: "node sim.mjs drive > ludic/drive.json" records a new drive for the active version.
-if (process.argv[2] === "drive" && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (typeof process !== "undefined" && process.argv?.[2] === "drive") {
+  const fs = await import("node:fs");
+  const { pathToFileURL } = await import("node:url");
+  if (import.meta.url === pathToFileURL(process.argv[1]).href) printDrive(fs);
+}
+
+function printDrive(fs) {
   const tuning = JSON.parse(fs.readFileSync(new URL("./ludic/ludic.tuning.json", import.meta.url), "utf8"));
   const values = Object.fromEntries(Object.entries(tuning.params).map(([key, p]) => [key, p.default]));
   const { steps, ...plan } = recordDrive({ ...values, ...tuning.variants[tuning.active_variant] });
