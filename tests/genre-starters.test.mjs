@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { make } from "../src/build-web.mjs";
 import { runSimulation, simulate } from "../src/sim.mjs";
 import { validateTuningConfig } from "../src/tuning.mjs";
 import { GENRE_STARTERS, loadStarter, playDrive } from "./genre-starters.mjs";
@@ -49,6 +50,8 @@ for (const template of GENRE_STARTERS) {
     assert.doesNotMatch(game, /resetRun\("auto"\)|setTimeout/, "a finished run waits for the player");
     // The variant letter on screen would tell a blind taster which version they are playing.
     assert.doesNotMatch(game + html, /Variant:|\$\{[^}]*[Vv]ariant[^}]*\}/);
+    // Studio and the runtime restart the game when the version changes, so the page never needs to know which one it is.
+    assert.doesNotMatch(game + html, /getActiveVariant|active_?[vV]ariant|currentVariant|ActiveVariant/);
     assert.equal(tuning.game, `Test ${template}`);
 
     const rules = fs.readFileSync(path.join(dir, "rules.mjs"), "utf8");
@@ -109,6 +112,18 @@ test("web-racing: ludic sim loads the starter in its own process", async (t) => 
   const { dir } = await starter(t, "web-racing");
   const report = await runSimulation({ modulePath: path.join(dir, "sim.mjs"), runsPerPersona: 2, personas: ["greedy"], timeoutMs: 60_000 });
   assert.equal(report.personas.greedy.wins, 2);
+});
+
+test("a build of a genre starter keeps the libraries' licences beside them", async (t) => {
+  const { dir } = await starter(t, "web-racing");
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "ludic-genre-build-"));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  const notes = [];
+  await make({ root: dir, out, release: true, serve: [], tools: { source: dir }, stamp: { release: true }, notes });
+  for (const file of ["vendor/rapier/rapier.mjs", "vendor/rapier/LICENSE", "vendor/three/build/three.module.js", "vendor/three/LICENSE"]) {
+    assert.ok(fs.existsSync(path.join(out, file)), `the build has no ${file}`);
+  }
+  assert.doesNotMatch(notes.join("\n"), /LICENSE/);
 });
 
 test("web-racing: the creator's crash rules hold", async (t) => {
