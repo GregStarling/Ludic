@@ -96,6 +96,8 @@ import { setVerticalSlice, verticalSliceLine, verticalSliceSummary } from "./ver
 import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProjectIntent, updateIntentCommitment } from "./intent.mjs";
 import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
+import { RULES_COMMANDS, runRulesCommand } from "./rules-cli.mjs";
+import { checkRules, hasRules, rulesStatusLine, rulesSummary } from "./rules.mjs";
 import { PITCH_QUESTIONS, pitchReadiness } from "./taste.mjs";
 
 const PLAYED_ON = ["browser", "phone", "computer", "console", "vr"];
@@ -117,6 +119,7 @@ import { addGap, listGaps, describeGap, askAboutSending, sendGap, dropGap, gapsF
 import { STORES, prepareStore } from "./stores.mjs";
 import { runLiveXray, runXray } from "./xray.mjs";
 import { runPlayableCritic } from "./playable-critic.mjs";
+import { checkpointReadyNote, makeCheckpointReady } from "./new-project-git.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -213,7 +216,7 @@ const HELP = `Ludic v${getLudicVersion()} (https://ludic.design)
 Usage: ludic <command> [options]
 
 Playtable Quick Start (Porcelain):
-  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
+  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-3d|web-canvas|web-top-down|web-physics-toy|web-tactical-grid|web-racing|web-platformer|web-top-down-3d] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
       Toy-first setup: progressive init + curated 3-variant starter kit ready for a Blind Tasting Flight.
   xray [--dir .] [--live] [--studio] [--port 4173] [--json]
       Strictly read-only X-Ray of any existing game folder (writes zero files to the game).
@@ -234,6 +237,7 @@ Project Lifecycle & State:
       Shows or defines the 4-axis vertical slice / living exemplar reference (playability, feel, style, performance, invariants, variation axes, anti-examples; LUDIC-M16).
   render [--dir .]
   check [--dir .]
+      Also runs the creator's rules when ludic/RULES.json exists, and fails when a confirmed rule is not kept.
   criterion --stage N --id ID --status STATUS [--evidence-type TYPE] [--observer NAME] [--summary TEXT] [--ref FILE|ID] [--date YYYY-MM-DD] [--dir .]
       Completing one needs --evidence-type, --summary and a --ref to a project file or record ID.
       One about people needs a playtest such as PT-001 as its --ref, and a person who confirms it in a terminal window.
@@ -253,6 +257,19 @@ Project Lifecycle & State:
   content-freeze [--reason TEXT] [--dir .]
   playtest-confirm <PT-ID> [--dir .]
       A person who watched confirms a note made with "ludic playtest". Only then does a scorecard count it as human evidence.
+
+The Creator's Rules (their sentences about how this game must behave, each checked by a test; LUDIC-M23):
+  rule-add --words TEXT [--check FILE[#TEST NAME]] [--json] [--dir .]
+      Records one rule in the creator's exact words. Without the creator at a terminal it waits for "ludic rule-confirm".
+  rule-confirm [<RULE-ID>] [--json] [--dir .]
+  rule-change <RULE-ID> --words TEXT [--json] [--dir .]
+  rule-remove <RULE-ID> [--dir .]
+      Only the creator confirms, changes and removes rules, in their own terminal. Old words stay in the history.
+  rule-link <RULE-ID> --check FILE[#TEST NAME] [--json] [--dir .]
+      Ties a rule to a node test in the game. The earlier check stays in the history.
+  rules [--all] [--json] [--dir .]
+  rules-check [<RULE-ID>...] [--timeout SECONDS] [--json] [--dir .]
+      Runs each linked check with Node's test runner. Fails when a confirmed rule's test fails, is skipped or no longer exists.
 
 Bar for Great (what players must do for this game to count as great):
   bar [--json] [--dir .]
@@ -293,7 +310,7 @@ Evaluation & Audits:
   scope-check [--dir .] [--json]
 
 Workbench (Runtime, Lab, Sim, Telemetry & Studio):
-  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
+  scaffold [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid|web-3d|web-racing|web-platformer|web-top-down-3d|godot|unity|unreal-third-person|unreal-first-person] [--name "..."] [--dir .] [--force] [--unreal ENGINE_FOLDER]
   build-stamp [--dir .]
       Only for builds that "ludic build" cannot make. Run it right before, so their play data names the game version.
   checkpoint --label TEXT [--dir .]
@@ -310,7 +327,7 @@ Workbench (Runtime, Lab, Sim, Telemetry & Studio):
   playtest-ingest <bundle.json> [--observer NAME] [--hypothesis TEXT] [--contradicts-ai] [--dir .]
   playtest-task [<PT-ID>] [--findings TEXT] [--observation TEXT]... [--diagnosis TEXT]... [--preference TEXT]... [--proposed-change TEXT]... [--scene TEXT] [--state TEXT] [--inputs TEXT] [--moment FILE] [--expected TEXT] [--max-attempts N] [--variable TEXT] [--context TEXT] [--dir .] [--json]
   intent [--dir .] [--json]
-  intent-set [--experience TEXT] [--arc TEXT] [--anti-feeling TEXT]... [--not-this-game TEXT]... [--append] [--dir .]
+  intent-set [--hook TEXT] [--riskiest TEXT] [--experience TEXT] [--arc TEXT] [--anti-feeling TEXT]... [--not-this-game TEXT]... [--append] [--dir .]
   intent-add --title TEXT --statement TEXT [--kind pillar|intentional_departure|non_goal|open_exploration] [--status protected|negotiable|unresolved] [--rationale TEXT] [--not-a-bug TEXT] [--dir .]
   intent-update <INT-ID> [--status protected|negotiable|unresolved|revised] [--kind KIND] [--title TEXT] [--statement TEXT] [--rationale TEXT] [--not-a-bug TEXT] [--reason TEXT] [--dir .]
   intent-check [<proposed change text>] [--proposal TEXT] [--dir .] [--json]
@@ -322,7 +339,7 @@ Workbench (Runtime, Lab, Sim, Telemetry & Studio):
 Playing the Real Web Game (needs Chrome, Edge, Brave or Chromium; always counts as play by a bot):
   play [--steps FILE|'[...]'] [--look each|last|none] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Plays steps like those in ludic/drive.json and saves a picture and the state after each. Without steps it only looks.
-  play-bots [--policies random,search] [--runs 30] [--seconds 20] [--run-seconds 60] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
+  play-bots [--policies random,search,<game's own bots>] [--runs 30] [--seconds 20] [--run-seconds 60] [--seed N] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Bots play the game itself. Fails when none can win or the game reports an error.
   feel [--save] [--variant NAME] [--set name=number,...] [--page FILE] [--window] [--serve .ext] [--out FILE] [--dir .]
       Measures how the game answers to inputs. Fails when that changed since the last --save.
@@ -511,6 +528,11 @@ async function main() {
     return;
   }
 
+  if (RULES_COMMANDS.includes(cmd)) {
+    console.log(await runRulesCommand(cmd, { positional, flags, dir, ask: askPerson, hasTerminal: Boolean(process.stdin.isTTY && process.stderr.isTTY) }));
+    return;
+  }
+
   if (TASTE_COMMANDS.includes(cmd)) {
     console.log(await runTasteCommand(cmd, { positional, flags, dir, ask: askPerson, hasTerminal: Boolean(process.stdin.isTTY && process.stderr.isTTY) }));
     return;
@@ -554,9 +576,10 @@ async function main() {
           'If they would rather not answer, run "ludic new" again with --taste-declined "their reason". It is saved as their decision.',
         ].join("\n"));
       }
-      const template = flags.template || "web-canvas";
+      // Browser games start on three.js and Rapier (LUDIC-M20). The canvas starters stay for flat 2D toys.
+      const template = flags.template || "web-3d";
       const name = flags.name || path.basename(path.resolve(dir)) || "Ludic Toy";
-      const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+      const genreMap = { "web-3d": "platformer", "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy", "web-racing": "racing", "web-platformer": "platformer", "web-top-down-3d": "action" };
       const { report } = initProject(dir, {
         name,
         genre: flags.genre || genreMap[template] || "unspecified",
@@ -575,6 +598,7 @@ async function main() {
         saveState(dir, state);
       }
       console.log(JSON.stringify({ mode: "toy_first", init: report, scaffold, next: `Run "ludic open --dir ${path.resolve(dir)}" to open the Blind Tasting Flight in Playtable Studio.` }, null, 2));
+      console.error(checkpointReadyNote(makeCheckpointReady(dir)));
       if (flags.studio) await launchStudio(dir);
       break;
     }
@@ -643,9 +667,12 @@ async function main() {
       const state = loadState(dir);
       const slice = verticalSliceSummary(dir, state);
       if (flags.json) {
-        console.log(JSON.stringify({ ...state, ...(slice ? { vertical_slice_summary: slice } : {}), older_evidence: findOlderEvidence(dir, state) }, null, 2));
+        const rules = rulesSummary(dir);
+        console.log(JSON.stringify({ ...state, ...(slice ? { vertical_slice_summary: slice } : {}), older_evidence: findOlderEvidence(dir, state), ...(rules ? { creator_rules: rules } : {}) }, null, 2));
       } else {
         process.stdout.write(renderStatusView(state, barLines(dir, state), slice) + renderOlderEvidence(findOlderEvidence(dir, state)));
+        const rulesLine = rulesStatusLine(dir);
+        if (rulesLine) console.log(rulesLine);
       }
       break;
     }
@@ -686,6 +713,8 @@ async function main() {
     }
     case "intent-set": {
       const { intent } = setProjectIntent(dir, {
+        hook: flags.hook,
+        riskiest_assumption: flags.riskiest,
         player_experience: flags.experience,
         emotional_arc: flags.arc,
         anti_feelings: flags["anti-feeling"],
@@ -735,8 +764,9 @@ async function main() {
     case "check":
     case "validate": {
       const result = checkDrift(dir);
-      console.log(JSON.stringify(result, null, 2));
-      if (!result.initialized || !result.clean) process.exitCode = 1;
+      const rules = hasRules(dir) ? await checkRules(dir) : null;
+      console.log(JSON.stringify(rules ? { ...result, creator_rules: rules } : result, null, 2));
+      if (!result.initialized || !result.clean || (rules && !rules.ok)) process.exitCode = 1;
       break;
     }
     case "criterion": {

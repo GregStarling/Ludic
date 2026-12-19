@@ -28,7 +28,7 @@ This page holds the rules and the defaults tables. The catalog entries live here
 
 A library decides how bodies touch. It does not decide how a hit should feel. That is the creator's taste (`LUDIC-M11`), and the two must be kept apart.
 
-Configure the library to follow the creator's rules, and turn their sentences into tests. In a street racer, one creator said a square hit should leave you at the speed of what you hit. With a physics library, that means making traffic bodies the player cannot push (kinematic) and giving the contact no bounce. A library left at its defaults does something else: two cars of equal mass, one at 120 and one at 80, both end near 100. Both are real choices. Build both and let the creator play them blind (`LUDIC-M06`).
+Configure the library to follow the creator's rules, and turn their sentences into tests (`LUDIC-M23`). In a street racer, one creator said a square hit should leave you at the speed of what you hit. With a physics library, that means making traffic bodies the player cannot push (kinematic) and giving the contact no bounce. A library left at its defaults does something else: two cars of equal mass, one at 120 and one at 80, both end near 100. Both are real choices. Build both and let the creator play them blind (`LUDIC-M06`).
 
 Rules that are not physics stay in game code. A rumble strip that slows you more the longer you stay on it is a rule, not a contact.
 
@@ -53,12 +53,21 @@ Ask this in plain words before choosing any engine or library: on a phone, in a 
 
 | People will play it… | Default route | Why |
 | :--- | :--- | :--- |
-| In a web browser, on any device | Plain JavaScript with Ludic's web starters; three.js for 3D | Nothing to install; phones play it too; fastest to test |
+| In a web browser, on any device | three.js and Rapier, which `ludic new` starts on (see The Browser Starter below), with [genre starters](#browser-genre-starters) for racing, platformers and top-down action; Ludic's canvas starters for flat 2D toys | Nothing to install; phones play it too; fastest to test |
 | As a phone app | Godot | Free, MIT, exports to iOS and Android, no fees |
 | On a computer | Godot; Unreal for high-end 3D | Godot is free; Unreal's rendering suits "killer graphics" |
 | On a console | Unity or Unreal | Console makers supply their kits to these directly; Godot reaches consoles through third-party porting services |
 
 A game can start in the browser to find its feel and move to an engine later. Say so when you suggest it: the feel carries over, and the code mostly does not.
+
+## The Browser Starter
+
+`ludic new --platform browser` starts on the browser defaults: the `web-3d` starter draws with three.js (`TOOL-047`) and leaves every contact to Rapier (`TOOL-001`). Choose a canvas starter with `--template` only for a flat 2D toy.
+
+- **Libraries are files, not packages.** The starter copies three.js 0.187.0 and `@dimforge/rapier3d-deterministic-compat` 0.21.0 into the game's own `vendor/` folder, each with its `LICENSE`, and the page loads them through an import map. There is nothing to install and no build step, and the licences go with every build. Both are recorded in the game's asset list (`ludic assets-check`); a person approves them before a release.
+- **The rules run in Node too.** `rules.mjs` imports only Rapier, by its path, and steps the world at a fixed 1/60 s with no clock and no chance. Bots, tests, replays and the page play the same world. A reset builds the world again, so a run after a reset matches a fresh one. three.js and the page stay in `game.js`.
+- **It fits Studio from the first day.** The stage keeps 16:9 and scales to the window or Studio's frame without scrolling. The page says "Starting the engine…" while Rapier loads, pauses on P or Esc, and after a loss waits for the player to press a key.
+- **Adding a three.js addon:** copy its file from the same three.js version into `vendor/three/addons/`, with any file it imports, and import it as `three/addons/...`.
 
 ## The Profit Rule
 
@@ -92,6 +101,20 @@ Art, sound and fonts follow the same rule (`LUDIC-M07`). Never use a "free downl
 3. **Platforms.** Where it runs, and how it gets there (native code, WebAssembly, an engine plugin).
 4. **Alive.** Recent releases and an active issue tracker.
 5. **Documented.** An agent can learn it from its documentation and examples.
+
+## Browser Genre Starters
+
+Three more starters begin on the same libraries, set up the same way as The Browser Starter above (vendored files with their licences, an import map, asset records): `ludic new --platform browser --template web-racing`, `web-platformer` or `web-top-down-3d`. Pick one when the game is one of these genres, so the creator starts from a playing game instead of hand-written physics.
+
+| Starter | What it is | What its three versions ask |
+| :--- | :--- | :--- |
+| `web-racing` | Behind the car on a curving three-lane night road: traffic, roadside poles, rumble strips, checkpoints and a clock. The chase camera never rolls. Traffic is kinematic and contacts have no bounce and no friction, so a square hit leaves you at the other car's speed and a square pole hit stops you. The car's corners are cut back, so a clip glances off. | How the car takes a corner: grips, slides wide, or heavy and fastest flat out. Each version has its own starting clock, so all three are equally fair. |
+| `web-platformer` | Run and jump to a flag, drawn in 3D from the side, on Rapier's character controller. Coyote time, jump buffering and a short hop when the key is let go are rules in `rules.mjs`. | How a jump feels: snappy, floaty, or heavy. |
+| `web-top-down-3d` | Cross an arena past patrolling guards and dash through a laser fence. You slide along walls, and Rapier's sensors report what touches you. The older `web-top-down` keeps its hand-written movement. | How moving and dashing feel: tight, weighty, or slippery. |
+
+**Why the platformer is 3D from the side.** All three starters share one pair of libraries, both proven in a real game. Rapier's 3D character controller handles the platformer's collisions, and a side camera gives the 2D view. Rapier 2D would mean a second physics build that no Ludic game has used yet. A flat 2D platformer with hand-written rules is still `web-canvas`.
+
+**Built for Ludic's checks.** Each starter's `rules.mjs` imports only Rapier, by a relative path, because Node has no import map. Bots, tests and the drive file therefore play exactly the rules the page plays. `sim.mjs` holds a driver that knows the level (`driverChoice`), and Ludic's greedy bot follows it. `ludic sim` wins with it on all three versions, and `ludic/drive.json` wins the first version in the browser. After changing the level, change the driver to suit it, then record a new drive with `node sim.mjs drive > ludic/drive.json`. The page scales to fit Studio at 16:9, says "Starting the engine…" while it loads, pauses on P or Esc, waits for Enter after a win or a loss, and never shows which version is playing, so blind rounds stay blind.
 
 Each entry records the date it was checked. Recheck any entry more than a year old before relying on it.
 
@@ -212,6 +235,7 @@ Say so plainly when a creator asks for one of these, and offer the honest route.
 - **Determinism:** the standard builds are deterministic on the same machine. The `-deterministic` packages are deterministic across platforms, and slower.
 - **Vehicles:** includes a ray-cast vehicle controller (`DynamicRayCastVehicleController`, ported from Bullet's). It is barely documented, so start from a working example.
 - **Watch out:** some bundlers struggle with the `.wasm` file; the `-compat` packages avoid that. `Math.sin` and `Math.cos` in your own code can differ between platforms and break cross-platform determinism.
+- **In Ludic:** the `web-3d` starter ships `@dimforge/rapier3d-deterministic-compat` 0.21.0 in `vendor/rapier/`; the same world steps identically in Node and Chrome.
 - **Checked:** 2026-12-18, [rapier.rs determinism](https://rapier.rs/docs/user_guides/javascript/determinism), [vehicle controller](https://rapier.rs/javascript3d/classes/DynamicRayCastVehicleController.html).
 
 ### TOOL-002: Box2D v3

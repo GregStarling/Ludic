@@ -1047,9 +1047,9 @@ export function createStudioServer({
 
       if (req.method === "POST" && rawUrl === "/api/project/start-toy") {
         const body = await readBody(req, 64 * 1024);
-        const template = String(body.template || "web-canvas");
+        const template = String(body.template || "web-3d");
         const name = String(body.name || path.basename(absProjectDir) || "Ludic Toy").trim().slice(0, 120);
-        const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
+        const genreMap = { "web-3d": "platformer", "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy", "web-racing": "racing", "web-platformer": "platformer", "web-top-down-3d": "action" };
         const initRes = initProject(absProjectDir, {
           name,
           genre: body.genre || genreMap[template] || "unspecified",

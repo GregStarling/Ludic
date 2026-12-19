@@ -24,6 +24,7 @@ Deliver the full intended scope—content, art, animation, sound, music, persist
 - [`LUDIC-P08`](../principles/P08-fidelity-vs-feel.md) — Protect game feel during asset integration
 - [`LUDIC-F07`](../frameworks/accessibility-inclusive.md) — Accessibility baselines (GAG, XAGs, APX)
 - [`LUDIC-M04`](../methods/ludic-audit.md) — Regression checks against baseline
+- [`LUDIC-M23`](../methods/creator-rules.md) — The creator's rules stay checked in `ludic check` and CI
 - [`LUDIC-M07`](../methods/creative-direction.md) — Art, audio and interface direction, and asset records
 - [`LUDIC-M08`](../methods/build-and-release.md) — Performance budgets, builds and store preparation
 - [`LUDIC-M14`](../methods/asset-production.md) — Engine-agnostic asset handoffs and graybox swap validation

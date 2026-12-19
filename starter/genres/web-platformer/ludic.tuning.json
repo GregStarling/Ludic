@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0.0",
+  "game": "__GAME_NAME__",
+  "active_variant": "A",
+  "params": {
+    "runSpeed": { "label": "Run Speed", "group": "Running", "min": 3, "max": 15, "step": 0.25, "default": 7.5, "unit": "m/s" },
+    "acceleration": { "label": "Acceleration", "group": "Running", "min": 5, "max": 150, "step": 1, "default": 60, "unit": "m/s^2" },
+    "airControl": { "label": "Air Control", "group": "Running", "min": 0, "max": 1, "step": 0.05, "default": 0.7, "unit": "x" },
+    "jumpVelocity": { "label": "Jump Speed", "group": "Jump", "min": 4, "max": 20, "step": 0.25, "default": 10.5, "unit": "m/s" },
+    "gravity": { "label": "Gravity", "group": "Jump", "min": 5, "max": 80, "step": 1, "default": 26, "unit": "m/s^2" },
+    "fallMultiplier": { "label": "Falling Gravity", "group": "Jump", "min": 1, "max": 4, "step": 0.1, "default": 1.5, "unit": "x" },
+    "shortHopMultiplier": { "label": "Short Hop Gravity (key let go)", "group": "Jump", "min": 1, "max": 5, "step": 0.1, "default": 2.5, "unit": "x" },
+    "coyoteFrames": { "label": "Coyote Time", "group": "Forgiveness", "min": 0, "max": 15, "step": 1, "default": 6, "unit": "frames" },
+    "jumpBufferFrames": { "label": "Jump Buffer", "group": "Forgiveness", "min": 0, "max": 15, "step": 1, "default": 8, "unit": "frames" }
+  },
+  "variants": {
+    "A": { "runSpeed": 8, "acceleration": 80, "airControl": 0.8, "jumpVelocity": 11, "gravity": 30, "fallMultiplier": 1.8, "shortHopMultiplier": 2.5, "coyoteFrames": 6, "jumpBufferFrames": 8 },
+    "B": { "runSpeed": 6.5, "acceleration": 40, "airControl": 1, "jumpVelocity": 9, "gravity": 16, "fallMultiplier": 1, "shortHopMultiplier": 1.8, "coyoteFrames": 9, "jumpBufferFrames": 12 },
+    "C": { "runSpeed": 9.5, "acceleration": 24, "airControl": 0.45, "jumpVelocity": 13, "gravity": 40, "fallMultiplier": 2.2, "shortHopMultiplier": 3, "coyoteFrames": 4, "jumpBufferFrames": 4 }
+  }
+}

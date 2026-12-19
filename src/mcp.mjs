@@ -41,6 +41,7 @@ import { planGeneration, spendStatus } from "./spend.mjs";
 import { setVerticalSlice, verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
 import { addGap, listGaps } from "./gaps.mjs";
+import { addRule, checkRules, linkCheck, listRules, rulesSummary } from "./rules.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -106,7 +107,7 @@ const PLAY_TOOLS = [
     description: "Let bots play the real web game. Tells whether it can be won, how, and which inputs crash it.",
     inputSchema: {
       type: "object",
-      properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, runs: { type: "integer" }, seconds: { type: "number", description: "How long the searching bot may look for a way to win" }, run_seconds: { type: "number", description: "How long one try may last in the game. 60 unless you say otherwise" }, seed: { type: "integer" } },
+      properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, runs: { type: "integer" }, seconds: { type: "number", description: "How long the searching bot may look for a way to win" }, run_seconds: { type: "number", description: "How long one try may last in the game. 60 unless you say otherwise" }, seed: { type: "integer" }, policies: { type: "array", items: { type: "string" }, description: "random, search, or the names of bots the game gives runGame(). All of them unless you say otherwise" } },
     },
   },
   {
@@ -276,7 +277,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_scaffold_toy",
-    description: "Create a Stage 4 greybox interactive toy starter. The Unreal ones are 3D and need Unreal Engine 5 on this computer.",
+    description: "Create a Stage 4 greybox interactive toy starter. web-racing, web-platformer and web-top-down-3d are 3D browser starters on three.js and Rapier (LUDIC-M20). The Unreal ones are 3D and need Unreal Engine 5 on this computer.",
     inputSchema: {
       type: "object",
       properties: {
@@ -360,6 +361,45 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { all: { type: "boolean", description: "Include gaps already sent" } } },
   },
   {
+    name: "ludic_rules",
+    description: "List the creator's rules for this game (ludic/RULES.json, LUDIC-M23): each sentence they said about how the game must behave, in their words, whether they confirmed it, its check and the last check result. Read-only; runs nothing.",
+    inputSchema: { type: "object", properties: { dir: { type: "string" }, all: { type: "boolean", description: "Include rules the creator removed" } } },
+  },
+  {
+    name: "ludic_rule_add",
+    description: "Record one rule the creator just stated about how their game must behave, copied verbatim from what they said: never summarise, tidy, merge or invent words, and never record your own idea as a rule. One sentence per rule. It waits until the creator confirms it in their own terminal, so tell them right away to run the 'ludic rule-confirm' command this returns. Then write a node test against the game's rules code and link it with ludic_rule_link.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        words: { type: "string", description: "The creator's exact words for this one rule" },
+        check: { type: "string", description: "Optional: the test that checks it, as path/to/file.test.mjs#test name or just the file, inside the game folder" },
+      },
+      required: ["words"],
+    },
+  },
+  {
+    name: "ludic_rule_link",
+    description: "Tie a creator's rule to the node test that checks it (path/to/file.test.mjs#test name, or just the file). The earlier check stays in the rule's history. Never link a weaker test to make a failing rule pass: fix the game instead.",
+    inputSchema: {
+      type: "object",
+      properties: { dir: { type: "string" }, id: { type: "string", description: "RULE-001" }, check: { type: "string" } },
+      required: ["id", "check"],
+    },
+  },
+  {
+    name: "ludic_rules_check",
+    description: "Run every creator rule's check with node --test in the game and report each as passed, failed, missing, skipped, timed out or unchecked. ok is false when a confirmed rule is not kept. Run it after every change to the game's rules or physics, and before a blind round.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        ids: { type: "array", items: { type: "string" }, description: "Only these rules" },
+        timeout_seconds: { type: "number", description: "Per check (default 120)" },
+      },
+    },
+  },
+  {
     name: "ludic_prompt",
     description: "Draft a read-only game prompt from plain English and project context. World briefs include visual targets, an original playable route and checks. Use scene=list to browse the catalog.",
     inputSchema: {
@@ -410,13 +450,15 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_intent",
-    description: "Read, update, or check conflicts against the project's creative intent: target player experience, protected commitments, intentional departures/friction, negotiable areas, and explicit non-goals.",
+    description: "Read, update, or check conflicts against the project's creative intent: hook, riskiest assumption, target player experience, protected commitments, intentional departures/friction, negotiable areas, and explicit non-goals.",
     inputSchema: {
       type: "object",
       properties: {
         dir: { type: "string" },
         action: { type: "string", enum: ["get", "set", "add", "update", "check"], description: "Default 'get'" },
         id: { type: "string", description: "Commitment ID (INT-XXX) for action='update'" },
+        hook: { type: "string", description: "One line: what makes the game worth trying. Also written into VISION.md" },
+        riskiest_assumption: { type: "string", description: "The assumption most likely to sink the game, saved in the handoff" },
         player_experience: { type: "string" },
         emotional_arc: { type: "string" },
         anti_feelings: { type: "array", items: { type: "string" } },
@@ -721,6 +763,7 @@ async function executeTool(name, args = {}, context = {}) {
       const drift = checkDrift(dir);
       const slice = verticalSliceSummary(dir, state);
       const intent = getProjectIntent(dir, state);
+      const rules = rulesSummary(dir);
       return {
         state,
         drift,
@@ -728,6 +771,7 @@ async function executeTool(name, args = {}, context = {}) {
         bar: barLines(dir, state),
         ...(slice ? { vertical_slice: slice } : {}),
         ...(intent.has_intent ? { intent } : {}),
+        ...(rules ? { creator_rules: rules } : {}),
       };
     }
     case "ludic_taste": {
@@ -850,6 +894,20 @@ async function executeTool(name, args = {}, context = {}) {
     }
     case "ludic_gaps":
       return { gaps: listGaps({ all: Boolean(args.all) }) };
+    case "ludic_rules":
+      return { rules: listRules(args.dir || defaultDir, { all: Boolean(args.all) }) };
+    case "ludic_rule_add": {
+      // Over MCP nobody can confirm: the rule always waits for the creator.
+      const rule = addRule(args.dir || defaultDir, { words: args.words, check: args.check });
+      return { rule, next: `Tell the creator now: the rule counts only after they confirm these are their words, by running "ludic rule-confirm ${rule.id}" in their own terminal.${rule.check ? "" : ` Then write a test for it and link it with ludic_rule_link.`}` };
+    }
+    case "ludic_rule_link":
+      return { rule: linkCheck(args.dir || defaultDir, args.id, args.check) };
+    case "ludic_rules_check":
+      return checkRules(args.dir || defaultDir, {
+        ids: Array.isArray(args.ids) ? args.ids : [],
+        ...(args.timeout_seconds > 0 ? { timeoutMs: args.timeout_seconds * 1000 } : {}),
+      });
     case "ludic_prompt":
     case "ludic_vocab": {
       if (name === "ludic_vocab" && args.index) return buildVocabularyIndex({ repoRoot });
@@ -892,6 +950,8 @@ async function executeTool(name, args = {}, context = {}) {
       if (action === "get") return getProjectIntent(dir);
       if (action === "set") {
         return setProjectIntent(dir, {
+          hook: args.hook,
+          riskiest_assumption: args.riskiest_assumption,
           player_experience: args.player_experience,
           emotional_arc: args.emotional_arc,
           anti_feelings: args.anti_feelings,

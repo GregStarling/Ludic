@@ -13,7 +13,7 @@ summary: What the numbers of a playtest mean, what they leave out, and how teste
 
 *Epistemic status: Ludic's own counting rules, chosen so that a number measures the player and not the game.*
 
-Each `attempt_start` says why it started: `first`, `player` (the player chose to start again), `auto` (the game restarted by itself) or `program`. Play data from older games does not say.
+Each `attempt_start` says why it started: `first`, `player` (the player chose to start again), `auto` (the game restarted by itself), `program`, or `switch` (Studio switched to another version of a blind flight, [`LUDIC-M06`](ludic-workbench.md)). A `switch` is never a retry or a choice to play again, and the attempt it cut short does not count as one that ended. Play data from older games does not say.
 
 - **An attempt counts when it was played:** the player acted in it at least once. An attempt that the game started and nobody touched, such as the automatic restart after the last death, is left out of every number.
 - **Voluntary replay** is the share of sessions in which the player started a played attempt themselves. An automatic restart never counts. When a session's restarts do not say why they started, its answer is "unknown", and unknown is never read as a yes.

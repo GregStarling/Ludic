@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { TUNING_GENRE_PRESETS, loadTuningConfig } from "./tuning.mjs";
 import { EXTRA_WEB_TEMPLATES, buildExtraWebEntries } from "./scaffold-kits.mjs";
+import { VENDORED_TEMPLATES, buildVendoredEntries, recordVendoredAssets } from "./scaffold-3d.mjs";
+import { GENRE_TEMPLATES, buildGenreEntries } from "./scaffold-genres.mjs";
 import { findTuningFiles } from "./tuning-path.mjs";
 import { findUnreal } from "./unreal.mjs";
 import { createUnrealProject, freeProjectName, unrealProjectName } from "./unreal-project.mjs";
@@ -23,15 +25,20 @@ const UNREAL_STARTERS = {
   "unreal-first-person": { preset: "first-person", epic: "TP_FirstPerson" },
 };
 
-export const SCAFFOLD_TEMPLATES = ["web-canvas", ...EXTRA_WEB_TEMPLATES, "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
+export const SCAFFOLD_TEMPLATES = ["web-canvas", ...EXTRA_WEB_TEMPLATES, ...VENDORED_TEMPLATES, ...GENRE_TEMPLATES, "godot", "unity", ...Object.keys(UNREAL_STARTERS)];
 
-/** Files each engine makes again by itself, which do not belong in version control. */
+/**
+ * Files each engine makes again by itself, which do not belong in version control.
+ * /build/ is anchored, because vendor/three/build/ holds three.js, in the game and in Ludic's own copy in .ludic/.
+ */
 const GITIGNORES = {
-  "web-canvas": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  "web-top-down": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  "web-physics-toy": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  "web-tactical-grid": ["ludic.build.json", "node_modules/", "dist/", "build/", ".env", ".DS_Store"],
-  godot: ["ludic.build.json", ".godot/", ".import/", "export/", "build/", "*.translation", ".DS_Store"],
+  "web-canvas": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  "web-top-down": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  "web-physics-toy": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  "web-tactical-grid": ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store"],
+  // The last rule keeps three.js even when the folder's own .gitignore already leaves out every build/ folder.
+  ...Object.fromEntries(["web-3d", ...GENRE_TEMPLATES].map((t) => [t, ["ludic.build.json", "node_modules/", "/dist/", "/build/", ".env", ".DS_Store", "!/vendor/three/build/"]])),
+  godot: ["ludic.build.json", ".godot/", ".import/", "export/", "/build/", "*.translation", ".DS_Store"],
   unity: [
     "ludic.build.json", "ludic.build.json.meta", "/[Ll]ibrary/", "/[Tt]emp/", "/[Oo]bj/", "/[Bb]uild/", "/[Bb]uilds/", "/[Ll]ogs/", "/[Uu]ser[Ss]ettings/",
     "/[Mm]emoryCaptures/", "*.csproj", "*.sln", "*.slnx", ".vs/", ".idea/", ".DS_Store",
@@ -365,7 +372,8 @@ function draw() {
   ctx.restore();
 
   const controls = hasWon ? "You made it! Press Space to play again" : "A/D or Arrows to Move | Space to Jump | R to Instant Retry";
-  statusEl.textContent = ludic.isRelease ? controls : \`Variant: \${ludic.getActiveVariant()} | \${controls} | 1/2/3 Variants | F9 HUD\`;
+  // Never the variant: it would unblind a tasting flight (LUDIC-M06).
+  statusEl.textContent = ludic.isRelease ? controls : \`\${controls} | 1/2/3 Variants | F9 HUD\`;
 }
 
 /** What matters to the outcome. Ludic adds the time. */
@@ -860,6 +868,14 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
     const runtimeJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-runtime.js"), "utf8");
     const sfxJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-sfx.js"), "utf8");
     entries = buildExtraWebEntries(template, name, runtimeJs, sfxJs);
+  } else if (VENDORED_TEMPLATES.includes(template)) {
+    const runtimeJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-runtime.js"), "utf8");
+    const sfxJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-sfx.js"), "utf8");
+    entries = buildVendoredEntries(template, name, runtimeJs, sfxJs);
+  } else if (GENRE_TEMPLATES.includes(template)) {
+    const runtimeJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-runtime.js"), "utf8");
+    const sfxJs = fs.readFileSync(path.join(REPO_ROOT, "runtime", "web", "ludic-sfx.js"), "utf8");
+    entries = buildGenreEntries(template, name, runtimeJs, sfxJs);
   } else if (template === "godot") {
     entries = buildGodotFiles(name);
   } else if (template === "unity") {
@@ -888,13 +904,16 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
   for (const e of entries) {
     const dest = path.join(absDir, e.rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, e.content, "utf8");
+    // Vendored libraries are copied byte for byte.
+    if (e.from) fs.copyFileSync(e.from, dest);
+    else fs.writeFileSync(dest, e.content, "utf8");
     written.push(dest);
   }
   if (earlier) fs.unlinkSync(earlier.file);
   const hadIgnore = fs.existsSync(path.join(absDir, ".gitignore"));
   const ignored = writeIgnore(absDir, template);
   if (ignored.length) written.push(path.join(absDir, ".gitignore"));
+  const assetRecords = recordVendoredAssets(absDir, template);
 
   return {
     template,
@@ -903,5 +922,6 @@ export function scaffoldToy(targetDir, { template = "web-canvas", name = "Ludic 
     files: written.map((w) => path.relative(absDir, w)),
     ...(hadIgnore && ignored.length ? { added_to_gitignore: ignored } : {}),
     ...(earlier ? { tuning_moved_from: path.relative(absDir, earlier.file) } : {}),
+    ...(assetRecords.length ? { asset_records: assetRecords } : {}),
   };
 }

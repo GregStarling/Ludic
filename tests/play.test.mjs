@@ -224,7 +224,7 @@ test("the overlay hides everything about the variants during a blind test", { sk
   await host.ask(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const hidden = await text();
   assert.match(hidden, /Blind test: you are playing #1/);
-  assert.match(hidden, /Variant: #1/);
+  assert.doesNotMatch(hidden, /Variant: /, "the starter shows no variant at all");
   assert.equal(await host.ask(() => document.querySelectorAll("#ludic-tuning-overlay input[type=range]").length), 0);
   assert.doesNotMatch(hidden, /variant [ABC]\b|\b340\b/i);
   await click("Play #2");

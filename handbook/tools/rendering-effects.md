@@ -92,6 +92,7 @@ A tool used only to make art does not ship inside the game, so its license does 
 - **License:** MIT.
 - **Alive:** release r187, 2026-10-30.
 - **Watch out:** three.js is a renderer, not a game engine. Physics (`TOOL-001`), navigation (`TOOL-011`) and sound come from elsewhere.
+- **In Ludic:** the `web-3d` starter ships r187 (`build/three.module.js` and `build/three.core.js`) in `vendor/three/` (`LUDIC-M20`).
 - **Checked:** 2026-12-18, [repository](https://github.com/mrdoob/three.js).
 
 ### TOOL-048: Babylon.js

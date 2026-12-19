@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ludic.design/schemas/rules.schema.json",
+  "title": "Ludic Creator's Rules",
+  "description": "ludic/RULES.json: each sentence the creator said about how this game must behave, in their exact words, who confirmed it, and the node test that checks it. Written by the ludic rule-* commands; a rule changes only when the creator changes it (LUDIC-M23).",
+  "type": "object",
+  "required": ["version", "rules"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0.0" },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "words", "said_at", "recorded_by", "status", "confirmed", "check", "history"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^RULE-\\d{3,}$" },
+          "words": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "The creator's words, exactly as they said them" },
+          "said_at": { "type": "string", "format": "date-time" },
+          "recorded_by": { "type": "string", "enum": ["person", "agent"], "description": "Who typed the words in: the creator at a terminal, or an agent writing down what they said" },
+          "status": { "type": "string", "enum": ["waiting", "confirmed", "retired"], "description": "waiting: not the creator's rule until they confirm it; retired: removed by the creator, kept for the history" },
+          "confirmed": {
+            "type": ["object", "null"],
+            "required": ["name", "at", "via", "words_sha256"],
+            "properties": {
+              "name": { "type": "string" },
+              "at": { "type": "string", "format": "date-time" },
+              "via": { "type": "string", "enum": ["terminal", "studio"] },
+              "words_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The words the creator confirmed. Words edited outside Ludic no longer match and the rule is reported as changed." }
+            }
+          },
+          "check": {
+            "type": ["object", "null"],
+            "required": ["file", "test"],
+            "properties": {
+              "file": { "type": "string", "description": "A node test file inside the game folder, relative to it" },
+              "test": { "type": ["string", "null"], "description": "The full name of one test in that file, or null for every test in it" }
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["at", "change"],
+              "properties": {
+                "at": { "type": "string", "format": "date-time" },
+                "change": { "type": "string", "enum": ["added", "confirmed", "check", "words", "removed"] },
+                "by": { "type": "string" },
+                "from": { "type": "string" },
+                "to": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
