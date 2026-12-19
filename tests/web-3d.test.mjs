@@ -136,7 +136,10 @@ test("ludic new starts on web-3d when no template is named, and ludic check is c
   const env = { ...process.env, HOME: path.join(root, "home"), LUDIC_TASTE: path.join(root, "taste.json"), LUDIC_GAPS: path.join(root, "gaps.json") };
   const game = path.join(root, "game");
   const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env, input: "" });
-  const made = run("new", "--dir", game, "--platform", "browser", "--taste-declined", "testing the starter");
+  // The creator named a game they love and one they dislike, so "ludic new" may start.
+  assert.equal(run("taste-add", "--kind", "liked", "--game", "An arcade racer", "--about", "other", "--words", "simple, fast fun", "--more", "simple controls").status, 0);
+  assert.equal(run("taste-add", "--kind", "disliked", "--game", "A slow sim", "--about", "pacing", "--words", "too slow to get going", "--less", "slow starts").status, 0);
+  const made = run("new", "--dir", game, "--platform", "browser");
   assert.equal(made.status, 0, made.stderr);
   const out = JSON.parse(made.stdout);
   assert.equal(out.scaffold.template, "web-3d");
@@ -224,4 +227,14 @@ test("web-3d plays in a real browser: it fits any window, pauses on P, and waits
   played = await host.play({ frames: 2, inputs: { jump: 1 } });
   assert.equal(played.state.failed, false, "Space starts again");
   assert.deepEqual(host.errors(), []);
+});
+
+test("a web-3d page missing a vendored library says it could not start, instead of starting the engine forever", async (t) => {
+  const dir = tmpDir(t);
+  scaffoldToy(dir, { template: "web-3d", name: "Missing Rapier" });
+  fs.rmSync(path.join(dir, "vendor", "rapier", "rapier.mjs"));
+  const host = await openPlay(dir, { seed: 1 });
+  t.after(() => host.close());
+  assert.equal(host.canDrive, false);
+  assert.match(await host.ask(() => document.getElementById("message").textContent), /^The game could not start: a file it needs did not load/);
 });

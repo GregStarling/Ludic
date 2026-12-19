@@ -35,10 +35,12 @@
   <div id="status"></div>
   <script>
     // The game waits for Rapier before it starts. If it never starts, say why instead of "Starting the engine…" forever.
-    addEventListener("error", (e) => {
-      if (!window.ludic?.canDrive?.()) document.getElementById("message").textContent = `The game could not start: ${e.message}`;
-    });
+    const cannotStart = (why) => {
+      if (!window.ludic?.canDrive?.()) document.getElementById("message").textContent = `The game could not start: ${why}`;
+    };
+    addEventListener("error", (e) => cannotStart(e.message));
   </script>
-  <script type="module" src="./game.js"></script>
+  <!-- A file that game.js needs and cannot load, such as a library missing from vendor/, ends up here. -->
+  <script type="module" src="./game.js" onerror="cannotStart('a file it needs did not load. The browser console names it.')"></script>
 </body>
 </html>
