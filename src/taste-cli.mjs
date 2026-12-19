@@ -36,6 +36,7 @@ function entryOf(flags, dir) {
     when: flags.when,
     offered: flags.offered,
     chosen: flags.chosen,
+    game: flags.game,
     from: { project: projectName(dir), build: flags.build, values: Object.fromEntries(changes.map((c) => [c.key, { chosen: c.to, other: c.from }])) },
   };
 }

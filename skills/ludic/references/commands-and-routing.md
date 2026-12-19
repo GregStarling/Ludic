@@ -11,7 +11,7 @@
 | Command | Action & Specialist Reference |
 | :--- | :--- |
 | `/ludic` | Inspect `ludic/STATE.json` (or project files), check drift, recommend next action. |
-| `/ludic new` | Run `ludic init` safely (never overwrites existing docs); open `ludic-concept`. |
+| `/ludic new` | Open `ludic-concept`: taste and platform questions first, then `ludic new --platform browser` (or `ludic init` for other platforms; never overwrites existing docs). |
 | `/ludic adopt` | Assess demonstrated maturity (Stages 1–9), run `ludic adopt --stage N`, preserve all existing files. |
 | `/ludic status` | Run `ludic status` and report criteria, evidence gaps, risks, and deferred backlog. |
 | `/ludic next` | Identify highest-value next action within current stage scope and execute if authorized. |

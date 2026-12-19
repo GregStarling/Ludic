@@ -6,6 +6,8 @@ With an AI coding agent:
 ```text
 /ludic new
 ```
+Your agent first asks one game you love and one you dislike, and why, and where people will play it. Those answers steer every idea it pitches.
+
 Or via CLI in any directory (safe & idempotent; never overwrites existing files):
 ```bash
 node /path/to/Ludic/bin/ludic.mjs init --dir /path/to/my-game --name "Ripple" --genre puzzle

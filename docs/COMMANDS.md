@@ -73,7 +73,7 @@ In environments that do not register `/ludic` (e.g., Cursor rules, Copilot Chat,
 
 | Command | Purpose |
 | :--- | :--- |
-| `ludic new [--dir .] [--name "..."] [--template web-canvas\|web-top-down\|web-physics-toy\|web-tactical-grid] [--studio]` | Toy-first start: progressive Stage-4 init + curated 3-variant starter kit ready for a Blind Tasting Flight |
+| `ludic new --platform browser [--taste-declined "reason"] [--dir .] [--name "..."] [--template web-canvas\|web-top-down\|web-physics-toy\|web-tactical-grid] [--studio]` | Toy-first start: progressive Stage-4 init + curated 3-variant starter kit ready for a Blind Tasting Flight. Refuses until the taste file names one game the creator loves and one they dislike (or they decline, recorded as their decision), and until they say where people will play it |
 | `ludic xray [--dir .] [--live] [--studio]` | Strictly read-only X-Ray of any existing game folder (writes zero files to the target repo) |
 | `ludic open [--dir .] [--port 4173]` | Launch **The Playtable** (Ludic Studio) in Daylight Studio mode with Warm Darkroom toggle and Studio-native human confirmations |
 | `ludic share [--dir .]` | Prepare a tester build for human playtesting |

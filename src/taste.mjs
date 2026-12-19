@@ -114,7 +114,7 @@ function checkTraits(traits) {
 }
 
 function makeEntry(input, now) {
-  const { kind, about, words = "", traits = [], strength = "normal", when = null, offered = null, chosen = null, from = {} } = input;
+  const { kind, about, words = "", traits = [], strength = "normal", when = null, offered = null, chosen = null, game = null, from = {} } = input;
   if (kind !== "vote" && !KINDS.includes(kind)) throw new Error(`Say what kind of entry it is with --kind: ${KINDS.join(", ")}.`);
   checkAbout(about);
   if (!STRENGTHS.includes(strength)) throw new Error(`Say how strong it is with --strength: ${STRENGTHS.join(", ")}.`);
@@ -123,6 +123,7 @@ function makeEntry(input, now) {
     if (!traits.length) throw new Error('Name at least one quality with a direction, for example --less "floaty jumps" or --more "silence".');
   }
   if (words.length > MAX_WORDS) throw new Error(`The words are longer than ${MAX_WORDS} characters. Keep the part that gives the reason.`);
+  if (filled(game) && oneLine(game).length > 80) throw new Error("--game is the title of one game, at most 80 characters.");
   if (kind === "overruled" && !(filled(offered) && filled(chosen))) throw new Error("Say what was offered and what the person chose instead: --offered TEXT --chosen TEXT.");
   if (kind === "rejected-build" && !filled(from.build)) throw new Error("Say which build was turned down, for example --build 12-ab34cd5.");
   return {
@@ -136,6 +137,7 @@ function makeEntry(input, now) {
     when: filled(when) ? oneLine(when) : null,
     offered: filled(offered) ? offered.trim() : null,
     chosen: filled(chosen) ? chosen.trim() : null,
+    ...(filled(game) ? { game: oneLine(game) } : {}),
     from: { project: from.project ?? null, build: from.build ?? null, ...(from.session ? { session: from.session } : {}), values: from.values ?? {} },
     status: "active",
   };
@@ -481,6 +483,7 @@ export function describeEntry(entry, { full = false, short = false } = {}) {
   const words = oneLine(entry.words ?? "");
   return [
     `${entry.id} [${entry.about}, ${entry.strength}, ${entry.kind}, ${entry.added_at.slice(0, 10)}]`,
+    entry.game ? `Game: ${entry.game}.` : "",
     traits ? `${traits}.` : "",
     entry.when ? `Only when: ${entry.when}.` : "",
     full ? choice : cut(choice, SHOWN_WORDS),
@@ -489,12 +492,35 @@ export function describeEntry(entry, { full = false, short = false } = {}) {
   ].filter(Boolean).join(" ");
 }
 
+/** The two questions to ask before pitching game ideas or starting a game. */
+export const PITCH_QUESTIONS = [
+  "What is one game you love, and why?",
+  "What is one game you dislike, and why?",
+];
+
+/**
+ * Whether Ludic knows enough of this person's taste to pitch ideas or start a game: one game they love and one
+ * they dislike, each named with --game. Entries still waiting for the person count here, because answering is
+ * what matters before a pitch; they still do not count as taste anywhere else until the person confirms them.
+ */
+export function pitchReadiness(data = loadTaste()) {
+  const named = [...activeEntries(data), ...data.waiting].filter((e) => filled(e.game));
+  const loved = [...new Set(named.filter((e) => e.kind === "liked").map((e) => e.game))];
+  const disliked = [...new Set(named.filter((e) => e.kind === "disliked" || e.kind === "rejected-build").map((e) => e.game))];
+  const missing = [...(loved.length ? [] : ["a game they love"]), ...(disliked.length ? [] : ["a game they dislike"])];
+  const line = missing.length
+    ? `Not ready to pitch: do not pitch game ideas or start a game until you know ${missing.join(" and ")}. Ask "${missing.map((m) => PITCH_QUESTIONS[m.includes("love") ? 0 : 1]).join('" and "')}", then save each answer in their words with "ludic taste-add --kind ${loved.length ? "disliked" : "liked"} --game TITLE --about other --words TEXT --more|--less QUALITY". Answers still waiting for them count for this.`
+    : `Ready to pitch: they love ${loved.join(", ")} and dislike ${disliked.join(", ")}. Build pitches from what they said about these.`;
+  return { ready: missing.length === 0, loved, disliked, missing, line };
+}
+
 /** What an agent reads first. Strong and recent entries come first, and the rest is counted when it does not fit. */
 export function describeTaste({ about, budget = DEFAULT_BUDGET, all = false, now = new Date().toISOString() } = {}) {
   if (about !== undefined) checkAbout(about);
   if (!(budget >= MIN_BUDGET)) throw new Error(`--budget is a number of tokens, at least ${MIN_BUDGET}.`);
   const data = loadTaste();
   const decision = tasteDecision(data, now);
+  const pitch = pitchReadiness(data);
   // A strong no rules something out however old it is, so it is never cut for newer entries.
   const entries = activeEntries(data).filter((e) => !about || e.about === about).sort((a, b) => rulesOut(b) - rulesOut(a) || byWeight(now)(a, b));
   const head = [
@@ -504,6 +530,7 @@ export function describeTaste({ about, budget = DEFAULT_BUDGET, all = false, now
       ? "In their own words, strong dislikes first, then the strongest and newest. What an entry says no to is ruled out, also under another name. If no entry covers a choice, say so."
       : `Nothing is recorded${about ? ` about ${about}` : ""} yet. Do not guess their taste: ask for one example they love, one they dislike, and why, then use "ludic taste-add".`,
     decision.line,
+    ...(about ? [] : [pitch.line]),
   ];
   const foot = data.waiting.length ? [`${data.waiting.length} more ${data.waiting.length === 1 ? "waits" : "wait"} for the person and ${data.waiting.length === 1 ? "does" : "do"} not count yet. Ask them to run "ludic taste-confirm" in their terminal.`] : [];
   const lines = entries.map((e) => `- ${describeEntry(e, { full: all })}`);
@@ -527,7 +554,7 @@ export function describeTaste({ about, budget = DEFAULT_BUDGET, all = false, now
     ...(left || foot.length ? ["", ...(left ? [tail(left)] : []), ...foot] : []),
     ...(replaced.length ? ["", "## No longer counts", "", ...replaced.map((e) => `- ${describeEntry(e, { full: true })} Replaced by ${e.replaced_by}.`)] : []),
   ].join("\n");
-  return { file: tasteFile(), text, decision, entries: entries.slice(0, shown), left_out: left, waiting: data.waiting.length };
+  return { file: tasteFile(), text, decision, pitch, entries: entries.slice(0, shown), left_out: left, waiting: data.waiting.length };
 }
 
 export function listWaiting() {

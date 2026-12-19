@@ -69,7 +69,7 @@ test("all 4 curated web starter kits scaffold cleanly with 3 distinct A/B/C vari
 
 test("ludic new creates a progressive Stage 4 toy workspace with zero upfront production bloat and clean drift check", (t) => {
   const dir = tmpDir(t, "ludic-new-");
-  const res = spawnSync(process.execPath, [CLI, "new", "--dir", dir, "--name", "Pond Toy", "--template", "web-physics-toy"], { encoding: "utf8" });
+  const res = spawnSync(process.execPath, [CLI, "new", "--dir", dir, "--name", "Pond Toy", "--template", "web-physics-toy", "--platform", "browser", "--taste-declined", "test project"], { encoding: "utf8", env: { ...process.env, LUDIC_TASTE: path.join(dir, "..", `${path.basename(dir)}-taste.json`) } });
   assert.equal(res.status, 0, res.stderr);
   const state = loadState(dir);
   assert.equal(state.lifecycle.current_stage, 4);
@@ -314,7 +314,7 @@ test("all 3 new web starter kits boot and run steps cleanly in a real browser wi
 
 test("ludic ship resolves release build directory under --dir and prepares --store profile cleanly", (t) => {
   const dir = tmpDir(t, "ludic-ship-");
-  const created = spawnSync(process.execPath, [CLI, "new", "--dir", dir, "--name", "Ship Toy", "--template", "web-canvas"], { encoding: "utf8" });
+  const created = spawnSync(process.execPath, [CLI, "new", "--dir", dir, "--name", "Ship Toy", "--template", "web-canvas", "--platform", "browser", "--taste-declined", "test project"], { encoding: "utf8", env: { ...process.env, LUDIC_TASTE: path.join(dir, "..", `${path.basename(dir)}-taste.json`) } });
   assert.equal(created.status, 0, created.stderr);
   const res = spawnSync(process.execPath, [CLI, "ship", "--dir", dir, "--store", "itch"], { encoding: "utf8" });
   assert.equal(res.status, 0, res.stderr);

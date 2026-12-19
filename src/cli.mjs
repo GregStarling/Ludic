@@ -13,6 +13,7 @@ import {
   initProject,
   adoptProject,
   loadState,
+  saveState,
   getStatePath,
   askAboutCriterion,
   updateCriterion,
@@ -94,6 +95,23 @@ import { setVerticalSlice, verticalSliceLine, verticalSliceSummary } from "./ver
 import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProjectIntent, updateIntentCommitment } from "./intent.mjs";
 import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
+import { PITCH_QUESTIONS, pitchReadiness } from "./taste.mjs";
+
+const PLAYED_ON = ["browser", "phone", "computer", "console", "vr"];
+
+/** "ludic new" makes browser starters, so it asks where people will play first and says what to do for anything else. */
+function checkNewPlatform(platform) {
+  const where = String(platform ?? "").trim().toLowerCase();
+  if (!PLAYED_ON.includes(where) && where !== "web") {
+    throw new Error(`Ask the creator where people will play the game, then pass --platform ${PLAYED_ON.join("|")}. It decides the engine and its tools (LUDIC-M20).`);
+  }
+  if (where === "browser" || where === "web") return "browser";
+  throw new Error([
+    `"ludic new" makes browser starters, and the creator chose ${where}.`,
+    where === "phone" ? "A browser game also plays on phones with nothing to install; if that is what they want, use --platform browser." : "",
+    `For a ${where} game, pick the engine from handbook/methods/proven-tools.md (LUDIC-M20), then run "ludic init --platform ${where} --engine NAME".`,
+  ].filter(Boolean).join("\n"));
+}
 import { addGap, listGaps, describeGap, askAboutSending, sendGap, dropGap, gapsFile } from "./gaps.mjs";
 import { STORES, prepareStore } from "./stores.mjs";
 import { runLiveXray, runXray } from "./xray.mjs";
@@ -194,7 +212,7 @@ const HELP = `Ludic v${getLudicVersion()} (https://ludic.design)
 Usage: ludic <command> [options]
 
 Playtable Quick Start (Porcelain):
-  new [--dir .] [--name "..."] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
+  new --platform browser [--dir .] [--name "..."] [--taste-declined "their reason"] [--template web-canvas|web-top-down|web-physics-toy|web-tactical-grid] [--genre ...] [--scale lightweight|standard|full] [--force] [--studio] [--port 4173]
       Toy-first setup: progressive init + curated 3-variant starter kit ready for a Blind Tasting Flight.
   xray [--dir .] [--live] [--studio] [--port 4173] [--json]
       Strictly read-only X-Ray of any existing game folder (writes zero files to the game).
@@ -334,7 +352,7 @@ AI Generation Cost Controls (default cap is $0.00; creates no files until paid w
 Taste & Options (your taste file is ~/.ludic/taste.json, or the file that LUDIC_TASTE names):
   taste [--about TOPIC] [--budget TOKENS] [--all] [--json]
       What the person likes and dislikes, and whether the agent may decide small taste questions. Read it first.
-  taste-add --kind liked|disliked|rejected-build|overruled --about TOPIC --words TEXT [--more QUALITY,...] [--less QUALITY,...]
+  taste-add --kind liked|disliked|rejected-build|overruled --about TOPIC --words TEXT [--more QUALITY,...] [--less QUALITY,...] [--game TITLE]
       [--like QUALITY,...] [--dislike QUALITY,...] [--strength strong|normal|slight] [--when TEXT] [--offered TEXT --chosen TEXT]
       [--build NAME] [--chosen-variant NAME --other-variant NAME] [--against ID,...] [--holds new|each] [--old-when TEXT] [--dir .]
       The words are the person's own. It counts only after they confirm it. A contradiction stops it until they say which holds.
@@ -523,19 +541,38 @@ async function main() {
 
   switch (cmd) {
     case "new": {
+      const platform = checkNewPlatform(flags.platform);
+      const declined = typeof flags["taste-declined"] === "string" && flags["taste-declined"].trim() ? flags["taste-declined"].trim() : null;
+      const pitch = pitchReadiness();
+      if (!pitch.ready && !declined) {
+        throw new Error([
+          `Not ready to start a game: Ludic does not know ${pitch.missing.join(" or ")} yet.`,
+          "Ask the creator, and save each answer in their own words with --game:",
+          ...PITCH_QUESTIONS.map((q) => `  ${q}`),
+          '  ludic taste-add --kind liked --game TITLE --about other --words "their words" --more QUALITY',
+          'If they would rather not answer, run "ludic new" again with --taste-declined "their reason". It is saved as their decision.',
+        ].join("\n"));
+      }
       const template = flags.template || "web-canvas";
       const name = flags.name || path.basename(path.resolve(dir)) || "Ludic Toy";
       const genreMap = { "web-canvas": "platformer", "web-top-down": "action", "web-physics-toy": "puzzle", "web-tactical-grid": "strategy" };
       const { report } = initProject(dir, {
         name,
         genre: flags.genre || genreMap[template] || "unspecified",
-        platform: "web",
+        platform,
         engine: "web",
         scale: flags.scale || "standard",
         stage: 4,
         progressive: true,
       });
       const scaffold = scaffoldToy(dir, { template, name, force: Boolean(flags.force) });
+      if (declined) {
+        const state = loadState(dir);
+        const date = new Date().toISOString();
+        state.overrides.push({ id: `OVR-${state.overrides.length + 1}`, date, stage: 1, bypassed_criteria: [], rationale: `Started without a game they love and one they dislike: ${declined}`, authorized_by: "user" });
+        state.decisions.push({ id: `DEC-${state.decisions.length + 1}`, date: date.slice(0, 10), title: "Start without naming games they love and dislike", decision: "The creator chose to start before saying one game they love and one they dislike.", rationale: declined, status: "accepted" });
+        saveState(dir, state);
+      }
       console.log(JSON.stringify({ mode: "toy_first", init: report, scaffold, next: `Run "ludic open --dir ${path.resolve(dir)}" to open the Blind Tasting Flight in Playtable Studio.` }, null, 2));
       if (flags.studio) await launchStudio(dir);
       break;
