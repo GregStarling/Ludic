@@ -32,6 +32,7 @@ The documents give reasons and the JSON file gives rules. When they disagree, as
 
 AI-assisted refinements naturally drift toward genre averages, smoothing out unusual pacing, deliberate friction, asymmetry, or narrative ambiguity until a distinctive game feels generic. Carry project-level creative intent forward in `ludic/STATE.json` (with `ludic intent-set`, `ludic intent-add`, `ludic intent-update`, and `ludic intent-check`, or MCP `ludic_intent`) so it flows automatically into `ludic/HANDOFF.md`, `ludic prompt`, and `ludic playtest-task`:
 
+- **Hook & riskiest assumption:** The one line that makes the game worth trying, and the assumption most likely to sink it (`ludic intent-set --hook "..." --riskiest "..."`). The hook also goes into `ludic/VISION.md`; the riskiest assumption is the one `ludic/HANDOFF.md` shows, so a new session tests it first.
 - **Target player experience & emotional arc:** What the player should feel (`LUDIC-P07`) and how that feeling shifts.
 - **What this game must NOT become:** Explicit non-goals and anti-feelings that rule out genre-default bloat.
 - **Mutability status on commitments:** Mark each commitment as **`protected`** (core pillar or intentional departure—e.g. deliberate reload friction, asymmetric turn costs, no minimap), **`negotiable`** (tunable lever free to adjust), **`unresolved`** (open creative question), or **`revised`** (intentionally changed with recorded rationale).

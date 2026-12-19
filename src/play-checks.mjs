@@ -32,16 +32,20 @@ async function inGame(projectDir, options, work) {
 }
 
 const BOTS = ["random", "search"];
+/** A game may give runGame() bots of its own. The page says which exist. */
+const BOT_NAME = /^[A-Za-z][\w-]*$/;
+const OWN_BOT_HINT = 'A long level needs a bot that knows the game: give runGame() one, such as bots: { lanes: (state, rng) => inputs } (LUDIC-M09).';
 
 /** Lets bots play. It passes when one of them wins and the game reports no error. */
 export async function playBotsInGame(projectDir, { runs, seconds, run_seconds: runSeconds, seed, policies, ...options } = {}) {
-  const unknown = (policies ?? []).find((p) => !BOTS.includes(p));
-  if (unknown !== undefined) throw new Error(`There is no bot "${unknown}". There are: ${BOTS.join(", ")}.`);
+  const unknown = (policies ?? []).find((p) => !BOT_NAME.test(String(p)));
+  if (unknown !== undefined) throw new Error(`There is no bot "${unknown}". There are: ${BOTS.join(", ")}, and the bots the game gives runGame().`);
   const maxFrames = runSeconds === undefined ? undefined : Math.round(runSeconds * 60);
   if (maxFrames !== undefined && !(maxFrames > 0 && maxFrames <= 216_000)) throw new Error("--run-seconds must be a number from 1 to 3600.");
   const wanted = Object.fromEntries(Object.entries({ runs, seconds, seed, policies, maxFrames }).filter(([, v]) => v !== undefined));
   const result = await inGame(projectDir, options, async (host) => {
-    const report = await host.ask(async (o) => (await import("/runtime/ludic-bots.js")).playBots(window.ludic, o), [wanted], ((seconds ?? 20) + 60) * 1000);
+    // The game's own bots and the search each have the time in seconds.
+    const report = await host.ask(async (o) => (await import("/runtime/ludic-bots.js")).playBots(window.ludic, o), [wanted], ((seconds ?? 20) * 2 + 60) * 1000);
     let script = null;
     const file = path.join(getLudicDir(projectDir), "drive.json");
     if (fs.existsSync(file) && !report.error) {
@@ -51,17 +55,20 @@ export async function playBotsInGame(projectDir, { runs, seconds, run_seconds: r
     return { ...report, ...(script ? { policies: { ...report.policies, script } } : {}) };
   });
   const { random, search, script } = result.policies;
-  const hasWon = Boolean(random?.wins || search?.won || script?.passed);
+  const own = Object.values(result.policies).filter((p) => p?.kind === "game");
+  const hasWon = Boolean(random?.wins || search?.won || script?.passed || own.some((p) => p.wins));
   const problems = [];
-  if (result.error) problems.push(`The game reported an error while a bot played: ${result.error.message} (${result.error.where}). "replay" holds the inputs that lead to it.`);
+  if (result.error?.in_bot) problems.push(`The game's own bot "${result.error.policy}" failed: ${result.error.message} (${result.error.where}). Fix the bot; "replay" holds the inputs up to there.`);
+  else if (result.error) problems.push(`The game reported an error while a bot played: ${result.error.message} (${result.error.where}). "replay" holds the inputs that lead to it.`);
   for (const error of script?.errors ?? []) problems.push(`The game reported an error while ludic/drive.json was played: ${error.message} (${error.where}).`);
   if (script && !script.passed && !script.errors.length) problems.push("ludic/drive.json no longer reaches its end. Either the game changed, or the file needs new steps.");
   for (const error of result.errors) if (!problems.some((p) => p.includes(error.split(" (")[0]))) problems.push(error);
   if (!result.error && !hasWon) {
     const limit = (maxFrames ?? 3600) / 60;
-    problems.push(random?.unfinished
+    const why = random?.unfinished
       ? `No bot won, and ${random.unfinished} of ${random.runs} random tries were cut off after ${limit} seconds of play. If the level takes longer, set a higher --run-seconds. Otherwise try --seconds 120, or play it yourself.`
-      : "No bot won. Either the level cannot be won, or it is too hard for these bots: try --seconds 120, or play it yourself before you change the level.");
+      : "No bot won. Either the level cannot be won, or it is too hard for these bots: try --seconds 120, or play it yourself before you change the level.";
+    problems.push(own.length || result.own_bots ? why : `${why} ${OWN_BOT_HINT}`);
   }
   return { schema_version: "1.0.0", kind: "ludic-bots", passed: !problems.length, problems, ...result };
 }

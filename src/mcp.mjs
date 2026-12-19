@@ -106,7 +106,7 @@ const PLAY_TOOLS = [
     description: "Let bots play the real web game. Tells whether it can be won, how, and which inputs crash it.",
     inputSchema: {
       type: "object",
-      properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, runs: { type: "integer" }, seconds: { type: "number", description: "How long the searching bot may look for a way to win" }, run_seconds: { type: "number", description: "How long one try may last in the game. 60 unless you say otherwise" }, seed: { type: "integer" } },
+      properties: { dir: { type: "string" }, page: { type: "string" }, variant: { type: "string" }, set: NUMBERS, runs: { type: "integer" }, seconds: { type: "number", description: "How long the searching bot may look for a way to win" }, run_seconds: { type: "number", description: "How long one try may last in the game. 60 unless you say otherwise" }, seed: { type: "integer" }, policies: { type: "array", items: { type: "string" }, description: "random, search, or the names of bots the game gives runGame(). All of them unless you say otherwise" } },
     },
   },
   {
@@ -401,13 +401,15 @@ export const MCP_TOOLS = [
   },
   {
     name: "ludic_intent",
-    description: "Read, update, or check conflicts against the project's creative intent: target player experience, protected commitments, intentional departures/friction, negotiable areas, and explicit non-goals.",
+    description: "Read, update, or check conflicts against the project's creative intent: hook, riskiest assumption, target player experience, protected commitments, intentional departures/friction, negotiable areas, and explicit non-goals.",
     inputSchema: {
       type: "object",
       properties: {
         dir: { type: "string" },
         action: { type: "string", enum: ["get", "set", "add", "update", "check"], description: "Default 'get'" },
         id: { type: "string", description: "Commitment ID (INT-XXX) for action='update'" },
+        hook: { type: "string", description: "One line: what makes the game worth trying. Also written into VISION.md" },
+        riskiest_assumption: { type: "string", description: "The assumption most likely to sink the game, saved in the handoff" },
         player_experience: { type: "string" },
         emotional_arc: { type: "string" },
         anti_feelings: { type: "array", items: { type: "string" } },
@@ -891,6 +893,8 @@ async function executeTool(name, args = {}, context = {}) {
       if (action === "get") return getProjectIntent(dir);
       if (action === "set") {
         return setProjectIntent(dir, {
+          hook: args.hook,
+          riskiest_assumption: args.riskiest_assumption,
           player_experience: args.player_experience,
           emotional_arc: args.emotional_arc,
           anti_feelings: args.anti_feelings,
