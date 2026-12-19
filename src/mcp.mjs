@@ -41,6 +41,7 @@ import { planGeneration, spendStatus } from "./spend.mjs";
 import { setVerticalSlice, verticalSliceSummary } from "./vertical-slice.mjs";
 import { describeTaste } from "./taste.mjs";
 import { addGap, listGaps } from "./gaps.mjs";
+import { addRule, checkRules, linkCheck, listRules, rulesSummary } from "./rules.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -350,6 +351,45 @@ export const MCP_TOOLS = [
     name: "ludic_gaps",
     description: "List the gaps noted on this computer (things the catalog or spellbook could not answer), read-only.",
     inputSchema: { type: "object", properties: { all: { type: "boolean", description: "Include gaps already sent" } } },
+  },
+  {
+    name: "ludic_rules",
+    description: "List the creator's rules for this game (ludic/RULES.json, LUDIC-M23): each sentence they said about how the game must behave, in their words, whether they confirmed it, its check and the last check result. Read-only; runs nothing.",
+    inputSchema: { type: "object", properties: { dir: { type: "string" }, all: { type: "boolean", description: "Include rules the creator removed" } } },
+  },
+  {
+    name: "ludic_rule_add",
+    description: "Record one rule the creator just stated about how their game must behave, copied verbatim from what they said: never summarise, tidy, merge or invent words, and never record your own idea as a rule. One sentence per rule. It waits until the creator confirms it in their own terminal, so tell them right away to run the 'ludic rule-confirm' command this returns. Then write a node test against the game's rules code and link it with ludic_rule_link.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        words: { type: "string", description: "The creator's exact words for this one rule" },
+        check: { type: "string", description: "Optional: the test that checks it, as path/to/file.test.mjs#test name or just the file, inside the game folder" },
+      },
+      required: ["words"],
+    },
+  },
+  {
+    name: "ludic_rule_link",
+    description: "Tie a creator's rule to the node test that checks it (path/to/file.test.mjs#test name, or just the file). The earlier check stays in the rule's history. Never link a weaker test to make a failing rule pass: fix the game instead.",
+    inputSchema: {
+      type: "object",
+      properties: { dir: { type: "string" }, id: { type: "string", description: "RULE-001" }, check: { type: "string" } },
+      required: ["id", "check"],
+    },
+  },
+  {
+    name: "ludic_rules_check",
+    description: "Run every creator rule's check with node --test in the game and report each as passed, failed, missing, skipped, timed out or unchecked. ok is false when a confirmed rule is not kept. Run it after every change to the game's rules or physics, and before a blind round.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string" },
+        ids: { type: "array", items: { type: "string" }, description: "Only these rules" },
+        timeout_seconds: { type: "number", description: "Per check (default 120)" },
+      },
+    },
   },
   {
     name: "ludic_prompt",
@@ -712,6 +752,7 @@ async function executeTool(name, args = {}, context = {}) {
       const drift = checkDrift(dir);
       const slice = verticalSliceSummary(dir, state);
       const intent = getProjectIntent(dir, state);
+      const rules = rulesSummary(dir);
       return {
         state,
         drift,
@@ -719,6 +760,7 @@ async function executeTool(name, args = {}, context = {}) {
         bar: barLines(dir, state),
         ...(slice ? { vertical_slice: slice } : {}),
         ...(intent.has_intent ? { intent } : {}),
+        ...(rules ? { creator_rules: rules } : {}),
       };
     }
     case "ludic_taste": {
@@ -841,6 +883,20 @@ async function executeTool(name, args = {}, context = {}) {
     }
     case "ludic_gaps":
       return { gaps: listGaps({ all: Boolean(args.all) }) };
+    case "ludic_rules":
+      return { rules: listRules(args.dir || defaultDir, { all: Boolean(args.all) }) };
+    case "ludic_rule_add": {
+      // Over MCP nobody can confirm: the rule always waits for the creator.
+      const rule = addRule(args.dir || defaultDir, { words: args.words, check: args.check });
+      return { rule, next: `Tell the creator now: the rule counts only after they confirm these are their words, by running "ludic rule-confirm ${rule.id}" in their own terminal.${rule.check ? "" : ` Then write a test for it and link it with ludic_rule_link.`}` };
+    }
+    case "ludic_rule_link":
+      return { rule: linkCheck(args.dir || defaultDir, args.id, args.check) };
+    case "ludic_rules_check":
+      return checkRules(args.dir || defaultDir, {
+        ids: Array.isArray(args.ids) ? args.ids : [],
+        ...(args.timeout_seconds > 0 ? { timeoutMs: args.timeout_seconds * 1000 } : {}),
+      });
     case "ludic_vocab": {
       if (args.index) return buildVocabularyIndex({ repoRoot });
       if (args.as_prompt) {

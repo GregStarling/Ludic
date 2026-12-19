@@ -95,6 +95,8 @@ import { setVerticalSlice, verticalSliceLine, verticalSliceSummary } from "./ver
 import { addIntentCommitment, checkIntentConflicts, getProjectIntent, setProjectIntent, updateIntentCommitment } from "./intent.mjs";
 import { buildPlaytestTask } from "./playtest-loop.mjs";
 import { TASTE_COMMANDS, runTasteCommand } from "./taste-cli.mjs";
+import { RULES_COMMANDS, runRulesCommand } from "./rules-cli.mjs";
+import { checkRules, hasRules, rulesStatusLine, rulesSummary } from "./rules.mjs";
 import { PITCH_QUESTIONS, pitchReadiness } from "./taste.mjs";
 
 const PLAYED_ON = ["browser", "phone", "computer", "console", "vr"];
@@ -233,6 +235,7 @@ Project Lifecycle & State:
       Shows or defines the 4-axis vertical slice / living exemplar reference (playability, feel, style, performance, invariants, variation axes, anti-examples; LUDIC-M16).
   render [--dir .]
   check [--dir .]
+      Also runs the creator's rules when ludic/RULES.json exists, and fails when a confirmed rule is not kept.
   criterion --stage N --id ID --status STATUS [--evidence-type TYPE] [--observer NAME] [--summary TEXT] [--ref FILE|ID] [--date YYYY-MM-DD] [--dir .]
       Completing one needs --evidence-type, --summary and a --ref to a project file or record ID.
       One about people needs a playtest such as PT-001 as its --ref, and a person who confirms it in a terminal window.
@@ -252,6 +255,19 @@ Project Lifecycle & State:
   content-freeze [--reason TEXT] [--dir .]
   playtest-confirm <PT-ID> [--dir .]
       A person who watched confirms a note made with "ludic playtest". Only then does a scorecard count it as human evidence.
+
+The Creator's Rules (their sentences about how this game must behave, each checked by a test; LUDIC-M23):
+  rule-add --words TEXT [--check FILE[#TEST NAME]] [--json] [--dir .]
+      Records one rule in the creator's exact words. Without the creator at a terminal it waits for "ludic rule-confirm".
+  rule-confirm [<RULE-ID>] [--json] [--dir .]
+  rule-change <RULE-ID> --words TEXT [--json] [--dir .]
+  rule-remove <RULE-ID> [--dir .]
+      Only the creator confirms, changes and removes rules, in their own terminal. Old words stay in the history.
+  rule-link <RULE-ID> --check FILE[#TEST NAME] [--json] [--dir .]
+      Ties a rule to a node test in the game. The earlier check stays in the history.
+  rules [--all] [--json] [--dir .]
+  rules-check [<RULE-ID>...] [--timeout SECONDS] [--json] [--dir .]
+      Runs each linked check with Node's test runner. Fails when a confirmed rule's test fails, is skipped or no longer exists.
 
 Bar for Great (what players must do for this game to count as great):
   bar [--json] [--dir .]
@@ -510,6 +526,11 @@ async function main() {
     return;
   }
 
+  if (RULES_COMMANDS.includes(cmd)) {
+    console.log(await runRulesCommand(cmd, { positional, flags, dir, ask: askPerson, hasTerminal: Boolean(process.stdin.isTTY && process.stderr.isTTY) }));
+    return;
+  }
+
   if (TASTE_COMMANDS.includes(cmd)) {
     console.log(await runTasteCommand(cmd, { positional, flags, dir, ask: askPerson, hasTerminal: Boolean(process.stdin.isTTY && process.stderr.isTTY) }));
     return;
@@ -643,9 +664,12 @@ async function main() {
       const state = loadState(dir);
       const slice = verticalSliceSummary(dir, state);
       if (flags.json) {
-        console.log(JSON.stringify({ ...state, ...(slice ? { vertical_slice_summary: slice } : {}), older_evidence: findOlderEvidence(dir, state) }, null, 2));
+        const rules = rulesSummary(dir);
+        console.log(JSON.stringify({ ...state, ...(slice ? { vertical_slice_summary: slice } : {}), older_evidence: findOlderEvidence(dir, state), ...(rules ? { creator_rules: rules } : {}) }, null, 2));
       } else {
         process.stdout.write(renderStatusView(state, barLines(dir, state), slice) + renderOlderEvidence(findOlderEvidence(dir, state)));
+        const rulesLine = rulesStatusLine(dir);
+        if (rulesLine) console.log(rulesLine);
       }
       break;
     }
@@ -735,8 +759,9 @@ async function main() {
     case "check":
     case "validate": {
       const result = checkDrift(dir);
-      console.log(JSON.stringify(result, null, 2));
-      if (!result.initialized || !result.clean) process.exitCode = 1;
+      const rules = hasRules(dir) ? await checkRules(dir) : null;
+      console.log(JSON.stringify(rules ? { ...result, creator_rules: rules } : result, null, 2));
+      if (!result.initialized || !result.clean || (rules && !rules.ok)) process.exitCode = 1;
       break;
     }
     case "criterion": {

@@ -99,6 +99,7 @@ The Ludic Handbook is a free, standalone, version-controlled game design referen
 | `LUDIC-M18` | [AI Generation Cost Controls](methods/generation-cost-controls.md) | `$0` default caps, human terminal authorization, pre-flight estimates, caching, and fidelity staging |
 | `LUDIC-M19` | [Motion Sketching & Authored Cinematics](methods/motion-sketching.md) | Low-cost previsualization, seeing-vs.-playing evidence rules, tool selection, and optional authored-sequence workflows |
 | `LUDIC-M20` | [Proven Tools](methods/proven-tools.md) | Start from an open-source library, chosen by where people will play; never a license that stops the creator selling the game |
+| `LUDIC-M23` | [The Creator's Rules](methods/creator-rules.md) | The creator's sentences about how their game must behave, in their words, each tied to an automated check and never weakened silently |
 
 ## Proven Tools Catalog (`LUDIC-T01`–`LUDIC-T06`)
 

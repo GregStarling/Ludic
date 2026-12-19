@@ -25,6 +25,7 @@ Wrap the validated interactive toy in clear goals, constraints, win/fail conditi
 - [`LUDIC-P09`](../principles/P09-overlapping-loops.md) — Overlapping loops
 - [`LUDIC-P12`](../principles/P12-diagnose-before-prescribing.md) — Diagnose before prescribing
 - [`LUDIC-M08`](../methods/build-and-release.md) — First build and drive file
+- [`LUDIC-M23`](../methods/creator-rules.md) — The creator's rules, each checked by a test after every change
 
 ## 5. Responsibilities (Human vs. AI)
 - **Human:** Evaluates whether goals heighten or smother the toy's joy, and whether testers replay voluntarily.
