@@ -307,7 +307,8 @@ export function analyzePlaytestBundle(bundle, { genre = "" } = {}) {
       if (attempt.acted === null) return;
       totalAttempts += 1;
       // The last attempt has no outcome when the player stopped during it. It is not counted as a failure.
-      if (attempt.outcome || i < attempts.length - 1) endedAttempts += 1;
+      // Neither is one that Studio cut short by switching to another version of a blind flight.
+      if (attempt.outcome || (i < attempts.length - 1 && attempts[i + 1].reason !== "switch")) endedAttempts += 1;
       if (attempt.outcome === "win") playedWins += 1;
       firstActionDeltas.push(Math.max(0, attempt.acted - attempt.ready));
       // Only a failure leads to a retry. The player can act again at once when they restart, or when the game has restarted.

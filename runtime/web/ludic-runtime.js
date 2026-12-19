@@ -205,7 +205,9 @@ export function createLudicRuntime(options = {}) {
   }
   const inStudioFrame = hasPage && !isRelease && typeof window !== "undefined" && Boolean(window.parent) && window.parent !== window;
   const restarters = new Set(); // what ludic.onRestart() registered
-  let isSwitching = false; // Studio switched the slot, and the game goes back to its start line
+  // Studio switched the slot, and the game went back to its start line. The next attempt_start is the first of the new
+  // version, also when the game starts it later from a start screen, and whatever reason the game gives it.
+  let isSwitchPending = false;
 
   function normalizeTuning(raw) {
     if (raw && raw.params && raw.variants) {
@@ -505,7 +507,9 @@ export function createLudicRuntime(options = {}) {
       firstActionSent = false;
       hesitationLoggedForIdle = false;
       lastActionTime = now;
-      evt.reason ??= isSwitching ? "switch" : isStartedByProgram ? "program" : attemptCount === 1 ? "first" : "unknown";
+      if (isSwitchPending) evt.reason = "switch";
+      isSwitchPending = false;
+      evt.reason ??= isStartedByProgram ? "program" : attemptCount === 1 ? "first" : "unknown";
       evt.values = { ...values };
       // Studio switched to another version: a new start, and no retry of the last one.
       if (evt.reason === "switch") lastEndTime = null;
@@ -1355,18 +1359,19 @@ export function createLudicRuntime(options = {}) {
   function restartForStudio({ variant, slot } = {}) {
     if (isRelease) return { ok: false, reason: "A release build takes no orders." };
     if (slot !== undefined) setStudioSlot(slot);
-    if (!canRestart()) return { ok: false, reason: "The game has no restart: it calls neither runGame() with reset nor ludic.onRestart()." };
-    // Changes wait for the vote of that test, so Studio must not load the game again either.
+    // Changes wait for the vote of that test, so Studio must not load the game again either, also when the game has no restart.
     if (isBlind()) return { ok: false, keep: true, reason: "A blind test of the overlay is running." };
+    if (!canRestart()) return { ok: false, reason: "The game has no restart: it calls neither runGame() with reset nor ludic.onRestart()." };
     if (typeof variant === "string" && variant !== currentVariant && !applyVariant(variant, "studio")) return { ok: false, reason: `There is no variant ${variant}.` };
-    isSwitching = true;
+    // The last attempt ended with the switch: what starts next is no retry of it.
+    lastEndTime = null;
+    isSwitchPending = true;
     try {
       if (hooks?.reset) startLevel(seed, false);
       for (const fn of restarters) fn({ variant: getActiveVariant() });
     } catch (err) {
+      isSwitchPending = false;
       return { ok: false, reason: String(err?.message ?? err).slice(0, 300) };
-    } finally {
-      isSwitching = false;
     }
     for (const fn of watchers) fn();
     return { ok: true, frame };

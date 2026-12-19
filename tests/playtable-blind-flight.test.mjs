@@ -15,6 +15,12 @@ import { resolveTuningPath } from "../src/tuning-path.mjs";
 
 const REPO = path.resolve(import.meta.dirname, "..");
 
+// Studio's Play room commits a prediction beside the taste file: never into the real ~/.ludic.
+const privateHome = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "ludic-flight-home-"));
+process.env.LUDIC_TASTE = path.join(privateHome, "taste.json");
+process.env.LUDIC_GAPS = path.join(privateHome, "gaps.json");
+process.on("exit", () => fs.rmSync(privateHome, { recursive: true, force: true }));
+
 let skip = false;
 try {
   findBrowser();
@@ -71,13 +77,19 @@ test("no starter game reads or prints the active variant, so a blind flight stay
   assert.deepEqual(found, [], "A starter must never show the variant: it unblinds Studio's tasting flight (handbook LUDIC-M06). Show nothing, or ludic.getActiveVariant() only while ludic.isBlind().");
 });
 
-test("every web starter can go back to its start line without loading again", (t) => {
-  for (const template of SCAFFOLD_TEMPLATES.filter((name) => name.startsWith("web-"))) {
+test("every web starter can go back to its start line without loading again", { skip }, async (t) => {
+  const templates = SCAFFOLD_TEMPLATES.filter((name) => name.startsWith("web-"));
+  assert.ok(templates.length >= 4, "the web starters");
+  for (const template of templates) {
     const dir = tempDir(t, `ludic-restart-${template}-`);
     scaffoldToy(dir, { template, name: "Restart" });
-    // Whatever scripts the page loads: the restart can live in any of them.
-    const code = codeFiles(dir).filter((rel) => /\.m?js$/.test(rel)).map((rel) => fs.readFileSync(path.join(dir, rel), "utf8")).join("\n");
-    assert.match(code, /runGame\(\s*\{[^)]*\breset\b|\.onRestart\(/, `${template} gives runGame() a reset, or registers ludic.onRestart()`);
+    // In the running game, whichever way the starter wires it: runGame()'s reset, or ludic.onRestart().
+    const host = await openPlay(dir, {});
+    try {
+      assert.equal(await host.ask(() => window.ludic.canRestart()), true, `${template} gives runGame() a reset, or registers ludic.onRestart()`);
+    } finally {
+      await host.close();
+    }
   }
 });
 
@@ -158,6 +170,66 @@ test("a game with its own loop restarts through onRestart, and a game without a 
   assert.equal(fromStudio({ ludic: "restart", id: 2, variant: "B", slot: 2 }).message.ok, true);
   assert.deepEqual(restarts, ["#2"]);
   assert.equal(ludic.getParam("speed"), 5);
+});
+
+test("a game that goes back to a start screen counts its next start as the switch, not as the player's retry", async (t) => {
+  const { createLudicRuntime, fromStudio } = await inFrame(t, "http://localhost:5001/game/?ludic_blind=1");
+  const ludic = createLudicRuntime({ tuning: TUNING });
+  ludic.onRestart(() => {}); // back to the title screen; the race starts when the player presses Enter
+  ludic.track("attempt_start", { reason: "first" });
+  ludic.track("first_action");
+  ludic.track("attempt_fail");
+  const before = ludic.getEvents().length;
+  assert.equal(fromStudio({ ludic: "restart", id: 1, variant: "B", slot: 2 }).message.ok, true);
+  ludic.track("attempt_start", { reason: "player" }); // Enter on the start screen
+  ludic.track("first_action");
+  const after = ludic.getEvents(before);
+  assert.equal(after.find((e) => e.type === "attempt_start").reason, "switch");
+  assert.equal(after.some((e) => e.type === "retry_start"), false, "a switch is no retry");
+  ludic.track("attempt_fail");
+  ludic.track("attempt_start", { reason: "player" });
+  assert.equal(ludic.getEvents().at(-1).reason, "player", "only the first start after the switch is the switch's");
+  assert.equal(ludic.getEvents().at(-2).type, "retry_start");
+});
+
+test("a switch during the overlay's own blind test keeps the game as it is, so that test's vote is not lost", async (t) => {
+  const { createLudicRuntime, fromStudio } = await inFrame(t, "http://localhost:5001/game/");
+  const ludic = createLudicRuntime({ tuning: TUNING });
+  ludic.startBlindAB("A", "B");
+  // Also a game without a restart: Studio must not load it again.
+  const answer = fromStudio({ ludic: "restart", id: 1, variant: "C", slot: 0 }).message;
+  assert.equal(answer.ok, false);
+  assert.equal(answer.keep, true);
+  assert.notEqual(ludic.getParam("speed"), 7, "variant C waits for the vote");
+});
+
+test("play data: a switch is no retry and no choice to play again, and the attempt it cut short did not end", async () => {
+  const { analyzePlaytestBundle } = await import("../src/telemetry.mjs");
+  const at = (type, t_ms, more = {}) => ({ type, t_ms, ...more });
+  const a = analyzePlaytestBundle({
+    schema_version: "1.1.0",
+    source: "human",
+    game: "Toy",
+    sessions: [{
+      session_id: "S-1",
+      tester: "P-AAAAAA",
+      tester_confirmed_at: "2026-01-01T00:00:00Z",
+      events: [
+        at("attempt_start", 0, { reason: "first", variant: "A" }),
+        at("first_action", 100),
+        at("attempt_fail", 2000),
+        at("attempt_start", 2500, { reason: "switch", variant: "B" }),
+        at("first_action", 2600),
+        at("attempt_start", 4000, { reason: "switch", variant: "C" }),
+        at("first_action", 4100),
+        at("attempt_win", 6000),
+      ],
+    }],
+  });
+  assert.equal(a.attempt_reasons.switch, 2);
+  assert.equal(a.voluntary_replay_rate, 0, "nobody chose to play again");
+  assert.equal(a.retry.after_player_restart.count + a.retry.after_automatic_restart.count, 0, "no retries");
+  assert.equal(a.completion_rate, 0.5, "the fail and the win ended; the attempt the switch cut short did not");
 });
 
 // --- Studio and the game together, in a real browser ---
